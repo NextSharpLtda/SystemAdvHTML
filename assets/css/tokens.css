@@ -1,0 +1,109 @@
+/* =========================================================================
+   NextJuri — tokens de identidade visual
+   Fonte: identidade-visual-nextjuri.md (seções 3, 4, 5 e 10).
+   Os dois temas trocam SÓ estas variáveis; layout e componentes são os mesmos.
+   Equivalente no Blazor: MudTheme (PaletteLight / PaletteDark).
+   ========================================================================= */
+
+:root, .theme-light {
+  /* Marca */
+  --nj-primary: #F97316;
+  --nj-primary-hover: #EA580C;
+  --nj-primary-light: #FB923C;
+  --nj-on-primary: #FFFFFF;
+
+  /* Superfícies */
+  --nj-canvas: #E9ECF1;
+  --nj-sidebar: #F2F4F7;
+  --nj-surface: #F8F9FB;
+  --nj-subtle: #F2F4F7;
+  --nj-table-header: #EEF1F5;
+  --nj-border: #D9DEE6;
+
+  /* Texto */
+  --nj-text: #1E293B;
+  --nj-text-secondary: #5B6678;
+
+  /* Estados de navegação */
+  --nj-active-bg: #FDEBDC;
+  --nj-active-text: #C2410C;
+  --nj-hover: rgba(15, 23, 42, .05);
+
+  /* Link e foco */
+  --nj-link: #2563EB;
+  --nj-focus: #2563EB;
+
+  /* Semânticas (texto / fundo) */
+  --nj-success: #047857;  --nj-success-bg: #DCFCE7;  --nj-success-solid: #15803D;
+  --nj-warning: #92400E;  --nj-warning-bg: #FEF3C7;  --nj-warning-solid: #B45309;
+  --nj-danger:  #B91C1C;  --nj-danger-bg:  #FEE2E2;  --nj-danger-solid:  #DC2626;
+  --nj-info:    #2563EB;  --nj-info-bg:    #E0F2FE;
+
+  /* Faixa de alerta (MessageStrip) — tema claro, seção 7 */
+  --nj-strip-warning-bg: #FFFBEB; --nj-strip-warning-border: #FDE68A;
+  --nj-strip-info-border: #BAE6FD;
+  --nj-strip-danger-border: #FECACA;
+  --nj-strip-success-border: #BBF7D0;
+
+  /* Dica (tooltip) — igual nos dois temas */
+  --nj-tooltip-bg: #2A3140;
+  --nj-tooltip-text: #F8FAFC;
+
+  --nj-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+  --nj-shadow-pop: 0 8px 24px rgba(15, 23, 42, .16);
+  --nj-backdrop: rgba(15, 23, 42, .45);
+
+  /* Forma */
+  --nj-radius-card: 12px;
+  --nj-radius-control: 6px;
+  --nj-radius-segment: 8px;
+
+  /* Tipografia */
+  --nj-font: 'IBM Plex Sans', 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Medidas de layout */
+  --nj-sidebar-w: 260px;
+  --nj-sidebar-w-mini: 72px;
+  --nj-topbar-h: 52px;
+  --nj-field-h: 40px;
+  --nj-row-h: 44px;
+  --nj-thead-h: 40px;
+  --nj-nav-item-h: 40px;
+
+  color-scheme: light;
+}
+
+.theme-dark {
+  --nj-canvas: #12151C;
+  --nj-sidebar: #0F1218;
+  --nj-surface: #1A1E27;
+  --nj-subtle: #1F2430;
+  --nj-table-header: #1F2430;
+  --nj-border: #262B36;
+
+  --nj-text: #E6E9EF;
+  --nj-text-secondary: #9AA3B2;
+
+  --nj-active-bg: rgba(249, 115, 22, .12);
+  --nj-active-text: #FB923C;
+  --nj-hover: rgba(255, 255, 255, .06);
+
+  --nj-link: #3B82F6;
+  --nj-focus: #3B82F6;
+
+  --nj-success: #34D399;  --nj-success-bg: rgba(52, 211, 153, .12);  --nj-success-solid: #15803D;
+  --nj-warning: #FDE68A;  --nj-warning-bg: rgba(253, 230, 138, .12); --nj-warning-solid: #B45309;
+  --nj-danger:  #FCA5A5;  --nj-danger-bg:  rgba(252, 165, 165, .12); --nj-danger-solid:  #DC2626;
+  --nj-info:    #3B82F6;  --nj-info-bg:    rgba(59, 130, 246, .12);
+
+  --nj-strip-warning-bg: rgba(253, 230, 138, .08); --nj-strip-warning-border: rgba(253, 230, 138, .30);
+  --nj-strip-info-border: rgba(59, 130, 246, .35);
+  --nj-strip-danger-border: rgba(252, 165, 165, .35);
+  --nj-strip-success-border: rgba(52, 211, 153, .35);
+
+  --nj-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+  --nj-shadow-pop: 0 8px 24px rgba(0, 0, 0, .45);
+  --nj-backdrop: rgba(0, 0, 0, .55);
+
+  color-scheme: dark;
+}

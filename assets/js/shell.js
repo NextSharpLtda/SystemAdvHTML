@@ -1,0 +1,843 @@
+/* =========================================================================
+   NextJuri — shell do protótipo
+   Monta sidebar + barra superior em todas as páginas. O MENU EXISTE SÓ AQUI.
+   Também oferece utilitários comuns (window.NJ): armazenamento, tema,
+   modais, menus, dicas, notificações rápidas, máscaras e formatação.
+
+   Como usar numa página:
+     <head> ... tokens.css, base.css, mock-data.js, shell.js (nesta ordem) </head>
+     <body data-page="id-do-item-do-menu">
+       <main class="nj-main"> ...conteúdo... </main>
+       (modais .nj-modal-backdrop podem ficar soltos no body)
+     </body>
+
+   Equivalente Blazor: MainLayout.razor + NavMenu.razor + serviços
+   (ISnackbar, IDialogService, preferência de tema/sidebar no localStorage).
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  /* ---------- Raiz do protótipo (funciona abrindo direto do disco) ---------- */
+  var script = document.currentScript;
+  var ROOT = script ? script.src.replace(/assets\/js\/shell\.js.*$/, '') : './';
+
+  /* ---------- Área de trabalho com abas (GER-07) ----------
+     index.html (data-area) = área de trabalho: menu, barra de abas e uma tela por aba.
+     Cada tela (paginas/*.html) roda DENTRO de uma aba (EMBUTIDA): sem menu e sem topo próprios.
+     Abrir uma tela direto pelo arquivo leva para a área de trabalho, já com ela numa aba. */
+  var EMBUTIDA = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  var AREA = !!(script && script.hasAttribute('data-area'));
+  var REDIRECIONANDO = false;
+  if (!EMBUTIDA && !AREA) {
+    REDIRECIONANDO = true;
+    document.documentElement.style.visibility = 'hidden';
+    var relativo = location.href.split('#')[0].replace(ROOT, '');
+    location.replace(ROOT + 'index.html?abrir=' + encodeURIComponent(relativo));
+  }
+  if (EMBUTIDA) {
+    document.documentElement.classList.add('is-embutida');
+    /* tabela empilhada etc. seguem a largura da JANELA (informada pela área de trabalho), não só da aba */
+    try { if (JSON.parse(localStorage.getItem('nextjuri.janelaEstreita'))) document.documentElement.classList.add('nj-janela-estreita'); } catch (e) { /* ignora */ }
+  }
+  if (AREA && !EMBUTIDA) document.documentElement.classList.add('is-area');
+  function relativoAtual() { return location.href.split('#')[0].replace(ROOT, ''); }
+  function postarTopo(msg) { try { msg.nj = true; window.parent.postMessage(msg, '*'); } catch (e) { /* ignora */ } }
+
+  /* ---------- MENU (único lugar) — mapa em regras-de-negocio/00-indice-e-mapa.md ---------- */
+  /* grupo: null = itens sem rótulo de grupo. Clientes e Casos e Processos (antes "Contratos", 03/12/2026). */
+  var MENU = [
+    { grupo: null, itens: [
+      { id: 'clientes',  rotulo: 'Clientes',  icone: 'people',      href: 'paginas/clientes.html' },
+      { id: 'contratos', rotulo: 'Casos e Processos', icone: 'cases', href: 'paginas/contratos.html' }
+    ]}
+  ];
+
+  /* ---------- PERFIS E PERMISSÕES (ACE-01 e ACE-04) ---------- */
+  var PERFIS = [
+    { id: 'administrador', rotulo: 'Administrador' },
+    { id: 'advogado',      rotulo: 'Advogado' },
+    { id: 'estagiario',    rotulo: 'Estagiário' }
+  ];
+  var PERMISSOES = {
+    administrador: ['painel', 'agenda', 'crm', 'clientes', 'contratos', 'processos', 'modelos', 'financeiro', 'configuracoes'],
+    advogado:      ['painel', 'agenda', 'crm', 'clientes', 'contratos', 'processos', 'modelos', 'financeiro'],
+    estagiario:    ['painel', 'agenda', 'crm', 'clientes', 'processos', 'modelos']
+  };
+  function itemDoPrototipo(id) {
+    return MENU.some(function (g) { return g.prototipo && g.itens.some(function (i) { return i.id === id; }); });
+  }
+
+  /* ---------- Armazenamento (localStorage com try/catch) ---------- */
+  var PREFIX = 'nextjuri.';
+  var store = {
+    get: function (chave, padrao) {
+      try {
+        var v = window.localStorage.getItem(PREFIX + chave);
+        return v === null ? padrao : JSON.parse(v);
+      } catch (e) { return padrao; }
+    },
+    set: function (chave, valor) {
+      try { window.localStorage.setItem(PREFIX + chave, JSON.stringify(valor)); return true; }
+      catch (e) { return false; }
+    },
+    remove: function (chave) {
+      try { window.localStorage.removeItem(PREFIX + chave); } catch (e) { /* ignora */ }
+    }
+  };
+
+  /* Perfil "logado" (no protótipo, escolhido pelo seletor de teste) */
+  var perfilAtual = store.get('perfil', 'administrador');
+  if (!PERMISSOES[perfilAtual]) perfilAtual = 'administrador';
+  function pode(idModulo) { return itemDoPrototipo(idModulo) || PERMISSOES[perfilAtual].indexOf(idModulo) >= 0; }
+  function perfilRestrito() { return PERMISSOES[perfilAtual].length < PERMISSOES.administrador.length; }
+
+  /* ---------- Aplica tema e sidebar ANTES de desenhar (evita piscar) ---------- */
+  var html = document.documentElement;
+  function temaInicial() {
+    var salvo = store.get('tema', null);
+    if (salvo === 'claro' || salvo === 'escuro') return salvo;
+    try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'; }
+    catch (e) { return 'claro'; }
+  }
+  function aplicarTema(t) {
+    html.classList.toggle('theme-dark', t === 'escuro');
+    html.classList.toggle('theme-light', t !== 'escuro');
+  }
+  aplicarTema(temaInicial());
+  if (store.get('sidebarRecolhida', false)) html.classList.add('is-sidebar-mini');
+  if (store.get('anotacoes', false)) html.classList.add('nj-annot');
+
+  /* ---------- Utilitários de DOM ---------- */
+  function el(tag, attrs, filhos) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'html') n.innerHTML = attrs[k];
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    });
+    (filhos || []).forEach(function (f) { if (f) n.appendChild(typeof f === 'string' ? document.createTextNode(f) : f); });
+    return n;
+  }
+  function icon(nome, cls) { return el('span', { class: 'material-icons' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true', text: nome }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* Logo: usa o PNG de assets/img; se não existir, cai para o logotipo em texto */
+  function logo(arquivo, cls, fallback) {
+    var img = el('img', { src: ROOT + 'assets/img/' + arquivo, alt: 'NextJuri', class: cls });
+    img.addEventListener('error', function () { img.replaceWith(fallback()); });
+    return img;
+  }
+  function wordmark() { return el('span', { class: 'nj-wordmark', html: 'Next<b>Juri</b>' }); }
+  function monogram() { return el('span', { class: 'nj-monogram nj-logo-icon', text: 'N' }); }
+
+  /* ---------- Formatação (máscaras só na exibição) ---------- */
+  var TZ = 'America/Sao_Paulo';
+  function digitos(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  var fmt = {
+    cpf: function (v) { var d = digitos(v); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d; },
+    cnpj: function (v) { var d = digitos(v); return d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; },
+    documento: function (v) { var d = digitos(v); return d.length === 14 ? fmt.cnpj(d) : fmt.cpf(d); },
+    telefone: function (v) {
+      var d = digitos(v);
+      if (d.length === 11) return d.replace(/(\d{2})(\d)(\d{4})(\d{4})/, '($1) $2 $3-$4');
+      if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+      return d;
+    },
+    cep: function (v) { var d = digitos(v); return d.length === 8 ? d.replace(/(\d{5})(\d{3})/, '$1-$2') : d; },
+    data: function (v) {
+      if (!v) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { var p = v.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+      try { return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v)); }
+      catch (e) { return String(v); }
+    },
+    dataHora: function (v) {
+      if (!v) return '';
+      try {
+        var d = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : v + '-03:00');
+        var dia = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+        var hora = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+        return dia + ' às ' + hora;
+      } catch (e) { return String(v); }
+    },
+    dinheiro: function (v) {
+      try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0); }
+      catch (e) { return 'R$ ' + v; }
+    },
+    digitos: digitos
+  };
+
+  /* ---------- Notificações rápidas (snackbar) ---------- */
+  function toast(texto, tipo) {
+    var host = document.querySelector('.nj-snackbar-host');
+    if (!host) { host = el('div', { class: 'nj-snackbar-host', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(host); }
+    var t = tipo || 'success';
+    var ic = { success: 'check_circle', warning: 'warning', error: 'error', info: 'info' }[t] || 'info';
+    var s = el('div', { class: 'nj-snackbar nj-snackbar--' + t }, [icon(ic), el('span', { text: texto })]);
+    host.appendChild(s);
+    setTimeout(function () { s.remove(); }, 4000);
+  }
+
+  /* ---------- Modais ---------- */
+  var modal = {
+    open: function (id) {
+      var m = document.getElementById(id); if (!m) return;
+      m.classList.add('is-open');
+      var foco = m.querySelector('input, select, textarea, button:not(.nj-icon-btn)');
+      if (foco) setTimeout(function () { foco.focus(); }, 30);
+    },
+    close: function (id) { var m = document.getElementById(id); if (m) m.classList.remove('is-open'); }
+  };
+  /* Confirmação (exclusões etc.). Retorna Promise<boolean>. */
+  /* Chaves com dados cadastrados (usadas por "Restaurar" e "Zerar") */
+  var CHAVES_DADOS = ['clientes', 'clientes.filtros', 'contratos', 'contratos.filtros', 'contasReceber', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
+  /* Apaga o conteúdo dos arquivos guardados no navegador (IndexedDB) */
+  function limparArquivos(depois) {
+    var feito = false; function fim() { if (!feito) { feito = true; depois(); } }
+    setTimeout(fim, 1500);
+    try {
+      var req = window.indexedDB.open('nextjuri-arquivos', 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('conteudos'); };
+      req.onsuccess = function () {
+        try { var tx = req.result.transaction('conteudos', 'readwrite'); tx.objectStore('conteudos').clear(); tx.oncomplete = fim; tx.onerror = fim; }
+        catch (e) { fim(); }
+      };
+      req.onerror = fim;
+    } catch (e) { fim(); }
+  }
+  function confirmar(op) {
+    op = op || {};
+    return new Promise(function (resolve) {
+      var fundo = el('div', { class: 'nj-modal-backdrop is-open', role: 'dialog', 'aria-modal': 'true' });
+      function fim(r) { fundo.remove(); resolve(r); }
+      var caixa = el('div', { class: 'nj-modal nj-modal--small' }, [
+        el('div', { class: 'nj-modal-header' }, [
+          el('div', { class: 'nj-modal-heading' }, [el('div', { class: 'nj-modal-title', text: op.titulo || 'Confirmar' })])
+        ]),
+        el('div', { class: 'nj-modal-body', text: op.texto || '' }),
+        el('div', { class: 'nj-modal-footer' }, [
+          el('button', { class: 'nj-btn nj-btn--secondary', type: 'button', text: op.cancelar || 'Cancelar', onclick: function () { fim(false); } }),
+          el('span', { class: 'nj-spacer' }),
+          el('button', { class: 'nj-btn ' + (op.perigo ? 'nj-btn--danger-filled' : 'nj-btn--primary'), type: 'button', text: op.botao || 'Confirmar', onclick: function () { fim(true); } })
+        ])
+      ]);
+      fundo.appendChild(caixa);
+      document.body.appendChild(fundo);
+    });
+  }
+
+  /* ---------- Menu suspenso ----------
+     itens: [{ icone, texto, acao, perigo }, '-' (divisor), { titulo }, { html }] */
+  var menuAberto = null;
+  function fecharMenu() { if (menuAberto) { menuAberto.remove(); menuAberto = null; } }
+  function abrirMenu(ancora, itens) {
+    fecharMenu();
+    var m = el('div', { class: 'nj-menu', role: 'menu' });
+    itens.forEach(function (it) {
+      if (it === '-') { m.appendChild(el('div', { class: 'nj-menu-divider' })); return; }
+      if (it.titulo) { m.appendChild(el('div', { class: 'nj-menu-title', text: it.titulo })); return; }
+      if (it.html) { m.appendChild(el('div', { html: it.html })); return; }
+      m.appendChild(el('button', {
+        class: 'nj-menu-item' + (it.perigo ? ' nj-menu-item--danger' : ''), type: 'button', role: 'menuitem',
+        onclick: function () { fecharMenu(); if (it.acao) it.acao(); }
+      }, [it.icone ? icon(it.icone) : null, el('span', { text: it.texto })]));
+    });
+    document.body.appendChild(m);
+    var r = ancora.getBoundingClientRect();
+    var w = m.offsetWidth, h = m.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+    var top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+    menuAberto = m;
+    return m;
+  }
+  document.addEventListener('mousedown', function (e) {
+    if (menuAberto && !menuAberto.contains(e.target)) fecharMenu();
+  });
+
+  /* ---------- Dica (tooltip): qualquer elemento com data-tip ---------- */
+  var tip = null;
+  function mostrarDica(alvo) {
+    var texto = alvo.getAttribute('data-tip');
+    if (alvo.hasAttribute('data-tip-mini') && !html.classList.contains('is-sidebar-mini')) return;
+    if (!texto) return;
+    esconderDica();
+    tip = el('div', { class: 'nj-tooltip', role: 'tooltip', text: texto });
+    document.body.appendChild(tip);
+    var r = alvo.getBoundingClientRect();
+    var lateral = alvo.closest('.nj-sidebar');
+    var left, top;
+    if (lateral) { left = r.right + 8; top = r.top + (r.height - tip.offsetHeight) / 2; }
+    else { left = r.left + (r.width - tip.offsetWidth) / 2; top = r.bottom + 6; }
+    left = Math.min(Math.max(8, left), window.innerWidth - tip.offsetWidth - 8);
+    if (top + tip.offsetHeight > window.innerHeight - 8) top = r.top - tip.offsetHeight - 6;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function esconderDica() { if (tip) { tip.remove(); tip = null; } }
+  document.addEventListener('mouseover', function (e) {
+    var a = e.target.closest && e.target.closest('[data-tip]');
+    if (a) mostrarDica(a); else esconderDica();
+  });
+  document.addEventListener('focusin', function (e) { var a = e.target.closest && e.target.closest('[data-tip]'); if (a) mostrarDica(a); });
+  document.addEventListener('focusout', esconderDica);
+  window.addEventListener('scroll', esconderDica, true);
+
+  /* ---------- Anotações de regra (data-regra) ---------- */
+  var camada = null, agendado = false, contagemAba = 0;
+  function contarRegras() { return document.querySelectorAll('[data-regra]').length; }
+  function desenharAnotacoes() {
+    agendado = false;
+    if (!camada) return;
+    camada.innerHTML = '';
+    if (!html.classList.contains('nj-annot')) return;
+    var sx = window.scrollX, sy = window.scrollY;
+    var regras = window.NJ_REGRAS || {};
+    document.querySelectorAll('[data-regra]').forEach(function (alvo) {
+      var r = alvo.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return; // invisível
+      var codigos = alvo.getAttribute('data-regra');
+      var desc = codigos.split(/[\s,]+/).map(function (c) { return regras[c] ? c + ': ' + regras[c] : null; }).filter(Boolean).join('\n');
+      var tag = el('span', { class: 'nj-regra-tag', text: codigos });
+      if (desc) tag.setAttribute('title', desc);
+      tag.style.left = (r.left + sx) + 'px';
+      tag.style.top = Math.max(0, r.top + sy - 14) + 'px';
+      camada.appendChild(tag);
+    });
+  }
+  function agendarAnotacoes() { if (!agendado) { agendado = true; requestAnimationFrame(desenharAnotacoes); } }
+  function alternarAnotacoes(btn) {
+    var on = !html.classList.contains('nj-annot');
+    html.classList.toggle('nj-annot', on);
+    store.set('anotacoes', on);
+    enviarAbas({ tipo: 'anotacoes', valor: on });
+    atualizarBotaoAnotacoes(btn);
+    agendarAnotacoes();
+  }
+  function atualizarBotaoAnotacoes(btn) {
+    if (!btn) return;
+    var on = html.classList.contains('nj-annot');
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.querySelector('.nj-btn-label-wide').textContent = (on ? 'Ocultar' : 'Mostrar') + ' anotações';
+    btn.querySelector('.nj-annot-count').textContent = '(' + (contarRegras() + contagemAba) + ')';
+  }
+
+  /* ---------- Montagem do shell ---------- */
+  function montar() {
+    if (REDIRECIONANDO) return;
+    if (EMBUTIDA) return montarEmbutida();
+    var body = document.body;
+    var paginaAtual = body.getAttribute('data-page') || '';
+    var usuarios = (window.NJ_MOCK && window.NJ_MOCK.usuarios) || {};
+    var usuario = usuarios[perfilAtual] || { nome: 'Usuário', iniciais: 'U', cargo: '' };
+
+    /* Sidebar — só itens permitidos ao perfil (ACE-02); grupo vazio não aparece */
+    var nav = el('nav', { class: 'nj-nav', 'aria-label': 'Menu principal', 'data-regra': 'ACE-02 ACE-04' });
+    MENU.forEach(function (g) {
+      var visiveis = g.itens.filter(function (it) { return pode(it.id); });
+      if (!visiveis.length) return;
+      var grupo = el('div', { class: 'nj-nav-group' }, [g.grupo ? el('div', { class: 'nj-nav-group-label', text: g.grupo }) : null]);
+      visiveis.forEach(function (it) {
+        var ativo = it.id === paginaAtual;
+        var item = el('a', { class: 'nj-nav-item' + (ativo ? ' is-active' : ''), href: ROOT + it.href, 'data-tip': it.rotulo, 'data-tip-mini': '', 'data-menu': it.id });
+        if (ativo) item.setAttribute('aria-current', 'page');
+        item.addEventListener('click', function (e) { e.preventDefault(); abrirModulo(it); });
+        item.appendChild(icon(it.icone));
+        item.appendChild(el('span', { class: 'nj-nav-text', text: it.rotulo }));
+        grupo.appendChild(item);
+      });
+      nav.appendChild(grupo);
+    });
+
+    var credito = el('div', { class: 'nj-credit' });
+    var imgCredito = el('img', { src: ROOT + 'assets/img/NextSharp.png', alt: '' });
+    imgCredito.addEventListener('error', function () { imgCredito.remove(); });
+    credito.appendChild(imgCredito);
+    credito.appendChild(el('span', { class: 'nj-credit-text', text: 'Desenvolvido por NextSharp' }));
+
+    var sidebar = el('aside', { class: 'nj-sidebar', id: 'nj-sidebar' }, [
+      el('div', { class: 'nj-sidebar-header' }, [
+        logo('NextJuri_Logo_Transparent.png', 'nj-logo-full', wordmark),
+        logo('NextJuri_Icone_Nav.png', 'nj-logo-icon', monogram)
+      ]),
+      nav,
+      el('div', { class: 'nj-sidebar-footer', 'data-regra': 'GER-05' }, [
+        el('div', { class: 'nj-profile', 'data-tip': usuario.nome, 'data-tip-mini': '' }, [
+          el('span', { class: 'nj-avatar', text: usuario.iniciais }),
+          el('div', { class: 'nj-profile-info' }, [
+            el('div', { class: 'nj-profile-name', text: usuario.nome }),
+            el('div', { class: 'nj-profile-role', text: usuario.cargo })
+          ])
+        ]),
+        credito
+      ])
+    ]);
+
+    var backdrop = el('div', { class: 'nj-backdrop', onclick: fecharGaveta });
+
+    /* Barra superior */
+    var btnRecolher = el('button', { class: 'nj-icon-btn js-btn-collapse', type: 'button', 'data-regra': 'GER-02', onclick: alternarRecolhida });
+    btnRecolher.appendChild(icon('menu_open'));
+    var btnMenu = el('button', { class: 'nj-icon-btn js-btn-menu', type: 'button', 'aria-label': 'Abrir menu', 'aria-controls': 'nj-sidebar', onclick: abrirGaveta }, [icon('menu')]);
+
+    var btnAnot = el('button', { class: 'nj-toggle-btn', type: 'button', 'data-tip': 'Destaca os elementos que cumprem uma regra de negócio' }, [
+      icon('rule'), el('span', { class: 'nj-btn-label-wide' }), el('span', { class: 'nj-annot-count' })
+    ]);
+    btnAnot.addEventListener('click', function () { alternarAnotacoes(btnAnot); });
+
+    /* Seletor de perfil — SÓ DO PROTÓTIPO (no sistema real o perfil vem do login) */
+    var perfilRotulo = PERFIS.filter(function (p) { return p.id === perfilAtual; })[0].rotulo;
+    var btnPerfil = el('button', { class: 'nj-toggle-btn', type: 'button', 'data-regra': 'ACE-01', 'aria-haspopup': 'menu',
+      'data-tip': 'Perfil de teste: simula o menu de cada perfil' }, [
+      icon('badge'), el('span', { class: 'nj-btn-label-wide', text: 'Perfil: ' + perfilRotulo }), icon('arrow_drop_down')
+    ]);
+    btnPerfil.addEventListener('click', function () {
+      esconderDica();
+      var itens = [{ titulo: 'Perfil de teste' }];
+      PERFIS.forEach(function (p) {
+        itens.push({ icone: p.id === perfilAtual ? 'radio_button_checked' : 'radio_button_unchecked', texto: p.rotulo, acao: function () {
+          if (p.id === perfilAtual) return;
+          store.set('perfil', p.id);
+          store.set('avisoPerfil', p.rotulo);
+          window.location.reload();
+        }});
+      });
+      itens.push('-');
+      itens.push({ icone: 'restart_alt', texto: 'Restaurar dados de exemplo', acao: function () {
+        confirmar({ titulo: 'Restaurar dados de exemplo?', texto: 'Tudo o que você cadastrou ou alterou neste protótipo será descartado e os dados fictícios originais voltam. Tema, menu e perfil continuam como estão.', botao: 'Restaurar', perigo: true })
+          .then(function (ok) {
+            if (!ok) return;
+            CHAVES_DADOS.forEach(store.remove);
+            store.remove('dadosZerados');
+            store.set('avisoPerfil', null);
+            window.location.reload();
+          });
+      }});
+      /* GER-08: começa do zero — sistema vazio, como num escritório novo */
+      itens.push({ icone: 'delete_forever', texto: 'Zerar todos os dados', perigo: true, acao: function () {
+        confirmar({ titulo: 'Zerar todos os dados?', texto: 'Apaga tudo deste protótipo neste navegador: clientes, casos, processos, contas do financeiro, arquivos enviados e o registro do painel de dados. ' +
+          'O sistema fica vazio, como num escritório novo, e a numeração recomeça do 0001. Não dá para desfazer; para ter os exemplos de volta, use "Restaurar dados de exemplo". Tema, menu e perfil continuam como estão.',
+          botao: 'Zerar tudo', perigo: true })
+          .then(function (ok) {
+            if (!ok) return;
+            CHAVES_DADOS.forEach(store.remove);
+            ['clientes', 'contratos', 'processos', 'contasReceber'].forEach(function (k) { store.set(k, []); });
+            store.set('dadosZerados', true);
+            store.remove('dev.registro');                       /* o painel registra os sets acima; limpa depois */
+            store.set('avisoPerfil', null);
+            limparArquivos(function () { window.location.reload(); });
+          });
+      }});
+      abrirMenu(btnPerfil, itens);
+    });
+
+    var btnTema = el('button', { class: 'nj-icon-btn', type: 'button', 'data-regra': 'GER-01' });
+    function atualizarBotaoTema() {
+      var escuro = html.classList.contains('theme-dark');
+      btnTema.innerHTML = '';
+      btnTema.appendChild(icon(escuro ? 'light_mode' : 'dark_mode'));
+      btnTema.setAttribute('data-tip', escuro ? 'Usar tema claro' : 'Usar tema escuro');
+      btnTema.setAttribute('aria-label', btnTema.getAttribute('data-tip'));
+    }
+    btnTema.addEventListener('click', function () {
+      var novo = html.classList.contains('theme-dark') ? 'claro' : 'escuro';
+      aplicarTema(novo); store.set('tema', novo); atualizarBotaoTema(); esconderDica();
+      enviarAbas({ tipo: 'tema', valor: novo });
+    });
+    atualizarBotaoTema();
+
+    var notifs = (window.NJ_MOCK && window.NJ_MOCK.notificacoes) || [];
+    var naoLidas = notifs.filter(function (n) { return !n.lida; }).length;
+    var btnNotif = el('button', { class: 'nj-icon-btn', type: 'button', 'aria-label': 'Notificações', 'data-tip': 'Notificações', 'data-regra': 'GER-03' }, [icon('notifications')]);
+    if (naoLidas) btnNotif.appendChild(el('span', { class: 'nj-badge', text: String(naoLidas) }));
+    btnNotif.addEventListener('click', function () {
+      esconderDica();
+      var itens = [{ titulo: 'Notificações' }];
+      if (!notifs.length) itens.push({ html: '<div class="nj-notif nj-muted">Nenhuma notificação.</div>' });
+      notifs.forEach(function (n) {
+        itens.push({ html: '<div class="nj-notif"' + (n.lida ? ' style="opacity:.7"' : '') + '>' + esc(n.texto) +
+          '<div class="nj-notif-time">' + esc(fmt.dataHora(n.quando)) + '</div></div>' });
+      });
+      abrirMenu(btnNotif, itens);
+    });
+
+    var barraAbas = el('div', { class: 'nj-abas', role: 'tablist', 'aria-label': 'Abas abertas', 'data-regra': 'GER-07' });
+    var topbar = el('header', { class: 'nj-topbar' }, [
+      btnRecolher, btnMenu,
+      el('div', { class: 'nj-topbar-logo' }, [logo('NextJuri_Logo_So_Texto.png', '', wordmark)]),
+      barraAbas,
+      btnPerfil, btnAnot, btnTema, btnNotif
+    ]);
+
+    function atualizarBotaoRecolher() {
+      var mini = html.classList.contains('is-sidebar-mini');
+      btnRecolher.firstChild.textContent = mini ? 'menu' : 'menu_open';
+      btnRecolher.setAttribute('data-tip', mini ? 'Expandir menu' : 'Recolher menu');
+      btnRecolher.setAttribute('aria-label', btnRecolher.getAttribute('data-tip'));
+    }
+    function alternarRecolhida() {
+      var mini = !html.classList.contains('is-sidebar-mini');
+      html.classList.toggle('is-sidebar-mini', mini);
+      store.set('sidebarRecolhida', mini);
+      atualizarBotaoRecolher(); esconderDica();
+      setTimeout(agendarAnotacoes, 220);
+    }
+    function abrirGaveta() { html.classList.add('is-drawer-open'); }
+    function fecharGaveta() { html.classList.remove('is-drawer-open'); }
+    atualizarBotaoRecolher();
+
+    /* Monta: o conteúdo da página (main) vai para dentro de .nj-content */
+    var main = body.querySelector('main.nj-main') || el('main', { class: 'nj-main' });
+
+    aplicarGuarda(main, perfilRotulo);
+    var areaFrames = el('div', { class: 'nj-frames' });
+    var content = el('div', { class: 'nj-content' }, [topbar, areaFrames]);
+    main.remove();
+    body.insertBefore(backdrop, body.firstChild);
+    body.insertBefore(content, backdrop.nextSibling);
+    body.insertBefore(sidebar, body.firstChild);
+
+    camada = el('div', { class: 'nj-annot-layer', 'aria-hidden': 'true' });
+    body.appendChild(camada);
+    atualizarBotaoAnotacoes(btnAnot);
+
+    /* Eventos gerais */
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { fecharMenu(); fecharGaveta(); esconderDica(); }
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth >= 1280) fecharGaveta();
+      agendarAnotacoes();
+    });
+    window.addEventListener('scroll', agendarAnotacoes, true);
+    botaoAnotacoes = btnAnot;
+    iniciarAbas(barraAbas, areaFrames, fecharGaveta);
+    document.addEventListener('click', function (e) {
+      var abrir = e.target.closest('[data-modal-open]');
+      if (abrir) { modal.open(abrir.getAttribute('data-modal-open')); agendarAnotacoes(); return; }
+      var fechar = e.target.closest('[data-modal-close]');
+      if (fechar) { var m = fechar.closest('.nj-modal-backdrop'); if (m) m.classList.remove('is-open'); agendarAnotacoes(); }
+    });
+    agendarAnotacoes();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(agendarAnotacoes);
+
+    var aviso = store.get('avisoPerfil', null);
+    if (aviso) { store.remove('avisoPerfil'); toast('Você está vendo o sistema como ' + aviso + '.', 'info'); }
+  }
+
+  /* ---------- ACE-03: tela sem permissão mostra "Acesso restrito" no lugar do conteúdo ---------- */
+  function aplicarGuarda(main, perfilRotulo) {
+    var paginaAtual = document.body.getAttribute('data-page') || '';
+    if (!paginaAtual || pode(paginaAtual)) return;
+    var titulo = main.querySelector('.nj-page-title');
+    var nomeTela = titulo ? titulo.textContent : 'esta área';
+    main.innerHTML = '';
+    main.appendChild(el('div', { class: 'nj-page-header' }, [el('div', null, [
+      el('h1', { class: 'nj-page-title', text: nomeTela }),
+      el('p', { class: 'nj-page-subtitle', text: 'Acesso restrito' })
+    ])]));
+    main.appendChild(el('div', { class: 'nj-card', 'data-regra': 'ACE-03' }, [
+      el('div', { class: 'nj-empty' }, [
+        icon('lock'),
+        el('p', { class: 'nj-empty-text', text: 'O perfil ' + perfilRotulo + ' não tem acesso a ' + nomeTela + '. Se precisar, peça a liberação a um administrador do escritório.' }),
+        el('button', { class: 'nj-btn nj-btn--secondary', type: 'button', onclick: function () { history.back(); } }, [icon('arrow_back'), 'Voltar'])
+      ])
+    ]));
+    document.title = 'Acesso restrito · NextJuri';
+  }
+
+  /* =====================================================================
+     TELA DENTRO DE UMA ABA (EMBUTIDA)
+     ===================================================================== */
+  function montarEmbutida() {
+    var body = document.body;
+    if (AREA) { history.back(); return; }                    /* a área de trabalho não abre dentro de uma aba */
+    var perfilRotulo = PERFIS.filter(function (p) { return p.id === perfilAtual; })[0].rotulo;
+    var main = body.querySelector('main.nj-main') || el('main', { class: 'nj-main' });
+    aplicarGuarda(main, perfilRotulo);
+    var content = el('div', { class: 'nj-content' }, [main]);
+    body.insertBefore(content, body.firstChild);
+    camada = el('div', { class: 'nj-annot-layer', 'aria-hidden': 'true' });
+    body.appendChild(camada);
+
+    function info() {
+      postarTopo({ tipo: 'info', titulo: document.title.replace(/\s*·\s*NextJuri\s*$/, ''), url: relativoAtual(),
+        pagina: body.getAttribute('data-page') || '', contagem: contarRegras() });
+    }
+    /* Há alterações não salvas? Pergunta aos avisos de "sair da página" que as telas já têm */
+    function temAlteracoes() {
+      try { var ev = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ev); return ev.defaultPrevented; }
+      catch (e) { return false; }
+    }
+    var ultimoSujo = false, timerSujo = null, timerSujo2 = null;
+    function checarSujo() { var s = temAlteracoes(); if (s !== ultimoSujo) { ultimoSujo = s; postarTopo({ tipo: 'sujo', valor: s }); } }
+    /* confere logo depois e de novo um pouco mais tarde (salvamentos levam ~0,6 s) */
+    function verificarSujo() {
+      clearTimeout(timerSujo); clearTimeout(timerSujo2);
+      timerSujo = setTimeout(checarSujo, 350);
+      timerSujo2 = setTimeout(checarSujo, 1500);
+    }
+    /* página nova na aba: começa sem alterações (limpa o ponto deixado pela página anterior) */
+    postarTopo({ tipo: 'sujo', valor: false });
+    ['input', 'change', 'click'].forEach(function (ev) { document.addEventListener(ev, verificarSujo, true); });
+
+    window.addEventListener('message', function (e) {
+      var d = e.data; if (!d || !d.nj || e.source !== window.parent) return;
+      if (d.tipo === 'tema') { aplicarTema(d.valor); }
+      if (d.tipo === 'janela') { html.classList.toggle('nj-janela-estreita', !!d.estreita); agendarAnotacoes(); }
+      if (d.tipo === 'anotacoes') { html.classList.toggle('nj-annot', !!d.valor); agendarAnotacoes(); }
+      if (d.tipo === 'perguntaSujo') postarTopo({ tipo: 'respostaSujo', pedido: d.pedido, valor: temAlteracoes() });
+      if (d.tipo === 'mostrada') { agendarAnotacoes(); info(); }
+    });
+    /* Links para fora da aba (target=_blank ou Ctrl/clique do meio) abrem uma aba nova na área de trabalho */
+    function linkInterno(a) { return a && a.href && a.href.indexOf(ROOT) === 0 && !/^(mailto|tel):/.test(a.getAttribute('href') || ''); }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href]');
+      if (!linkInterno(a)) return;
+      if (a.target === '_blank' || e.ctrlKey || e.metaKey) { e.preventDefault(); postarTopo({ tipo: 'novaAba', url: a.href.replace(ROOT, '') }); }
+    });
+    document.addEventListener('auxclick', function (e) {
+      var a = e.target.closest('a[href]');
+      if (e.button === 1 && linkInterno(a)) { e.preventDefault(); postarTopo({ tipo: 'novaAba', url: a.href.replace(ROOT, '') }); }
+    });
+
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { fecharMenu(); esconderDica(); } });
+    window.addEventListener('resize', agendarAnotacoes);
+    window.addEventListener('scroll', agendarAnotacoes, true);
+    var tituloEl = document.querySelector('title');
+    if (tituloEl) new MutationObserver(info).observe(tituloEl, { childList: true, characterData: true, subtree: true });
+    var timerInfo = null;
+    new MutationObserver(function () { agendarAnotacoes(); clearTimeout(timerInfo); timerInfo = setTimeout(info, 200); })
+      .observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-regra', 'class', 'style', 'hidden'] });
+    document.addEventListener('click', function (e) {
+      var abrir = e.target.closest('[data-modal-open]');
+      if (abrir) { modal.open(abrir.getAttribute('data-modal-open')); agendarAnotacoes(); return; }
+      var fechar = e.target.closest('[data-modal-close]');
+      if (fechar) { var m = fechar.closest('.nj-modal-backdrop'); if (m) m.classList.remove('is-open'); agendarAnotacoes(); }
+    });
+    agendarAnotacoes(); info();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(agendarAnotacoes);
+  }
+
+  /* =====================================================================
+     ÁREA DE TRABALHO: ABAS (GER-07)
+     ===================================================================== */
+  var LIMITE_ABAS = 12;
+  var abas = null, frames = {}, barra = null, areaFramesEl = null, fecharGavetaFn = null, botaoAnotacoes = null, pedidos = {};
+  function enviarAbas(msg) {
+    if (EMBUTIDA) return;
+    msg.nj = true;
+    Object.keys(frames).forEach(function (id) { try { frames[id].contentWindow.postMessage(msg, '*'); } catch (e) { /* ignora */ } });
+  }
+  function itemMenuDaPagina(pagina) {
+    var achado = null;
+    MENU.forEach(function (g) { g.itens.forEach(function (it) { if (it.id === pagina) achado = it; }); });
+    return achado;
+  }
+  function paginaDaUrl(url) {
+    var achado = '';
+    MENU.forEach(function (g) { g.itens.forEach(function (it) {
+      var base = it.href.replace(/s?\.html.*$/, '');                     /* paginas/clientes.html e paginas/cliente.html → clientes */
+      if (url.split('?')[0].replace(/s?\.html$/, '') === base) achado = it.id;
+    }); });
+    return achado;
+  }
+  function gravarAbas() {
+    store.set('abas', { ativa: abas.ativa, lista: abas.lista.map(function (a) { return { id: a.id, url: a.url, titulo: a.titulo, pagina: a.pagina }; }) });
+  }
+  function iniciarAbas(barraEl, framesEl, fecharGaveta) {
+    barra = barraEl; areaFramesEl = framesEl; fecharGavetaFn = fecharGaveta;
+    var ultimaEstreita = null;
+    function informarJanela() {
+      var estreita = window.innerWidth < 1280;
+      if (estreita === ultimaEstreita) return;
+      ultimaEstreita = estreita; store.set('janelaEstreita', estreita);
+      enviarAbas({ tipo: 'janela', estreita: estreita });
+    }
+    informarJanela();
+    window.addEventListener('resize', informarJanela);
+    var salvas = store.get('abas', null);
+    abas = { lista: (salvas && Array.isArray(salvas.lista) ? salvas.lista : []).filter(function (a) { return a && a.url; }), ativa: salvas ? salvas.ativa : null };
+    abas.lista.forEach(function (a) { a.sujo = false; });
+    window.addEventListener('message', aoReceber);
+    barra.addEventListener('click', function (e) {
+      var fechar = e.target.closest('[data-fechar]');
+      if (fechar) { e.stopPropagation(); fecharAba(fechar.getAttribute('data-fechar')); return; }
+      var t = e.target.closest('[data-aba]'); if (t) ativar(t.getAttribute('data-aba'));
+    });
+    barra.addEventListener('auxclick', function (e) {
+      var t = e.target.closest('[data-aba]'); if (t && e.button === 1) { e.preventDefault(); fecharAba(t.getAttribute('data-aba')); }
+    });
+    barra.addEventListener('keydown', function (e) {
+      var t = e.target.closest('[data-aba]'); if (!t) return;
+      if (e.key === 'Delete') fecharAba(t.getAttribute('data-aba'));
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        var i = abas.lista.findIndex(function (a) { return a.id === t.getAttribute('data-aba'); });
+        var prox = abas.lista[i + (e.key === 'ArrowRight' ? 1 : -1)];
+        if (prox) { ativar(prox.id); var b = barra.querySelector('[data-aba="' + prox.id + '"]'); if (b) b.focus(); }
+      }
+    });
+    /* ?abrir=paginas/cliente.html?id=2 (vindo de um arquivo aberto direto) */
+    var pedido = new URLSearchParams(location.search).get('abrir');
+    if (pedido) { history.replaceState(null, '', location.pathname); abrirUrl(pedido, { reaproveitar: true }); }
+    else if (abas.lista.length) ativar(abas.lista.some(function (a) { return a.id === abas.ativa; }) ? abas.ativa : abas.lista[0].id);
+    else desenharAbas();
+  }
+  function novaId() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function abrirModulo(it) {
+    var existente = abas.lista.filter(function (a) { return a.pagina === it.id; })[0];
+    if (existente) ativar(existente.id);
+    else abrirUrl(it.href, {});
+    if (fecharGavetaFn) fecharGavetaFn();
+  }
+  function abrirUrl(url, op) {
+    op = op || {};
+    if (op.reaproveitar) {
+      var igual = abas.lista.filter(function (a) { return a.url === url; })[0];
+      if (igual) { ativar(igual.id); return; }
+    }
+    if (abas.lista.length >= LIMITE_ABAS) { toast('Você já tem ' + LIMITE_ABAS + ' abas abertas. Feche uma para abrir outra.', 'warning'); return; }
+    var pagina = paginaDaUrl(url);
+    var it = itemMenuDaPagina(pagina);
+    var aba = { id: novaId(), url: url, titulo: it ? it.rotulo : 'Carregando...', pagina: pagina, sujo: false };
+    var i = abas.lista.findIndex(function (a) { return a.id === abas.ativa; });
+    abas.lista.splice(i >= 0 ? i + 1 : abas.lista.length, 0, aba);           /* abre ao lado da aba atual */
+    ativar(aba.id);
+  }
+  function frameDe(aba) {
+    if (frames[aba.id]) return frames[aba.id];
+    var f = el('iframe', { class: 'nj-frame', src: ROOT + aba.url, title: aba.titulo });
+    frames[aba.id] = f;
+    areaFramesEl.appendChild(f);
+    return f;
+  }
+  function ativar(id) {
+    var aba = abas.lista.filter(function (a) { return a.id === id; })[0]; if (!aba) return;
+    abas.ativa = id;
+    var f = frameDe(aba);
+    Object.keys(frames).forEach(function (k) { frames[k].classList.toggle('is-ativa', k === id); });
+    try { f.contentWindow.postMessage({ nj: true, tipo: 'mostrada' }, '*'); } catch (e) { /* ignora */ }
+    contagemAba = aba.contagem || 0;
+    if (botaoAnotacoes) atualizarBotaoAnotacoes(botaoAnotacoes);
+    document.title = (aba.titulo || 'NextJuri') + ' · NextJuri';
+    gravarAbas(); desenharAbas();
+  }
+  /* Fecha a aba; se a tela tiver alteração não salva, pergunta antes */
+  function fecharAba(id) {
+    var aba = abas.lista.filter(function (a) { return a.id === id; })[0]; if (!aba) return;
+    perguntarSujo(aba).then(function (sujo) {
+      if (!sujo) return remover(aba);
+      confirmar({ titulo: 'Fechar a aba?', texto: 'Há alterações não salvas em "' + aba.titulo + '". Se fechar agora, elas serão perdidas.', botao: 'Fechar sem salvar', perigo: true, cancelar: 'Continuar editando' })
+        .then(function (ok) { if (ok) remover(aba); else ativar(aba.id); });
+    });
+  }
+  function perguntarSujo(aba) {
+    var f = frames[aba.id];
+    if (!f) return Promise.resolve(false);
+    return new Promise(function (resolve) {
+      var pedido = novaId();
+      pedidos[pedido] = resolve;
+      try { f.contentWindow.postMessage({ nj: true, tipo: 'perguntaSujo', pedido: pedido }, '*'); } catch (e) { resolve(!!aba.sujo); return; }
+      setTimeout(function () { if (pedidos[pedido]) { delete pedidos[pedido]; resolve(!!aba.sujo); } }, 400);
+    });
+  }
+  function remover(aba) {
+    var i = abas.lista.indexOf(aba);
+    abas.lista.splice(i, 1);
+    if (frames[aba.id]) { frames[aba.id].remove(); delete frames[aba.id]; }
+    if (abas.ativa === aba.id) {
+      var prox = abas.lista[i] || abas.lista[i - 1];
+      if (prox) { ativar(prox.id); return; }
+      abas.ativa = null; contagemAba = 0; document.title = 'NextJuri';
+      if (botaoAnotacoes) atualizarBotaoAnotacoes(botaoAnotacoes);
+    }
+    gravarAbas(); desenharAbas();
+  }
+  function aoReceber(e) {
+    var d = e.data; if (!d || !d.nj) return;
+    var id = Object.keys(frames).filter(function (k) { return frames[k].contentWindow === e.source; })[0];
+    if (d.tipo === 'novaAba') { abrirUrl(d.url, {}); return; }
+    if (d.tipo === 'respostaSujo' && pedidos[d.pedido]) { var r = pedidos[d.pedido]; delete pedidos[d.pedido]; r(!!d.valor); return; }
+    var aba = abas.lista.filter(function (a) { return a.id === id; })[0]; if (!aba) return;
+    if (d.tipo === 'info') {
+      aba.titulo = d.titulo || aba.titulo; aba.url = d.url || aba.url; aba.pagina = d.pagina || paginaDaUrl(aba.url); aba.contagem = d.contagem || 0;
+      if (frames[id]) frames[id].title = aba.titulo;
+      if (id === abas.ativa) { contagemAba = aba.contagem; if (botaoAnotacoes) atualizarBotaoAnotacoes(botaoAnotacoes); document.title = aba.titulo + ' · NextJuri'; }
+      gravarAbas(); desenharAbas();
+    }
+    if (d.tipo === 'sujo') { aba.sujo = !!d.valor; desenharAbas(); }
+  }
+  function desenharAbas() {
+    if (!barra) return;
+    var ativa = abas.lista.filter(function (a) { return a.id === abas.ativa; })[0];
+    /* menu lateral: destaca o módulo da aba ativa */
+    Array.prototype.forEach.call(document.querySelectorAll('.nj-nav-item[data-menu]'), function (n) {
+      var on = !!ativa && n.getAttribute('data-menu') === ativa.pagina;
+      n.classList.toggle('is-active', on);
+      if (on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+    });
+    barra.innerHTML = abas.lista.map(function (a) {
+      var it = itemMenuDaPagina(a.pagina);
+      var on = a.id === abas.ativa;
+      return '<div class="nj-aba' + (on ? ' is-ativa' : '') + '" role="tab" tabindex="0" aria-selected="' + on + '" data-aba="' + a.id + '" title="' + esc(a.titulo) + '">' +
+        '<span class="material-icons" aria-hidden="true">' + (it ? it.icone : 'tab') + '</span>' +
+        '<span class="nj-aba-titulo">' + esc(a.titulo) + '</span>' +
+        (a.sujo ? '<span class="nj-aba-sujo" title="Alterações não salvas" aria-label="Alterações não salvas"></span>' : '') +
+        '<button class="nj-aba-fechar" type="button" data-fechar="' + a.id + '" aria-label="Fechar aba ' + esc(a.titulo) + '" title="Fechar aba"><span class="material-icons">close</span></button></div>';
+    }).join('');
+    var on = barra.querySelector('.is-ativa'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    /* área vazia: atalhos para abrir os módulos */
+    var vazio = areaFramesEl.querySelector('.nj-area-vazia');
+    if (!abas.lista.length) {
+      if (!vazio) {
+        vazio = el('div', { class: 'nj-area-vazia' });
+        var itens = [];
+        MENU.forEach(function (g) { g.itens.forEach(function (it) { if (pode(it.id)) itens.push(it); }); });
+        /* ACE-05: aviso de perfil restrito */
+        if (perfilRestrito()) vazio.appendChild(el('div', { class: 'nj-strip nj-strip--warning', 'data-regra': 'ACE-05' }, [icon('lock'),
+          el('div', { html: '<span class="nj-strip-title">Perfil restrito</span> Utilize o menu lateral para acessar somente as áreas disponibilizadas para o seu perfil de acesso.' })]));
+        vazio.appendChild(el('div', { class: 'nj-empty' }, [icon('tab'),
+          el('p', { class: 'nj-empty-text', text: 'Nenhuma aba aberta. Escolha no menu lateral o que quer usar agora: cada item abre numa aba, e você pode alternar entre elas sem perder o que estava fazendo.' }),
+          el('div', { class: 'nj-row', style: 'justify-content:center' }, itens.map(function (it) {
+            return el('button', { class: 'nj-btn nj-btn--secondary', type: 'button', onclick: function () { abrirModulo(it); } }, [icon(it.icone), it.rotulo]);
+          }))]));
+        areaFramesEl.appendChild(vazio);
+      }
+    } else if (vazio) vazio.remove();
+  }
+
+  /* ---------- API pública ---------- */
+  window.NJ = {
+    root: ROOT,
+    menu: MENU,
+    perfis: PERFIS,
+    permissoes: PERMISSOES,
+    perfil: perfilAtual,
+    pode: pode,
+    perfilRestrito: perfilRestrito,
+    store: store,
+    fmt: fmt,
+    esc: esc,
+    toast: toast,
+    modal: modal,
+    confirmar: confirmar,
+    abrirMenu: abrirMenu,
+    fecharMenu: fecharMenu,
+    atualizarAnotacoes: agendarAnotacoes,
+    embutida: EMBUTIDA,
+    area: AREA && !EMBUTIDA,
+    abrirAba: function (url) { if (EMBUTIDA) postarTopo({ tipo: 'novaAba', url: url }); else if (abas) abrirUrl(url, {}); }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar);
+  else montar();
+
+  /* Painel "Dados para o banco" (só do protótipo): botão no canto inferior direito */
+  if (!REDIRECIONANDO) try {
+    var dev = document.createElement('script');
+    dev.src = ROOT + 'assets/js/painel-dados.js';
+    document.head.appendChild(dev);
+  } catch (e) { /* sem painel, a tela segue normal */ }
+})();

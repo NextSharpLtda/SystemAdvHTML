@@ -1,0 +1,64 @@
+# GER — Geral e interface
+
+> **Situação:** RASCUNHO (02/12/2026). Regras da "casca" do sistema, válidas em todas as telas.
+
+## GER-01 — Tema claro e escuro
+O usuário alterna entre tema claro e escuro pelo botão no topo. A escolha fica salva no navegador.
+Na primeira visita, segue o tema do sistema operacional.
+
+## GER-02 — Menu lateral recolhível
+Em telas com 1280 px ou mais, o menu lateral (260 px) pode ser recolhido para mostrar só os ícones.
+O estado fica salvo no navegador. Com o menu recolhido, passar o mouse num ícone mostra o nome do item.
+
+## GER-03 — Notificações
+O sino no topo mostra o número de notificações não lidas e, ao clicar, a lista com data e hora.
+
+## GER-04 — Responsividade
+| Largura | Comportamento |
+|---|---|
+| ≥ 1280 px | Menu fixo de 260 px, recolhível (GER-02). A tabela vs. lista empilhada segue a largura da **janela**, não da aba |
+| 960–1279 px | Menu vira gaveta sobre o conteúdo, aberta pelo botão ☰; tabelas viram lista empilhada |
+| < 960 px | Barra superior fixa de 52 px com menu, logo só em texto e notificações |
+| < 600 px | Modais em tela cheia |
+
+## GER-05 — Rodapé do menu
+O rodapé do menu mostra o usuário logado (iniciais, nome e cargo) e o crédito "NextSharp".
+
+## GER-07 — Área de trabalho com abas
+O sistema abre numa **área de trabalho**: menu lateral à esquerda e, na barra superior, as **abas abertas**, como num navegador.
+- Clicar num item do menu **abre a aba** daquele módulo, ou **vai para ela** se já estiver aberta. A aba nova abre ao lado da atual.
+- Cada aba **guarda a tela do jeito que estava**, inclusive o que foi digitado e ainda não salvo. Trocar de aba não perde nada.
+- Dentro da aba, a navegação é como num navegador: abrir um cliente pela lista abre na mesma aba, e o título da aba acompanha
+  ("Clientes" → "Mariana Duarte Lopes"). Links que abrem em outra janela (ex.: "Abrir cadastro" do aviso de duplicado),
+  Ctrl + clique ou clique com o botão do meio abrem **uma aba nova**.
+- **Bolinha âmbar** na aba = alterações não salvas.
+- **Fechar aba:** "×" na aba, clique com o botão do meio ou tecla Delete na aba selecionada. Com alterações não salvas, pergunta
+  antes ("Fechar sem salvar" / "Continuar editando").
+- Setas ← → trocam de aba quando a barra de abas está selecionada.
+- No máximo **12 abas** abertas ("Você já tem 12 abas abertas. Feche uma para abrir outra.").
+- As abas abertas (e qual está ativa) ficam lembradas ao recarregar; o que não foi salvo se perde, como num navegador.
+- Sem nenhuma aba: mensagem com atalhos para os módulos que o perfil pode usar (e o aviso de perfil restrito, ACE-05).
+- O menu lateral destaca o módulo da aba ativa e pode ser recolhido (GER-02) para sobrar mais espaço.
+- **< 960 px:** as abas descem para uma linha própria, logo abaixo da barra superior.
+- No Blazor: `MainLayout` com `MudTabs` de abas fecháveis, guardando o estado de cada tela (KeepPanelsAlive) em vez de trocar de página.
+
+## GER-06 — Painel "Dados para o banco" (só do protótipo)
+Botão fixo no canto inferior direito (ícone `{ }`), em todas as telas. Abre uma gaveta à direita com:
+- **Registro ao vivo:** cada operação feita nas telas (criar/editar cliente, foto, arquivos, contrato, assinatura,
+  envio ao financeiro, cancelamento...) aparece com o método e a rota sugeridos, o **JSON enviado** e o **JSON recebido**.
+  As chamadas à porta do financeiro aparecem como "Financeiro: ..." (são internas do servidor).
+- **Clientes, Contratos, Arquivos e Financeiro:** campos, tipos, obrigatórios, o que o servidor gera, o que não entra
+  e exemplos de envio, resposta e erro de cada operação.
+- **Convenções:** datas, dinheiro, só dígitos, null para vazio, erros 400/409.
+
+O painel não altera nenhuma tela: só observa os salvamentos. Ele **não vai para o sistema real**. As rotas são sugestões;
+os campos e as regras são o que vale. Fica guardado o registro das últimas 80 operações neste navegador.
+
+### GER-08 — Zerar ou restaurar os dados do protótipo
+No menu do **perfil** (canto superior direito) há duas opções, só do protótipo:
+- **Restaurar dados de exemplo:** volta os dados fictícios (clientes, casos, processos, contas) e a numeração dos exemplos.
+- **Zerar todos os dados:** deixa o sistema **vazio**, como um escritório novo — apaga clientes, casos, processos, contas do
+  financeiro, arquivos enviados, o registro do painel de dados e as abas abertas. A numeração dos casos recomeça do **0001**.
+  Pede confirmação e não dá para desfazer (só restaurando os exemplos).
+- Nos dois casos, **tema, menu recolhido e perfil** continuam como estão. Tudo vale só para o navegador em uso.
+- No sistema real não existe esse botão: zerar dados de um escritório é operação de suporte, fora da tela.

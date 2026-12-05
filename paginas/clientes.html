@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clientes · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+</head>
+<body data-page="clientes">
+  <main class="nj-main">
+    <!-- Cabeçalho -->
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">Clientes</h1>
+        <p class="nj-page-subtitle" id="resumo" data-regra="CLI-01"></p>
+      </div>
+      <div class="nj-page-actions">
+        <a class="nj-btn nj-btn--primary" href="cliente.html?novo=1" data-regra="CLI-18"><span class="material-icons">person_add</span>Novo cliente</a>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="nj-filters" id="filtros">
+      <div class="nj-field" style="flex:1 1 320px;max-width:560px" data-regra="CLI-02">
+        <label class="nj-label" for="f-busca">Pesquisar clientes</label>
+        <div class="nj-input-wrap has-start has-end">
+          <span class="material-icons">search</span>
+          <input class="nj-input" id="f-busca" type="text" autocomplete="off" placeholder="Nome, CPF/CNPJ, telefone ou e-mail">
+          <button class="nj-icon-btn nj-input-end nj-hidden" id="f-busca-x" type="button" aria-label="Limpar pesquisa" data-tip="Limpar pesquisa"><span class="material-icons">close</span></button>
+        </div>
+      </div>
+      <div class="nj-field" data-regra="CLI-03">
+        <label class="nj-label" for="f-situacao">Situação</label>
+        <select class="nj-select" id="f-situacao" style="min-width:180px">
+          <option value="">Todos</option>
+          <option value="ativo">Ativos</option>
+          <option value="inativo">Inativos</option>
+        </select>
+      </div>
+      <button class="nj-btn nj-btn--text nj-hidden" id="f-limpar" type="button" style="align-self:flex-end;height:40px" data-regra="CLI-03"><span class="material-icons">filter_alt_off</span>Limpar</button>
+    </div>
+
+    <!-- Tabela -->
+    <div class="nj-table-wrap" id="area-tabela">
+      <table class="nj-table">
+        <thead>
+          <tr>
+            <th data-regra="CLI-04 CLI-05">Cliente</th>
+            <th data-regra="CLI-06">Documento</th>
+            <th data-regra="CLI-06">Contato</th>
+            <th class="nj-col-actions" data-regra="CLI-07">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="nj-empty nj-hidden" id="sem-resultado" data-regra="CLI-09">
+        <span class="material-icons">search_off</span>
+        <p class="nj-empty-text">Nenhum cliente encontrado para essa busca</p>
+        <button class="nj-btn nj-btn--text" type="button" id="sem-resultado-limpar"><span class="material-icons">filter_alt_off</span>Limpar filtros</button>
+      </div>
+      <div class="nj-table-footer" id="paginacao" data-regra="CLI-08">
+        <span>Clientes por página: 10</span>
+        <span id="pag-info"></span>
+        <div class="nj-pagination">
+          <button class="nj-page-btn" type="button" id="pag-primeira" aria-label="Primeira página" data-tip="Primeira página"><span class="material-icons">first_page</span></button>
+          <button class="nj-page-btn" type="button" id="pag-anterior" aria-label="Página anterior" data-tip="Página anterior"><span class="material-icons">chevron_left</span></button>
+          <button class="nj-page-btn" type="button" id="pag-proxima" aria-label="Próxima página" data-tip="Próxima página"><span class="material-icons">chevron_right</span></button>
+          <button class="nj-page-btn" type="button" id="pag-ultima" aria-label="Última página" data-tip="Última página"><span class="material-icons">last_page</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lista vazia (nenhum cliente cadastrado) -->
+    <div class="nj-card nj-hidden" id="lista-vazia" data-regra="CLI-09">
+      <div class="nj-empty">
+        <span class="material-icons">person_search</span>
+        <p class="nj-empty-text">Nenhum cliente cadastrado ainda. Cadastre o primeiro cliente do escritório para começar.</p>
+        <a class="nj-btn nj-btn--primary" href="cliente.html?novo=1"><span class="material-icons">person_add</span>Cadastrar primeiro cliente</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var C = NJClientes;
+    var POR_PAGINA = 10;                                       /* CLI-08 */
+    var params = new URLSearchParams(location.search);
+    /* ?vazio=1 simula um escritório sem clientes (só para revisar o estado vazio) */
+    var simularVazio = params.get('vazio') === '1';
+
+    var filtros = NJ.store.get('clientes.filtros', { q: '', situacao: '', pagina: 1 });
+    var $ = function (id) { return document.getElementById(id); };
+    var busca = $('f-busca'), situacao = $('f-situacao');
+    busca.value = filtros.q || '';
+    situacao.value = filtros.situacao || '';
+
+    function lista() { return simularVazio ? [] : C.carregar(); }
+
+    function desenhar() {
+      var todos = lista();
+      var ativos = todos.filter(function (c) { return c.status === 'ativo'; }).length;
+      /* CLI-01: resumo sempre do total, não do filtro */
+      $('resumo').textContent = todos.length + ' cliente(s) · ' + ativos + ' ativo(s) · ' + (todos.length - ativos) + ' inativo(s)';
+
+      var temFiltro = !!(busca.value.trim() || situacao.value);
+      $('f-busca-x').classList.toggle('nj-hidden', !busca.value);
+      $('f-limpar').classList.toggle('nj-hidden', !temFiltro);
+
+      $('lista-vazia').classList.toggle('nj-hidden', todos.length > 0);
+      $('area-tabela').classList.toggle('nj-hidden', todos.length === 0);
+      $('filtros').classList.toggle('nj-hidden', todos.length === 0);
+      if (!todos.length) return;
+
+      var filtrados = C.ordenar(todos.filter(function (c) {
+        return C.combina(c, busca.value) && (!situacao.value || c.status === situacao.value);
+      }));
+      var paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+      filtros.pagina = Math.min(Math.max(1, filtros.pagina || 1), paginas);
+      var inicio = (filtros.pagina - 1) * POR_PAGINA;
+      var pagina = filtrados.slice(inicio, inicio + POR_PAGINA);
+
+      $('tbody').innerHTML = pagina.map(linha).join('');
+      $('sem-resultado').classList.toggle('nj-hidden', filtrados.length > 0);
+      $('paginacao').classList.toggle('nj-hidden', filtrados.length === 0);
+      $('pag-info').textContent = 'Mostrando ' + (inicio + 1) + '–' + (inicio + pagina.length) + ' de ' + filtrados.length + ' cliente(s)';
+      $('pag-primeira').disabled = $('pag-anterior').disabled = filtros.pagina <= 1;
+      $('pag-proxima').disabled = $('pag-ultima').disabled = filtros.pagina >= paginas;
+      $('pag-ultima').setAttribute('data-ultima', paginas);
+
+      filtros.q = busca.value; filtros.situacao = situacao.value;
+      NJ.store.set('clientes.filtros', filtros);
+    }
+
+    function linha(c) {
+      var inativo = c.status !== 'ativo';
+      var nome = NJ.esc(C.nomeProprio(c.nome));
+      var doc = C.documentoFmt(c);
+      var fone = C.telefonePrincipal(c);
+      var contato = (!fone && !c.email)
+        ? '<span class="nj-muted">Não informado</span>'
+        : '<div>' + (fone ? '<div>' + fone + '</div>' : '') + (c.email ? '<div class="nj-cell-sub">' + NJ.esc(c.email) + '</div>' : '') + '</div>';
+      return '<tr class="is-clickable" data-id="' + c.id + '">' +
+        '<td data-label="Cliente"><span class="nj-name-line">' +
+          '<span class="' + (inativo ? 'nj-cell-inactive' : 'nj-cell-main') + '">' + nome + '</span>' +
+          (inativo ? '<span class="nj-chip">Inativo</span>' : '') + '</span></td>' +
+        '<td data-label="Documento">' + (doc ? doc : '<span class="nj-muted">Não informado</span>') + '</td>' +
+        '<td data-label="Contato">' + contato + '</td>' +
+        '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações de ' + nome + '" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
+        '</tr>';
+    }
+
+    function abrir(id, extra) { location.href = 'cliente.html?id=' + id + (extra || ''); }
+
+    /* CLI-07: ações da linha */
+    $('tbody').addEventListener('click', function (e) {
+      var tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      var id = Number(tr.getAttribute('data-id'));
+      var btn = e.target.closest('.js-acoes');
+      if (!btn) { abrir(id); return; }                        /* clicar na linha abre a página */
+      var c = C.obter(id);
+      var nome = C.nomeProprio(c.nome);
+      var itens = [
+        { icone: 'visibility', texto: 'Ver detalhes', acao: function () { abrir(id); } },
+        { icone: 'attach_file', texto: 'Ver arquivos', acao: function () { abrir(id, '&aba=arquivos'); } },
+        { icone: 'edit', texto: 'Editar', acao: function () { abrir(id, '&editar=1'); } },
+        '-'
+      ];
+      if (c.status === 'ativo') {
+        itens.push({ icone: 'block', texto: 'Inativar', perigo: true, acao: function () {
+          NJ.confirmar({ titulo: 'Inativar cliente?', botao: 'Inativar', perigo: true,
+            texto: nome + ' ficará como inativo. O cadastro e os arquivos continuam guardados e você pode reativar quando quiser.' })
+            .then(function (ok) { if (ok) mudarStatus(c, 'inativo', 'Cliente inativado.'); });
+        }});
+      } else {
+        itens.push({ icone: 'check_circle', texto: 'Reativar', acao: function () {
+          NJ.confirmar({ titulo: 'Reativar cliente?', botao: 'Reativar', texto: nome + ' voltará a aparecer como cliente ativo.' })
+            .then(function (ok) { if (ok) mudarStatus(c, 'ativo', 'Cliente reativado.'); });
+        }});
+      }
+      NJ.abrirMenu(btn, itens);
+    });
+    function mudarStatus(c, status, msg) {
+      c.status = status;
+      if (C.salvar(c)) { NJ.toast(msg, 'success'); desenhar(); }
+      else NJ.toast('Não foi possível salvar. Tente novamente.', 'error');
+    }
+
+    /* Filtros (CLI-02 e CLI-03) — filtra enquanto digita */
+    busca.addEventListener('input', function () { filtros.pagina = 1; desenhar(); });
+    situacao.addEventListener('change', function () { filtros.pagina = 1; desenhar(); });
+    $('f-busca-x').addEventListener('click', function () { busca.value = ''; filtros.pagina = 1; desenhar(); busca.focus(); });
+    function limpar() { busca.value = ''; situacao.value = ''; filtros.pagina = 1; desenhar(); }
+    $('f-limpar').addEventListener('click', limpar);
+    $('sem-resultado-limpar').addEventListener('click', limpar);
+
+    /* Paginação */
+    $('pag-primeira').addEventListener('click', function () { filtros.pagina = 1; desenhar(); });
+    $('pag-anterior').addEventListener('click', function () { filtros.pagina--; desenhar(); });
+    $('pag-proxima').addEventListener('click', function () { filtros.pagina++; desenhar(); });
+    $('pag-ultima').addEventListener('click', function () { filtros.pagina = Number(this.getAttribute('data-ultima')); desenhar(); });
+
+    desenhar();
+  })();
+  </script>
+</body>
+</html>

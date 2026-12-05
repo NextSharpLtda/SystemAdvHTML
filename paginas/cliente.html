@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cliente · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/financeiro-ui.js"></script>
+  <script src="../assets/js/contratos.js"></script>
+</head>
+<!--
+  Página do cliente (CLI-10). Endereços:
+    cliente.html?id=2               leitura
+    cliente.html?id=2&editar=1      já em edição
+    cliente.html?id=2&aba=arquivos  abre na aba Arquivos
+    cliente.html?novo=1             novo cliente (CLI-18)
+-->
+<body data-page="clientes">
+  <main class="nj-main">
+    <nav class="nj-breadcrumb" aria-label="Trilha">
+      <a href="clientes.html">Clientes</a><span class="material-icons">chevron_right</span><span id="trilha-nome"></span>
+    </nav>
+
+    <div id="topo"></div>
+
+    <div class="nj-card nj-card--tabs" id="cartao-abas">
+      <div class="nj-tabs" role="tablist" id="abas" data-regra="CLI-21">
+        <button class="nj-tab" type="button" role="tab" data-aba="dados"><span class="material-icons">badge</span>Dados gerais</button>
+        <button class="nj-tab" type="button" role="tab" data-aba="documentos" data-regra="CLI-22"><span class="material-icons">assignment_ind</span>Documentos de identificação</button>
+        <button class="nj-tab" type="button" role="tab" data-aba="arquivos"><span class="material-icons">folder</span>Arquivos</button>
+        <button class="nj-tab" type="button" role="tab" data-aba="contratos"><span class="material-icons">cases</span>Casos</button>
+        <button class="nj-tab" type="button" role="tab" data-aba="processos"><span class="material-icons">gavel</span>Processos</button>
+      </div>
+      <div class="nj-tab-panel" id="painel-dados" role="tabpanel"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-documentos" role="tabpanel"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-arquivos" role="tabpanel"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-contratos" role="tabpanel" data-regra="CON-19"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-processos" role="tabpanel">
+        <div class="nj-empty">
+          <span class="material-icons">gavel</span>
+          <p class="nj-empty-text">Em breve: os processos deste cliente aparecerão aqui.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="nj-card nj-hidden" id="nao-encontrado">
+      <div class="nj-empty">
+        <span class="material-icons">person_off</span>
+        <p class="nj-empty-text">Cliente não encontrado. Ele pode ter sido removido ou o endereço está incorreto.</p>
+        <a class="nj-btn nj-btn--secondary" href="clientes.html"><span class="material-icons">arrow_back</span>Voltar para clientes</a>
+      </div>
+    </div>
+
+    <input type="file" id="in-foto" accept="image/jpeg,image/png" hidden>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var C = NJClientes;
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = NJ.esc;
+    var params = new URLSearchParams(location.search);
+
+    /* ---------------- Estado ---------------- */
+    var novo = params.get('novo') === '1';
+    var cliente = novo ? C.vazio() : C.obter(params.get('id'));
+    var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
+    var rascunho = null;            /* cópia editável (sem arquivos) */
+    var original = '';              /* para saber se houve alteração */
+    var erros = {};
+    var aba = params.get('aba') || 'dados';
+    var pastaAtual = null;          /* aba Arquivos: null = raiz */
+    var ultimoCep = '';
+    var timerDup = null;
+
+    if (!cliente) {
+      $('cartao-abas').classList.add('nj-hidden');
+      $('nao-encontrado').classList.remove('nj-hidden');
+      $('trilha-nome').textContent = 'Não encontrado';
+      return;
+    }
+
+    function semArquivos(c) { var o = C.copia(c); delete o.arquivos; return o; }
+    function usuarioAtual() { return ((NJ_MOCK.usuarios || {})[NJ.perfil] || {}).nome || 'Usuário'; }
+    function alterado() { return modo === 'edicao' && JSON.stringify(rascunho) !== original; }
+
+    function entrarEdicao() {
+      rascunho = semArquivos(cliente);
+      original = JSON.stringify(rascunho);
+      erros = {}; ultimoCep = rascunho.cep;
+      modo = 'edicao';
+      desenharTudo();
+    }
+    function sairEdicao() { modo = 'leitura'; rascunho = null; erros = {}; desenharTudo(); }
+
+    /* ---------------- Definição dos campos (uma fonte para leitura e edição) ---------------- */
+    function campos(r) {
+      var pj = r.tipo === 'PJ';
+      var lista = [
+        { secao: 'Identificação' },
+        { id: 'tipo', rotulo: 'Tipo de pessoa', tipo: 'select', opcoes: [['PF', 'Pessoa Física'], ['PJ', 'Pessoa Jurídica']], ler: C.tipoRotulo, regra: 'CLI-12' },
+        { id: 'status', rotulo: 'Status', tipo: 'select', opcoes: [['ativo', 'Ativo'], ['inativo', 'Inativo']], ler: function (v) { return v === 'ativo' ? 'Ativo' : 'Inativo'; }, regra: 'CLI-07' },
+        { id: 'criadoEm', rotulo: 'Cadastrado em', soLeitura: true, ler: NJ.fmt.dataHora },
+        { id: 'nome', rotulo: pj ? 'Razão social' : 'Nome completo', span: 2, obrigatorio: true, ler: C.nomeProprio, regra: 'CLI-04 CLI-13' },
+        { id: 'documento', rotulo: pj ? 'CNPJ' : 'CPF', opcional: true, mascara: pj ? 'cnpj' : 'cpf', placeholder: pj ? '00.000.000/0000-00' : '000.000.000-00', ler: function () { return C.documentoFmt(r); }, regra: 'CLI-13 CLI-14' }
+      ];
+      if (pj) {
+        lista.push({ id: 'fantasia', rotulo: 'Nome fantasia', opcional: true, span: 2, regra: 'CLI-12' });
+        lista.push({ id: 'simples', rotulo: 'Optante pelo Simples Nacional', tipo: 'check', ler: function (v) { return v ? 'Sim' : 'Não'; }, regra: 'CLI-12' });
+      }
+      return lista.concat([
+        { secao: 'Contato' },
+        { id: 'celular', rotulo: 'Celular / WhatsApp', icone: 'smartphone', mascara: 'celular', placeholder: '(11) 9 9999-9999', ler: NJ.fmt.telefone, regra: 'CLI-14' },
+        { id: 'telefone', rotulo: 'Telefone', icone: 'call', mascara: 'telefone', placeholder: '(11) 3333-3333', ler: NJ.fmt.telefone, regra: 'CLI-14' },
+        { id: 'email', rotulo: 'E-mail', icone: 'mail', placeholder: 'cliente@email.com', inputType: 'email' },
+        { secao: 'Endereço' },
+        { id: 'cep', rotulo: 'CEP', mascara: 'cep', placeholder: '00000-000', ler: NJ.fmt.cep, botaoFim: 'search', ajuda: 'O endereço é preenchido pelo CEP', regra: 'CLI-15' },
+        { id: 'logradouro', rotulo: 'Logradouro', placeholder: 'Rua, avenida, travessa...' },
+        { id: 'numero', rotulo: 'Número', placeholder: 'Ex.: 123 ou S/N' },
+        { id: 'complemento', rotulo: 'Complemento', placeholder: 'Apto, sala, bloco...' },
+        { id: 'bairro', rotulo: 'Bairro' },
+        { id: 'cidade', rotulo: 'Cidade' },
+        { id: 'uf', rotulo: 'UF', tipo: 'select', opcoes: [['', 'Selecione']].concat(C.UFS.map(function (u) { return [u, u]; })) },
+        { id: 'pais', rotulo: 'País', regra: 'CLI-16' },
+        { secao: 'Observações' },
+        { id: 'observacoes', rotulo: 'Observações', tipo: 'textarea', span: 'full', semRotulo: true, placeholder: 'Informações adicionais sobre o cliente' }
+      ]);
+    }
+    /* CLI-22: documentos de identificação (só Pessoa Física) */
+    function camposDocumentos() {
+      return [
+        { id: 'rg', rotulo: 'RG', placeholder: 'Número e órgão emissor', aba: 'documentos', regra: 'CLI-22' },
+        { id: 'ctps', rotulo: 'CTPS', placeholder: 'Número e série', aba: 'documentos', regra: 'CLI-22' },
+        { id: 'pis', rotulo: 'PIS', mascara: 'pis', placeholder: '000.00000.00-0', aba: 'documentos', ler: function (v) { return C.mascarar(v, C.PADROES.pis); }, regra: 'CLI-22' },
+        { id: 'tituloEleitor', rotulo: 'Título de eleitor', mascara: 'titulo', placeholder: '0000 0000 0000', aba: 'documentos', ler: function (v) { return C.mascarar(v, C.PADROES.titulo); }, regra: 'CLI-22' },
+        { id: 'cnh', rotulo: 'CNH', mascara: 'cnh', placeholder: '00000000000', aba: 'documentos', regra: 'CLI-22' },
+        { id: 'passaporte', rotulo: 'Passaporte', placeholder: 'Ex.: FX123456', aba: 'documentos', maiusculas: true, regra: 'CLI-22' },
+        { id: 'reservista', rotulo: 'Certificado de reservista', placeholder: 'Número do certificado', aba: 'documentos', regra: 'CLI-22' }
+      ];
+    }
+    function todosCampos(r) { return campos(r).concat(camposDocumentos()); }
+    function abaDocumentosDisponivel() { return (modo === 'edicao' ? rascunho : cliente).tipo !== 'PJ'; }
+
+    function classeSpan(f) { return f.span === 2 ? ' nj-span-2' : f.span === 'full' ? ' nj-span-full' : ''; }
+    function attrRegra(f) { return f.regra ? ' data-regra="' + f.regra + '"' : ''; }
+
+    /* ---------------- Topo: foto, nome, selos e ações ---------------- */
+    function desenharTopo() {
+      var c = modo === 'edicao' ? rascunho : cliente;
+      var nome = novo ? 'Novo cliente' : C.nomeProprio(cliente.nome);
+      $('trilha-nome').textContent = nome;
+      document.title = nome + ' · NextJuri';
+      var icone = c.tipo === 'PJ' ? 'business' : 'person';
+      var foto = c.foto ? '<img src="' + esc(c.foto) + '" alt="Foto de ' + esc(nome) + '">' : '<span class="material-icons">' + icone + '</span>';
+
+      var meta = modo === 'leitura'
+        ? '<div class="nj-record-meta"><span class="nj-chip">' + (cliente.status === 'ativo' ? 'Ativo' : 'Inativo') + '</span><span class="nj-chip">' + C.tipoRotulo(cliente.tipo) + '</span></div>'
+        : '<p class="nj-page-subtitle">' + (novo ? 'Preencha os dados e salve para cadastrar o cliente.' : 'Altere os dados e salve para concluir.') + '</p>';
+
+      var acoes = modo === 'leitura'
+        ? '<a class="nj-btn nj-btn--secondary" href="clientes.html"><span class="material-icons">arrow_back</span>Voltar para clientes</a>' +
+          '<button class="nj-btn nj-btn--primary" type="button" id="btn-editar" data-regra="CLI-10"><span class="material-icons">edit</span>Editar</button>'
+        : '<button class="nj-btn nj-btn--secondary" type="button" id="btn-cancelar"><span class="material-icons">close</span>Cancelar</button>' +
+          '<button class="nj-btn nj-btn--primary" type="button" id="btn-salvar" data-regra="CLI-10 CLI-13"><span class="material-icons">save</span>Salvar</button>';
+
+      $('topo').innerHTML =
+        '<div class="nj-record-header">' +
+          '<div class="nj-record-id">' +
+            '<div class="nj-record-photo" data-regra="CLI-11">' +
+              (c.foto
+                ? '<button class="nj-photo is-zoomable" type="button" id="btn-ver-foto" aria-label="Ver foto em tamanho maior" data-tip="Ver foto ampliada">' + foto + '</button>'
+                : '<div class="nj-photo">' + foto + '</div>') +
+              '<div class="nj-photo-actions">' +
+                '<button class="nj-icon-btn" type="button" id="btn-foto" aria-label="Alterar foto" data-tip="Alterar foto (JPG ou PNG, até 5 MB)"><span class="material-icons">photo_camera</span></button>' +
+                (c.foto ? '<button class="nj-icon-btn is-danger" type="button" id="btn-remover-foto" aria-label="Remover foto" data-tip="Remover foto"><span class="material-icons">delete</span></button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="nj-record-title"><h1 class="nj-page-title">' + esc(nome) + '</h1>' + meta + '</div>' +
+          '</div>' +
+          '<div class="nj-page-actions">' + acoes + '</div>' +
+        '</div>';
+
+      if ($('btn-editar')) $('btn-editar').onclick = entrarEdicao;
+      if ($('btn-cancelar')) $('btn-cancelar').onclick = cancelar;
+      if ($('btn-salvar')) $('btn-salvar').onclick = salvar;
+      $('btn-foto').onclick = function () { $('in-foto').value = ''; $('in-foto').click(); };
+      if ($('btn-ver-foto')) $('btn-ver-foto').onclick = function () { verFoto(c.foto, nome); };
+      if ($('btn-remover-foto')) $('btn-remover-foto').onclick = removerFoto;
+    }
+
+    /* ---------------- Abas ---------------- */
+    function desenharAbas() {
+      Array.prototype.forEach.call(document.querySelectorAll('#abas .nj-tab'), function (t) {
+        var id = t.getAttribute('data-aba');
+        var dica = '';
+        if (id === 'documentos' && !abaDocumentosDisponivel()) dica = 'Documentos de identificação existem só para Pessoa Física.';   /* CLI-22 */
+        else if (novo && id !== 'dados' && id !== 'documentos') dica = 'Salve o cadastro do cliente para usar esta aba.';           /* CLI-21 */
+        var bloqueada = !!dica;
+        t.classList.toggle('is-active', id === aba);
+        t.setAttribute('aria-selected', id === aba ? 'true' : 'false');
+        t.classList.toggle('is-disabled', bloqueada);
+        if (bloqueada) { t.setAttribute('aria-disabled', 'true'); t.setAttribute('data-tip', dica); }
+        else { t.removeAttribute('aria-disabled'); t.removeAttribute('data-tip'); }
+      });
+      if (aba === 'documentos' && !abaDocumentosDisponivel()) aba = 'dados';
+      ['dados', 'documentos', 'arquivos', 'contratos', 'processos'].forEach(function (id) {
+        $('painel-' + id).classList.toggle('nj-hidden', id !== aba);
+      });
+    }
+    $('abas').addEventListener('click', function (e) {
+      var t = e.target.closest('.nj-tab'); if (!t || t.classList.contains('is-disabled')) return;
+      aba = t.getAttribute('data-aba');
+      var p = new URLSearchParams(location.search);
+      if (aba === 'dados') p.delete('aba'); else p.set('aba', aba);
+      history.replaceState(null, '', '?' + p.toString());
+      desenharAbas();
+      if (aba === 'arquivos') desenharArquivos();
+    });
+
+    /* ---------------- Abas Dados gerais e Documentos (mesma montagem) ---------------- */
+    function desenharDados() {
+      desenharFormulario($('painel-dados'), campos, novo ? '<div id="dup" data-regra="CLI-19"></div>' : '');
+      desenharFormulario($('painel-documentos'), camposDocumentos, '');
+      if (modo === 'edicao' && novo) verificarDuplicados();
+    }
+    function desenharFormulario(painel, fonte, antes) {
+      if (modo === 'leitura') {
+        var lista = fonte(cliente);
+        var semNada = fonte === camposDocumentos && lista.every(function (f) { return !cliente[f.id]; });
+        painel.innerHTML = (semNada ? '<p class="nj-field-help" style="margin-bottom:16px">Nenhum documento de identificação informado. Use "Editar" para preencher.</p>' : '') +
+          '<div class="nj-form-grid nj-form-grid--3" data-regra="CLI-17">' + lista.map(function (f) {
+          if (f.secao) return '<div class="nj-form-section">' + f.secao + '</div>';
+          var v = cliente[f.id];
+          var texto = f.ler ? f.ler(v) : v;
+          var vazioCampo = texto === '' || texto == null;
+          if (f.id === 'email' && !vazioCampo) texto = '<a href="mailto:' + esc(v) + '">' + esc(v) + '</a>';
+          else texto = vazioCampo ? '—' : esc(texto);
+          return '<div class="' + classeSpan(f).trim() + '">' +
+            (f.semRotulo ? '' : '<div class="nj-readonly-label">' + f.rotulo + '</div>') +
+            '<div class="nj-readonly-value' + (vazioCampo ? ' is-empty' : '') + '">' + texto + '</div></div>';
+        }).join('') + '</div>';
+        return;
+      }
+      painel.innerHTML = antes + '<div class="nj-form-grid nj-form-grid--3">' +
+        fonte(rascunho).filter(function (f) { return !f.soLeitura; }).map(campoEdicao).join('') + '</div>';
+    }
+
+    function campoEdicao(f) {
+      if (f.secao) return '<div class="nj-form-section">' + f.secao + '</div>';
+      var id = 'c-' + f.id, v = rascunho[f.id], erro = erros[f.id];
+      var rotulo = '<label class="nj-label' + (f.semRotulo ? ' nj-sr-only' : '') + '" for="' + id + '">' + f.rotulo +
+        (f.opcional ? ' <span class="nj-label-opt">(opcional)</span>' : '') + '</label>';
+      var ctrl;
+      if (f.tipo === 'select') {
+        ctrl = '<select class="nj-select" id="' + id + '" data-campo="' + f.id + '">' + f.opcoes.map(function (o) {
+          return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') + '</select>';
+      } else if (f.tipo === 'check') {
+        ctrl = '<label class="nj-check"><input type="checkbox" id="' + id + '" data-campo="' + f.id + '"' + (v ? ' checked' : '') + '>Sim, é optante</label>';
+        rotulo = '<span class="nj-label">' + f.rotulo + '</span>';
+      } else if (f.tipo === 'textarea') {
+        ctrl = '<textarea class="nj-textarea" id="' + id + '" data-campo="' + f.id + '" rows="4" placeholder="' + (f.placeholder || '') + '">' + esc(v) + '</textarea>';
+      } else {
+        var padrao = f.mascara ? C.PADROES[f.mascara] : null;
+        var valor = padrao ? C.mascarar(v, padrao) : (v || '');
+        var input = '<input class="nj-input" id="' + id + '" data-campo="' + f.id + '" type="' + (f.inputType || 'text') + '"' +
+          (padrao ? ' inputmode="numeric" maxlength="' + padrao.length + '"' : '') +
+          ' autocomplete="off" placeholder="' + (f.placeholder || '') + '" value="' + esc(valor) + '">';
+        if (f.icone || f.botaoFim) {
+          ctrl = '<div class="nj-input-wrap' + (f.icone ? ' has-start' : '') + (f.botaoFim ? ' has-end' : '') + '">' +
+            (f.icone ? '<span class="material-icons">' + f.icone + '</span>' : '') + input +
+            (f.botaoFim ? '<button class="nj-icon-btn nj-input-end" type="button" id="btn-cep" aria-label="Consultar CEP" data-tip="Consultar CEP"><span class="material-icons">search</span></button>' : '') +
+            '</div>';
+        } else ctrl = input;
+      }
+      return '<div class="nj-field' + classeSpan(f) + (erro ? ' has-error' : '') + '" data-field="' + f.id + '"' + attrRegra(f) + '>' + rotulo + ctrl +
+        '<span class="nj-field-error' + (erro ? '' : ' nj-hidden') + '">' + (erro || '') + '</span>' +
+        (f.id === 'cep' ? '<span class="nj-field-help" id="cep-status">' + f.ajuda + '</span>' : '') +
+        '</div>';
+    }
+
+    function limparErro(id) {
+      delete erros[id];
+      var w = document.querySelector('[data-field="' + id + '"]'); if (!w) return;
+      w.classList.remove('has-error');
+      w.querySelector('.nj-field-error').classList.add('nj-hidden');
+    }
+
+    function aoEditar(e) {
+      var el = e.target.closest('[data-campo]'); if (!el || modo !== 'edicao') return;
+      var id = el.getAttribute('data-campo');
+      if (el.type === 'checkbox') rascunho[id] = el.checked;
+      else if (el.tagName === 'SELECT') {
+        rascunho[id] = el.value;
+        if (id === 'tipo') return trocarTipo();
+      } else {
+        var f = todosCampos(rascunho).filter(function (x) { return x.id === id; })[0];
+        if (f && f.mascara) {                                  /* CLI-14: máscara ao digitar, grava só dígitos */
+          var padrao = C.PADROES[f.mascara];
+          var dig = NJ.fmt.digitos(el.value).slice(0, C.maxDigitos(padrao));
+          el.value = C.mascarar(dig, padrao);
+          rascunho[id] = dig;
+          if (id === 'cep') { if (dig.length === 8 && dig !== ultimoCep) consultarCep(); else if (dig.length < 8) statusCep(); }
+        } else if (f && f.maiusculas) {
+          var pos = el.selectionStart; el.value = el.value.toUpperCase(); el.setSelectionRange(pos, pos);
+          rascunho[id] = el.value;
+        } else rascunho[id] = el.value;
+      }
+      limparErro(id);
+      if (novo && ['nome', 'documento', 'celular', 'telefone', 'email'].indexOf(id) >= 0) {
+        clearTimeout(timerDup); timerDup = setTimeout(verificarDuplicados, 300);
+      }
+    }
+    $('painel-dados').addEventListener('input', aoEditar);
+    $('painel-documentos').addEventListener('input', aoEditar);
+    $('painel-dados').addEventListener('change', function (e) { if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') aoEditar(e); });
+    $('painel-dados').addEventListener('click', function (e) { if (e.target.closest('#btn-cep')) consultarCep(true); });
+
+    /* CLI-12: trocar o tipo de pessoa limpa o documento e os campos só de PJ */
+    function trocarTipo() {
+      rascunho.documento = '';
+      if (rascunho.tipo !== 'PJ') { rascunho.fantasia = ''; rascunho.simples = false; }
+      else camposDocumentos().forEach(function (f) { rascunho[f.id] = ''; delete erros[f.id]; });
+      delete erros.documento; delete erros.nome;
+      desenharDados(); desenharTopo(); desenharAbas();
+      var d = $('c-documento'); if (d) d.focus();
+    }
+
+    /* ---------------- CEP (CLI-15) ---------------- */
+    function statusCep(texto, tipo) {
+      var s = $('cep-status'); if (!s) return;
+      s.className = tipo === 'carregando' ? 'nj-field-status' : tipo === 'erro' ? 'nj-field-error' : 'nj-field-help';
+      s.textContent = texto || 'O endereço é preenchido pelo CEP';
+    }
+    function consultarCep(manual) {
+      var cep = rascunho.cep;
+      if (cep.length !== 8) { if (manual) { erros.cep = 'O CEP deve conter 8 dígitos.'; desenharErroCampo('cep'); } return; }
+      ultimoCep = cep;
+      statusCep('Consultando CEP...', 'carregando');
+      C.consultarCep(cep).then(function (end) {
+        if (modo !== 'edicao' || rascunho.cep !== cep) return;   /* o usuário mudou o CEP no meio */
+        if (!end) { statusCep('CEP não encontrado. Preencha o endereço manualmente.', 'erro'); return; }
+        ['logradouro', 'bairro', 'cidade', 'uf'].forEach(function (k) {
+          rascunho[k] = end[k];
+          var el = $('c-' + k); if (el) el.value = end[k];
+          limparErro(k);
+        });
+        if (!rascunho.pais) { rascunho.pais = 'Brasil'; if ($('c-pais')) $('c-pais').value = 'Brasil'; }
+        statusCep('Endereço preenchido pelo CEP. Confira e informe o número.');
+        if ($('c-numero')) $('c-numero').focus();
+      });
+    }
+    function desenharErroCampo(id) {
+      var w = document.querySelector('[data-field="' + id + '"]'); if (!w) return;
+      w.classList.add('has-error');
+      var m = w.querySelector('.nj-field-error'); m.textContent = erros[id]; m.classList.remove('nj-hidden');
+    }
+
+    /* ---------------- Possível duplicado (CLI-19) — só avisa ---------------- */
+    function verificarDuplicados() {
+      var caixa = $('dup'); if (!caixa) return;
+      var achados = C.semelhantes(rascunho, C.carregar());
+      if (!achados.length) { caixa.innerHTML = ''; return; }
+      caixa.innerHTML = '<div class="nj-strip nj-strip--warning"><span class="material-icons">person_search</span><div style="flex:1">' +
+        '<span class="nj-strip-title">Possível cliente já cadastrado</span> Confira se não é a mesma pessoa ou empresa antes de salvar. O cadastro não é bloqueado.' +
+        '<ul class="nj-dup-list">' + achados.map(function (a) {
+          var c = a.cliente;
+          var dados = [C.ocultarDoc(c), C.ocultarFone(c), C.ocultarEmail(c)].filter(Boolean).join(' · ');
+          return '<li><span class="nj-dup-name">' + esc(C.nomeProprio(c.nome)) + '</span>' +
+            (c.status !== 'ativo' ? '<span class="nj-chip">Inativo</span>' : '') +
+            '<span class="nj-dup-why">' + a.motivos.join(', ') + (dados ? ' · ' + esc(dados) : '') + '</span>' +
+            '<a href="cliente.html?id=' + c.id + '" target="_blank" rel="noopener">Abrir cadastro</a></li>';
+        }).join('') + '</ul></div></div>';
+    }
+
+    /* ---------------- Salvar e cancelar (CLI-10, CLI-13, CLI-18) ---------------- */
+    function salvar() {
+      ['nome', 'fantasia', 'email', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'pais', 'observacoes', 'rg', 'ctps', 'passaporte', 'reservista'].forEach(function (k) {
+        rascunho[k] = String(rascunho[k] || '').trim();
+      });
+      erros = C.validar(rascunho);
+      var campoErro = Object.keys(erros)[0];
+      if (campoErro) {
+        var abaErro = camposDocumentos().some(function (f) { return f.id === campoErro; }) ? 'documentos' : 'dados';
+        if (aba !== abaErro) { aba = abaErro; desenharAbas(); }
+        desenharDados();
+        NJ.toast('Corrija os campos destacados antes de salvar.', 'error');
+        var el = $('c-' + campoErro); if (el) el.focus();
+        return;
+      }
+      var b = $('btn-salvar');
+      b.classList.add('is-loading'); b.innerHTML = 'Salvando...';
+      $('btn-cancelar').disabled = true;
+      setTimeout(function () {
+        /* parte do registro mais recente (os arquivos são salvos à parte, na hora) */
+        var base = novo ? { arquivos: [] } : (C.obter(cliente.id) || cliente);
+        var dados = C.copia(rascunho);
+        delete dados.criadoEm;
+        var final = Object.assign({}, base, dados);
+        var salvo = C.salvar(final);
+        if (!salvo) {
+          desenharTopo();
+          NJ.toast('Não foi possível salvar neste navegador (espaço cheio). Tente remover a foto e salve de novo.', 'error');
+          return;
+        }
+        var eraNovo = novo;
+        cliente = salvo; novo = false;
+        history.replaceState(null, '', '?id=' + salvo.id + (aba !== 'dados' ? '&aba=' + aba : ''));
+        sairEdicao();
+        NJ.toast(eraNovo ? 'Cliente cadastrado com sucesso.' : 'Alterações salvas.', 'success');
+      }, 700);
+    }
+    function cancelar() {
+      var sair = function () {
+        if (novo) { rascunho = null; modo = 'leitura'; location.href = 'clientes.html'; return; }
+        sairEdicao();
+      };
+      if (!alterado()) return sair();
+      NJ.confirmar({ titulo: 'Descartar alterações?', texto: 'O que você alterou neste cadastro não será salvo.', botao: 'Descartar', perigo: true, cancelar: 'Continuar editando' })
+        .then(function (ok) { if (ok) sair(); });
+    }
+    window.addEventListener('beforeunload', function (e) { if (alterado()) { e.preventDefault(); e.returnValue = ''; } });
+
+    /* ---------------- Foto (CLI-11) ---------------- */
+    $('in-foto').addEventListener('change', function () {
+      var arq = this.files && this.files[0]; if (!arq) return;
+      if (!/^image\/(jpeg|png)$/.test(arq.type)) { NJ.toast('A foto deve ser JPG ou PNG.', 'error'); return; }
+      if (arq.size > 5 * 1024 * 1024) { NJ.toast('A foto deve ter no máximo 5 MB.', 'error'); return; }
+      var leitor = new FileReader();
+      leitor.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          /* reduz para no máximo 800 px: nítida ao ampliar e leve para guardar no navegador
+             (na versão real o original fica no servidor) */
+          var lado = 800, esc_ = Math.min(1, lado / Math.max(img.width, img.height));
+          var cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * esc_); cv.height = Math.round(img.height * esc_);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          aplicarFoto(cv.toDataURL('image/jpeg', 0.85), 'Foto atualizada.');
+        };
+        img.onerror = function () { NJ.toast('Não foi possível ler essa imagem. Tente outro arquivo.', 'error'); };
+        img.src = leitor.result;
+      };
+      leitor.readAsDataURL(arq);
+    });
+    /* CLI-11: clicar na foto abre em tamanho maior */
+    function verFoto(src, nome) {
+      var fundo = document.createElement('div');
+      fundo.className = 'nj-modal-backdrop is-open';
+      fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Foto de ' + nome);
+      fundo.innerHTML = '<div class="nj-modal nj-photo-viewer">' +
+        '<div class="nj-modal-header"><div class="nj-modal-heading"><div class="nj-modal-title">' + esc(nome) + '</div>' +
+        '<div class="nj-modal-subtitle">Foto do cliente</div></div>' +
+        '<button class="nj-icon-btn js-fechar" type="button" aria-label="Fechar"><span class="material-icons">close</span></button></div>' +
+        '<div class="nj-modal-body"><img src="' + esc(src) + '" alt="Foto de ' + esc(nome) + '"></div></div>';
+      function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); }
+      function tecla(e) { if (e.key === 'Escape') fechar(); }
+      fundo.addEventListener('click', function (e) { if (e.target === fundo || e.target.closest('.js-fechar')) fechar(); });
+      document.addEventListener('keydown', tecla);
+      document.body.appendChild(fundo);
+      fundo.querySelector('.js-fechar').focus();
+    }
+    function removerFoto() {
+      NJ.confirmar({ titulo: 'Remover foto?', texto: 'A foto será removida do cadastro do cliente.', botao: 'Remover', perigo: true })
+        .then(function (ok) { if (ok) aplicarFoto(null, 'Foto removida.'); });
+    }
+    /* Em leitura, a foto é salva na hora; em edição, entra junto com o "Salvar" */
+    function aplicarFoto(valor, msg) {
+      if (modo === 'edicao') { rascunho.foto = valor; desenharTopo(); return; }
+      var atual = C.obter(cliente.id) || cliente;
+      atual.foto = valor;
+      var salvo = C.salvar(atual);
+      if (!salvo) { NJ.toast('Não foi possível guardar a foto neste navegador (espaço cheio).', 'error'); return; }
+      cliente = salvo; desenharTopo(); NJ.toast(msg, 'success');
+    }
+
+    /* ---------------- Aba Arquivos (CLI-20, CLI-23) — componente comum arquivos.js ---------------- */
+    var painelArquivos = NJArquivos.criar($('painel-arquivos'), {
+      vazio: 'Nenhum arquivo enviado para este cliente ainda.',
+      obterItens: function () { return (C.obter(cliente.id) || cliente).arquivos || []; },
+      gravarItens: function (lista) {
+        var atual = C.obter(cliente.id) || cliente;
+        atual.arquivos = lista;
+        var salvo = C.salvar(atual);
+        if (salvo) cliente.arquivos = salvo.arquivos;
+        return !!salvo;
+      }
+    });
+    function desenharArquivos() { if (!novo) painelArquivos.desenhar(); }
+
+    /* ---------------- Aba Contratos (CON-19) ---------------- */
+    function desenharContratos() {
+      var painel = $('painel-contratos');
+      if (novo) { painel.innerHTML = ''; return; }
+      if (!NJ.pode('contratos')) {                                   /* ACE-04: perfil sem acesso a Contratos */
+        painel.innerHTML = '<div class="nj-empty"><span class="material-icons">lock</span><p class="nj-empty-text">Seu perfil não tem acesso a casos e processos.</p></div>';
+        return;
+      }
+      var K = NJContratos;
+      var lista = K.doCliente(cliente.id).sort(function (a, b) { return Number(b.numero) - Number(a.numero); });
+      var ativo = cliente.status === 'ativo';
+      var botao = ativo
+        ? '<a class="nj-btn nj-btn--primary" href="contrato.html?novo=1&cliente=' + cliente.id + '"><span class="material-icons">add</span>Novo caso</a>'
+        : '<span data-tip="Reative o cliente para abrir um caso."><button class="nj-btn nj-btn--primary" type="button" disabled><span class="material-icons">add</span>Novo caso</button></span>';
+      painel.innerHTML = '<div class="nj-files-bar"><span class="nj-field-help">' + lista.length + ' caso(s) deste cliente</span><div class="nj-page-actions">' + botao + '</div></div>' +
+        (lista.length
+          ? '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Nº</th><th>Título / Área</th><th>Responsável</th><th>Valor</th><th>Contrato</th><th>Situação</th></tr></thead><tbody>' +
+            lista.map(function (k) {
+              var v = K.valorResumo(k);
+              return '<tr class="is-clickable" data-contrato="' + k.id + '"><td data-label="Nº"><span class="nj-cell-main">' + k.numero + '</span></td>' +
+                '<td data-label="Título / Área"><div><div>' + esc(k.titulo) + '</div>' + (k.area ? '<div class="nj-cell-sub">' + esc(k.area) + '</div>' : '') + '</div></td>' +
+                '<td data-label="Responsável">' + esc(K.nomesResponsaveis(k)) + '</td>' +
+                '<td data-label="Valor"><div><div>' + (v.principal || '—') + '</div>' + (v.exito ? '<div class="nj-cell-sub">' + v.exito + '</div>' : '') + '</div></td>' +
+                '<td data-label="Contrato"><span class="' + (k.assinado ? '' : 'nj-muted') + '">' + esc(K.descreverContrato(k)) + '</span></td>' +
+                '<td data-label="Situação">' + K.chip(k.situacao) + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+          : '<div class="nj-empty"><span class="material-icons">description</span><p class="nj-empty-text">Nenhum caso aberto para este cliente.</p></div>');
+    }
+    $('painel-contratos').addEventListener('click', function (e) {
+      var tr = e.target.closest('[data-contrato]'); if (tr) location.href = 'contrato.html?id=' + tr.getAttribute('data-contrato');
+    });
+
+    /* ---------------- Início ---------------- */
+    function desenharTudo() { desenharTopo(); desenharAbas(); desenharDados(); desenharContratos(); if (aba === 'arquivos') desenharArquivos(); }
+    if (novo && aba !== 'dados' && aba !== 'documentos') aba = 'dados';
+    if (modo === 'edicao') entrarEdicao(); else desenharTudo();
+    if (novo) setTimeout(function () { var n = $('c-nome'); if (n) n.focus(); }, 50);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casos e Processos · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/financeiro-ui.js"></script>
+  <script src="../assets/js/contratos.js"></script>
+  <script src="../assets/js/campos.js"></script>
+  <script src="../assets/js/processos.js"></script>
+</head>
+<!--
+  Lista de Casos e Processos (CON-01 / CON-02 / PRO-10).
+    contratos.html                 casos
+    contratos.html?ver=processos   processos de todos os casos
+    contratos.html?vazio=1         simula o escritório sem nenhum caso
+-->
+<body data-page="contratos">
+  <main class="nj-main">
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">Casos e Processos</h1>
+        <p class="nj-page-subtitle" id="resumo" data-regra="CON-01"></p>
+      </div>
+      <div class="nj-page-actions" id="acoes-topo"></div>
+    </div>
+
+    <!-- CON-32: casos (todo atendimento) e processos (tramitação oficial, dentro de um caso) -->
+    <div class="nj-segmented" role="tablist" aria-label="Ver" style="margin-bottom:16px" data-regra="CON-32 PRO-10" id="ver">
+      <button class="nj-segment" type="button" role="tab" data-ver="casos"><span class="material-icons">cases</span>Casos</button>
+      <button class="nj-segment" type="button" role="tab" data-ver="processos"><span class="material-icons">gavel</span>Processos</button>
+    </div>
+
+    <div class="nj-filters" id="filtros" data-regra="CON-02">
+      <div class="nj-field" style="flex:1 1 280px;max-width:440px">
+        <label class="nj-label" for="f-busca" id="f-busca-rotulo">Pesquisar</label>
+        <div class="nj-input-wrap has-start has-end">
+          <span class="material-icons">search</span>
+          <input class="nj-input" id="f-busca" type="text" autocomplete="off">
+          <button class="nj-icon-btn nj-input-end nj-hidden" id="f-busca-x" type="button" aria-label="Limpar pesquisa" data-tip="Limpar pesquisa"><span class="material-icons">close</span></button>
+        </div>
+      </div>
+      <div class="nj-field">
+        <label class="nj-label" for="f-situacao">Situação</label>
+        <select class="nj-select" id="f-situacao" style="min-width:190px"></select>
+      </div>
+      <div class="nj-field">
+        <label class="nj-label" for="f-responsavel">Responsável</label>
+        <select class="nj-select" id="f-responsavel" style="min-width:190px"></select>
+      </div>
+      <div class="nj-field" id="campo-tipo">
+        <label class="nj-label" for="f-tipo">Tipo</label>
+        <select class="nj-select" id="f-tipo" style="min-width:170px"></select>
+      </div>
+      <button class="nj-btn nj-btn--text nj-hidden" id="f-limpar" type="button" style="align-self:flex-end;height:40px"><span class="material-icons">filter_alt_off</span>Limpar</button>
+    </div>
+
+    <div class="nj-table-wrap" id="area-tabela">
+      <table class="nj-table">
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="nj-empty nj-hidden" id="sem-resultado">
+        <span class="material-icons">search_off</span>
+        <p class="nj-empty-text" id="sem-resultado-texto"></p>
+        <button class="nj-btn nj-btn--text" type="button" id="sem-resultado-limpar"><span class="material-icons">filter_alt_off</span>Limpar filtros</button>
+      </div>
+      <div class="nj-table-footer" id="paginacao">
+        <span id="pag-por"></span>
+        <span id="pag-info"></span>
+        <div class="nj-pagination">
+          <button class="nj-page-btn" type="button" id="pag-primeira" aria-label="Primeira página" data-tip="Primeira página"><span class="material-icons">first_page</span></button>
+          <button class="nj-page-btn" type="button" id="pag-anterior" aria-label="Página anterior" data-tip="Página anterior"><span class="material-icons">chevron_left</span></button>
+          <button class="nj-page-btn" type="button" id="pag-proxima" aria-label="Próxima página" data-tip="Próxima página"><span class="material-icons">chevron_right</span></button>
+          <button class="nj-page-btn" type="button" id="pag-ultima" aria-label="Última página" data-tip="Última página"><span class="material-icons">last_page</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="nj-card nj-hidden" id="lista-vazia">
+      <div class="nj-empty">
+        <span class="material-icons" id="vazia-icone">cases</span>
+        <p class="nj-empty-text" id="vazia-texto"></p>
+        <a class="nj-btn nj-btn--primary" id="vazia-botao"></a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var K = NJContratos, C = NJClientes, P = NJProcessos;
+    var POR_PAGINA = 10;
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = NJ.esc;
+    var params = new URLSearchParams(location.search);
+    var simularVazio = params.get('vazio') === '1';
+
+    /* Cada visão guarda os próprios filtros */
+    var VAZIO = { q: '', situacao: '', responsavel: '', tipo: '', pagina: 1 };
+    var estado = NJ.store.get('contratos.filtros', null) || {};
+    var ver = params.get('ver') === 'processos' ? 'processos' : params.get('ver') === 'casos' ? 'casos' : (estado.ver || 'casos');
+    var filtrosCasos = Object.assign({}, VAZIO, estado.casos || (estado.q !== undefined ? estado : {}));
+    var filtrosProc = Object.assign({}, VAZIO, NJ.store.get('processos.filtros', {}));
+    function filtros() { return ver === 'processos' ? filtrosProc : filtrosCasos; }
+    function gravarFiltros() {
+      NJ.store.set('contratos.filtros', { ver: ver, casos: filtrosCasos });
+      NJ.store.set('processos.filtros', filtrosProc);
+    }
+
+    function opcoes(sel, primeiro, lista) {
+      sel.innerHTML = '<option value="">' + primeiro + '</option>' + lista.map(function (o) {
+        return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>';
+      }).join('');
+    }
+    opcoes($('f-responsavel'), 'Todos', K.responsaveis().map(function (r) { return [r, r]; }));
+
+    function prepararVisao() {
+      var proc = ver === 'processos';
+      Array.prototype.forEach.call(document.querySelectorAll('#ver .nj-segment'), function (b) {
+        var on = b.getAttribute('data-ver') === ver;
+        b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $('acoes-topo').innerHTML = proc
+        ? '<a class="nj-btn nj-btn--primary" href="processo.html?novo=1" data-regra="PRO-07"><span class="material-icons">add</span>Novo processo</a>'
+        : '<a class="nj-btn nj-btn--primary" href="contrato.html?novo=1"><span class="material-icons">add</span>Novo caso</a>';
+      $('f-busca-rotulo').textContent = proc ? 'Pesquisar processos' : 'Pesquisar casos';
+      $('f-busca').placeholder = proc ? 'Título, número, cliente ou nº do caso' : 'Cliente, título ou nº do caso';
+      if (proc) opcoes($('f-situacao'), 'Todas', Object.keys(P.SITUACOES).map(function (s) { return [s, P.SITUACOES[s].rotulo]; }));
+      else opcoes($('f-situacao'), 'Todas', K.ORDEM_SITUACOES.map(function (s) { return [s, K.SITUACOES[s].rotulo]; }));
+      opcoes($('f-tipo'), 'Todos', Object.keys(P.TIPOS).map(function (t) { return [t, P.TIPOS[t]]; }));
+      $('campo-tipo').classList.toggle('nj-hidden', !proc);
+      $('thead').innerHTML = proc
+        ? '<tr><th>Processo</th><th>Número / Órgão</th><th>Cliente / Caso</th><th data-regra="PRO-09">Situação</th><th class="nj-col-actions">Ações</th></tr>'
+        : '<tr><th>Nº</th><th>Cliente</th><th>Título / Área</th><th data-regra="CON-14">Situação</th><th class="nj-col-actions">Ações</th></tr>';
+      $('pag-por').textContent = (proc ? 'Processos' : 'Casos') + ' por página: 10';
+      $('sem-resultado-texto').textContent = proc ? 'Nenhum processo encontrado para essa busca' : 'Nenhum caso encontrado para essa busca';
+      var f = filtros();
+      $('f-busca').value = f.q || ''; $('f-situacao').value = f.situacao || ''; $('f-responsavel').value = f.responsavel || ''; $('f-tipo').value = f.tipo || '';
+      var u = new URLSearchParams(location.search); if (proc) u.set('ver', 'processos'); else u.delete('ver');
+      history.replaceState(null, '', u.toString() ? '?' + u.toString() : location.pathname);
+    }
+
+    function casos() { return simularVazio ? [] : K.carregar(); }
+    function processos() { return simularVazio ? [] : P.carregar(); }
+
+    /* CON-01: resumo do total por situação (só as que existem) */
+    function resumo(todos) {
+      if (ver === 'processos') {
+        var at = todos.filter(function (p) { return p.situacao === 'ativo'; }).length;
+        return todos.length + ' processo(s) · ' + at + ' ativo(s)' + (todos.length - at ? ' · ' + (todos.length - at) + ' arquivado(s)' : '');
+      }
+      var rot = { aguardando_assinatura: 'aguardando contrato', aguardando_inicio: 'contratado(s)', nao_fechado: 'não fechado(s)', em_andamento: 'em andamento', concluido: 'concluído(s)', cancelado: 'cancelado(s)' };
+      return [todos.length + ' caso(s)'].concat(K.ORDEM_SITUACOES.map(function (s) {
+        var n = todos.filter(function (k) { return k.situacao === s; }).length;
+        return n ? n + ' ' + rot[s] : null;
+      }).filter(Boolean)).join(' · ');
+    }
+
+    /* CON-02: busca por cliente, título ou nº (sem acento; "12" acha "0012") */
+    function numeroCaso(k, q) {
+      var d = q.replace(/^(caso\s*)?(n[ºo°]?\s*|#)/, '').trim();
+      return /^\d+$/.test(d) && (k.numero.indexOf(d) >= 0 || Number(k.numero) === Number(d));
+    }
+    function combinaCaso(k, q) {
+      q = C.normalizar(q); if (!q) return true;
+      if (C.normalizar(K.nomeCliente(k)).indexOf(q) >= 0) return true;
+      if (C.normalizar(k.titulo).indexOf(q) >= 0 || C.normalizar(k.area).indexOf(q) >= 0) return true;
+      if ((k.etiquetas || []).some(function (t) { return C.normalizar(t).indexOf(q) >= 0; })) return true;
+      return numeroCaso(k, q);
+    }
+    /* PRO-10: busca por título, ação, número (com ou sem máscara), órgão, cliente ou nº do caso */
+    function combinaProc(p, q) {
+      var n = C.normalizar(q); if (!n) return true;
+      var k = P.caso(p);
+      var textos = [p.titulo, p.acao, p.orgao, p.vara, p.foro, k ? K.nomeCliente(k) : ''].concat(p.etiquetas || []);
+      if (textos.some(function (t) { return C.normalizar(t).indexOf(n) >= 0; })) return true;
+      var d = P.soDigitos(q);
+      if (d.length >= 4 && P.soDigitos(p.numeroProcesso).indexOf(d) >= 0) return true;
+      return !!k && numeroCaso(k, n);
+    }
+
+    function desenhar() {
+      var proc = ver === 'processos';
+      var todos = proc ? processos() : casos();
+      $('resumo').textContent = resumo(todos);
+      var f = filtros();
+      f.q = $('f-busca').value; f.situacao = $('f-situacao').value; f.responsavel = $('f-responsavel').value; f.tipo = proc ? $('f-tipo').value : '';
+      var temFiltro = !!(f.q.trim() || f.situacao || f.responsavel || f.tipo);
+      $('f-busca-x').classList.toggle('nj-hidden', !f.q);
+      $('f-limpar').classList.toggle('nj-hidden', !temFiltro);
+      $('lista-vazia').classList.toggle('nj-hidden', todos.length > 0);
+      $('area-tabela').classList.toggle('nj-hidden', !todos.length);
+      $('filtros').classList.toggle('nj-hidden', !todos.length);
+      if (!todos.length) {
+        $('vazia-icone').textContent = proc ? 'gavel' : 'cases';
+        $('vazia-texto').textContent = proc ? 'Nenhum processo cadastrado ainda. Os processos ficam dentro dos casos: abra pelo caso ou cadastre aqui, criando o caso junto.'
+          : 'Nenhum caso aberto ainda. Abra o primeiro caso do escritório para começar: o contrato pode vir depois.';
+        $('vazia-botao').href = proc ? 'processo.html?novo=1' : 'contrato.html?novo=1';
+        $('vazia-botao').innerHTML = '<span class="material-icons">add</span>' + (proc ? 'Cadastrar primeiro processo' : 'Abrir primeiro caso');
+        gravarFiltros(); return;
+      }
+
+      var filtrados = proc
+        ? todos.filter(function (p) { return combinaProc(p, f.q) && (!f.situacao || p.situacao === f.situacao) && (!f.responsavel || p.responsaveis.indexOf(f.responsavel) >= 0) && (!f.tipo || p.tipo === f.tipo); })
+            .sort(function (a, b) { return a.criadoEm < b.criadoEm ? 1 : -1; })
+        : todos.filter(function (k) { return combinaCaso(k, f.q) && (!f.situacao || k.situacao === f.situacao) && (!f.responsavel || k.responsaveis.indexOf(f.responsavel) >= 0); })
+            .sort(function (a, b) { return Number(b.numero) - Number(a.numero); });       /* mais recentes primeiro */
+
+      var paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+      f.pagina = Math.min(Math.max(1, f.pagina || 1), paginas);
+      var inicio = (f.pagina - 1) * POR_PAGINA, pagina = filtrados.slice(inicio, inicio + POR_PAGINA);
+      $('tbody').innerHTML = pagina.map(proc ? linhaProc : linhaCaso).join('');
+      $('sem-resultado').classList.toggle('nj-hidden', filtrados.length > 0);
+      $('paginacao').classList.toggle('nj-hidden', !filtrados.length);
+      $('pag-info').textContent = 'Mostrando ' + (inicio + 1) + '–' + (inicio + pagina.length) + ' de ' + filtrados.length + (proc ? ' processo(s)' : ' caso(s)');
+      $('pag-primeira').disabled = $('pag-anterior').disabled = f.pagina <= 1;
+      $('pag-proxima').disabled = $('pag-ultima').disabled = f.pagina >= paginas;
+      $('pag-ultima').setAttribute('data-ultima', paginas);
+      gravarFiltros();
+    }
+
+    function linhaCaso(k) {
+      var pend = K.pendenciasLancamento(k).length > 0;
+      return '<tr class="is-clickable" data-caso="' + k.id + '">' +
+        '<td data-label="Nº"><span class="nj-cell-main">' + k.numero + '</span></td>' +
+        '<td data-label="Cliente">' + esc(K.nomeCliente(k)) + '</td>' +
+        '<td data-label="Título / Área"><div><div>' + esc(k.titulo) + '</div>' + (k.area ? '<div class="nj-cell-sub">' + esc(k.area) + '</div>' : '') + '</div></td>' +
+        '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + K.chip(k.situacao) + K.chipPrioridade(k.prioridade) +
+          (pend ? '<span class="nj-chip nj-chip--warning" data-tip="' + esc(K.pendenciasLancamento(k).join(' · ')) + '">Aguardando lançamento</span>' : '') + '</div></td>' +
+        '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações do caso ' + k.numero + '" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
+        '</tr>';
+    }
+    function linhaProc(p) {
+      var k = P.caso(p), num = P.rotuloNumero(p);
+      return '<tr class="is-clickable" data-proc="' + p.id + '">' +
+        '<td data-label="Processo"><div><div class="nj-cell-main">' + esc(p.titulo) + '</div><div class="nj-cell-sub">' + esc(P.TIPOS[p.tipo]) + (p.acao ? ' · ' + esc(p.acao) : '') + '</div></div></td>' +
+        '<td data-label="Número / Órgão"><div><div>' + (num ? esc(num) : '<span class="nj-muted">' + (p.tipo === 'judicial' ? 'Ainda sem número' : '—') + '</span>') + '</div>' +
+          '<div class="nj-cell-sub">' + esc(P.juizoTexto(p)) + '</div></div></td>' +
+        '<td data-label="Cliente / Caso"><div><div>' + esc(k ? K.nomeCliente(k) : '—') + '</div><div class="nj-cell-sub">' + (k ? 'Caso ' + esc(k.numero) : '') + '</div></div></td>' +
+        '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + P.chip(p.situacao) +
+          (k && !K.temContrato(k) && p.situacao === 'ativo' ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O caso deste processo ainda não tem contrato.">Caso sem contrato</span>' : '') + '</div></td>' +
+        '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações do processo" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
+        '</tr>';
+    }
+
+    $('tbody').addEventListener('click', function (e) {
+      var tr = e.target.closest('tr[data-caso], tr[data-proc]'); if (!tr) return;
+      var btn = e.target.closest('.js-acoes'), itens;
+      if (tr.hasAttribute('data-proc')) {
+        var pid = tr.getAttribute('data-proc'), p = P.obter(pid);
+        if (!btn) { location.href = 'processo.html?id=' + pid; return; }
+        itens = [{ icone: 'visibility', texto: 'Ver processo', acao: function () { location.href = 'processo.html?id=' + pid; } },
+          { icone: 'cases', texto: 'Abrir o caso', acao: function () { location.href = 'contrato.html?id=' + p.casoId + '&aba=processos'; } }];
+        if (p.situacao === 'ativo') itens.splice(1, 0, { icone: 'edit', texto: 'Editar', acao: function () { location.href = 'processo.html?id=' + pid + '&editar=1'; } });
+        NJ.abrirMenu(btn, itens); return;
+      }
+      var id = tr.getAttribute('data-caso');
+      if (!btn) { location.href = 'contrato.html?id=' + id; return; }
+      var k = K.obter(id);
+      itens = [{ icone: 'visibility', texto: 'Ver detalhes', acao: function () { location.href = 'contrato.html?id=' + id; } }];
+      if (!K.encerrado(k)) {
+        itens.push({ icone: 'edit', texto: 'Editar', acao: function () { location.href = 'contrato.html?id=' + id + '&editar=1'; } });
+        itens.push({ icone: 'gavel', texto: 'Adicionar processo', acao: function () { location.href = 'processo.html?novo=1&caso=' + id; } });
+      }
+      NJ.abrirMenu(btn, itens);
+    });
+
+    $('ver').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ver]'); if (!b || b.getAttribute('data-ver') === ver) return;
+      ver = b.getAttribute('data-ver'); prepararVisao(); desenhar();
+    });
+    $('f-busca').addEventListener('input', function () { filtros().pagina = 1; desenhar(); });
+    ['f-situacao', 'f-responsavel', 'f-tipo'].forEach(function (id) { $(id).addEventListener('change', function () { filtros().pagina = 1; desenhar(); }); });
+    $('f-busca-x').addEventListener('click', function () { $('f-busca').value = ''; filtros().pagina = 1; desenhar(); $('f-busca').focus(); });
+    function limpar() { ['f-busca', 'f-situacao', 'f-responsavel', 'f-tipo'].forEach(function (id) { $(id).value = ''; }); filtros().pagina = 1; desenhar(); }
+    $('f-limpar').addEventListener('click', limpar);
+    $('sem-resultado-limpar').addEventListener('click', limpar);
+    $('pag-primeira').addEventListener('click', function () { filtros().pagina = 1; desenhar(); });
+    $('pag-anterior').addEventListener('click', function () { filtros().pagina--; desenhar(); });
+    $('pag-proxima').addEventListener('click', function () { filtros().pagina++; desenhar(); });
+    $('pag-ultima').addEventListener('click', function () { filtros().pagina = Number(this.getAttribute('data-ultima')); desenhar(); });
+    prepararVisao();
+    desenhar();
+  })();
+  </script>
+</body>
+</html>
