@@ -15,6 +15,11 @@
   (escolhe o caso), ou **⋮ de um caso na lista > "Adicionar processo"**.
 - Trocar o caso de um processo já salvo: **não** pelo protótipo. **[validar]**
 
+### PRO-11 — Caso travado quando o processo nasce dentro do caso
+- **"Adicionar processo"** dentro de um caso abre o cadastro com **esse caso já escolhido e travado** (cadeado, sem "Trocar").
+- Para cadastrar em outro caso: abrir o processo **pelo caso certo** ou usar **Casos e Processos > Novo processo** (aí o caso é escolhido e pode ser trocado antes de salvar).
+- Depois de salvo, o caso do processo não muda (PRO-01).
+
 ### PRO-02 — Obrigatórios
 Só **Caso**, **Título** e **Responsáveis** (um ou mais — CON-40; padrão: os responsáveis do caso, dá para tirar ou incluir alguém só no processo). Todo o resto é opcional — o número, por exemplo,
 só existe depois da distribuição.

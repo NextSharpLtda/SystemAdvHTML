@@ -64,6 +64,7 @@
 
     /* ---------------- Estado ---------------- */
     var novo = params.get('novo') === '1';
+    var casoFixo = false;            /* PRO-11: veio de "Adicionar processo" dentro de um caso → caso travado */
     var proc = novo ? P.vazio(params.get('caso')) : P.obter(params.get('id'));
     var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
     var rascunho = null, original = '', erros = {}, aba = params.get('aba') === 'historico' && !novo ? 'historico' : 'dados';
@@ -78,6 +79,7 @@
       return;
     }
     if (novo && proc.casoId) { var k0 = K.obter(proc.casoId); if (!k0 || K.encerrado(k0)) proc.casoId = null; }
+    casoFixo = novo && !!proc.casoId;
 
     function atual() { return modo === 'edicao' ? rascunho : proc; }
     function semExtras(p) { var o = P.copia(p); delete o.historico; return o; }
@@ -193,7 +195,8 @@
       var k = P.caso(rascunho);
       if (k) {
         return '<div class="nj-vinculo"><span class="material-icons">cases</span><div class="nj-vinculo-texto"><span><b>Caso ' + esc(k.numero) + '</b> · ' + esc(K.nomeCliente(k)) + '</span><small>' + esc(k.titulo) + '</small></div>' +
-          (novo ? '<button class="nj-btn nj-btn--text" type="button" id="trocar-caso"><span class="material-icons">swap_horiz</span>Trocar</button>' : '') + '</div>';
+          (novo && !casoFixo ? '<button class="nj-btn nj-btn--text" type="button" id="trocar-caso"><span class="material-icons">swap_horiz</span>Trocar</button>'
+            : '<span class="material-icons nj-muted" data-tip="' + (novo ? 'Aberto pelo caso ' + esc(k.numero) + '. Para outro caso, use Novo processo ou abra pelo caso certo.' : 'O caso do processo não muda depois de salvo.') + '">lock</span>') + '</div>';
       }
       if (casoJunto) {
         var cli = casoJunto.clienteId ? C.obter(casoJunto.clienteId) : null;
@@ -272,7 +275,8 @@
         html = '<div class="nj-form-grid nj-form-grid--3">' +
           '<div class="nj-form-section">Caso</div>' +
           campo('casoId', 'Caso', comboCaso(), { span: 'nj-span-full', regra: 'PRO-01 PRO-07',
-            ajuda: kc ? '' : 'O processo sempre fica dentro de um caso: é de lá que vêm o cliente e o contrato.' }) +
+            ajuda: casoFixo ? 'Você abriu pelo caso ' + esc(kc.numero) + '. Para cadastrar em outro caso, abra o processo pelo caso certo ou use Casos e Processos > Novo processo.'
+              : kc ? '' : 'O processo sempre fica dentro de um caso: é de lá que vêm o cliente e o contrato.' }) +
           (kc ? '<div class="nj-span-full">' + contratoHtml(kc) + '</div>' : '') +
           campo('clienteQualificacao', 'O cliente, neste processo, é', select('clienteQualificacao', p.clienteQualificacao, P.QUALIFICACOES_CLIENTE, 'Selecione'), { opcional: true, regra: 'PRO-03' }) +
           '<div class="nj-form-section">Processo</div>' +

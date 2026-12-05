@@ -158,6 +158,40 @@
     });
   }
 
+  /* ---------- PDF de exemplo (só no protótipo) ----------
+     Os arquivos dos dados fictícios não têm conteúdo. Para a prévia não ficar vazia,
+     montamos na hora um PDF simples de 1 página com o texto dado. No sistema real não existe. */
+  function pdfDeExemplo(titulo, linhas) {
+    function txt(s) {
+      return String(s).replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, function (c) {
+        var n = c.charCodeAt(0); return n < 256 ? '\\' + ('00' + n.toString(8)).slice(-3) : '?';
+      });
+    }
+    var y = 780, corpo = 'BT /F1 9 Tf 0.75 0.33 0.05 rg 56 806 Td (' + txt('DOCUMENTO DE EXEMPLO DO PROTOTIPO - SEM VALOR') + ') Tj ET\n' +
+      'BT /F2 15 Tf 0 0 0 rg 56 ' + y + ' Td (' + txt(titulo) + ') Tj ET\n';
+    y -= 30;
+    (linhas || []).forEach(function (l) {
+      if (l === '') { y -= 8; return; }
+      corpo += 'BT /F1 11 Tf 0.2 0.2 0.2 rg 56 ' + y + ' Td (' + txt(l) + ') Tj ET\n'; y -= 17;
+    });
+    corpo += '0.6 G 56 120 m 260 120 l S 330 120 m 540 120 l S\n' +
+      'BT /F1 9 Tf 0.4 0.4 0.4 rg 56 106 Td (' + txt('Contratante') + ') Tj ET\nBT /F1 9 Tf 0.4 0.4 0.4 rg 330 106 Td (' + txt('Contratado') + ') Tj ET\n';
+    var objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
+      '<< /Length ' + corpo.length + ' >>\nstream\n' + corpo + 'endstream',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+    ];
+    var pdf = '%PDF-1.4\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = pdf.length;
+    pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('0000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') +
+      'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+    return new Blob([pdf], { type: 'application/pdf' });
+  }
+
   /* ---------- Diálogo simples com um campo (MudDialog) ----------
      op: { titulo, subtitulo, rotulo, botao, perigo, controle (html com id="dlg-in"), validar(v) -> mensagem | undefined }
      Devolve Promise com o valor, ou null se cancelou. */
@@ -417,6 +451,6 @@
     criar: criar, visualizar: visualizar, baixar: baixar, dialogo: dialogo, campoTexto: campoTexto,
     EXTENSOES: EXTENSOES, LIMITE_ARQUIVO: LIMITE_ARQUIVO, FORMATOS_TEXTO: FORMATOS_TEXTO,
     extensao: extensao, iconeArquivo: iconeArquivo, tamanhoFmt: tamanhoFmt, novoId: novoId, agoraISO: agoraISO, usuarioAtual: usuarioAtual,
-    tipoVisualizacao: tipoVisualizacao, salvarConteudo: salvarConteudo, lerConteudo: lerConteudo, apagarConteudos: apagarConteudos
+    tipoVisualizacao: tipoVisualizacao, pdfDeExemplo: pdfDeExemplo, salvarConteudo: salvarConteudo, lerConteudo: lerConteudo, apagarConteudos: apagarConteudos
   };
 })();

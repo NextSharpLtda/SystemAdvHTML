@@ -107,6 +107,12 @@ um aviso no processo e no caso ("Caso sem contrato") até a contratação ser re
 - **"Reabrir caso"** volta para a situação de antes da conclusão. Processos arquivados junto continuam arquivados (reativar um a um, PRO-09).
 - Substitui o "Concluir — em breve" da CON-14.
 
+### CON-43 — Contrato assinado aberto na aba Contrato
+- Com o contrato assinado anexado, a aba **Contrato** já mostra o documento aberto logo abaixo dos dados (PDF dentro da página, ou a imagem).
+- Barra em cima com o nome do arquivo, **Abrir em tela cheia** e **Baixar**. Word não abre na página: aparece o aviso para baixar.
+- **Só no protótipo:** os contratos dos dados de exemplo não têm arquivo de verdade; a prévia mostra um PDF fictício gerado na hora,
+  marcado "documento de exemplo". Ao anexar um PDF real, aparece o real.
+
 ### CON-39 — Abas da página do caso
 **Resumo · Contrato · Processos · Evoluções · Arquivos · Honorários e financeiro · Histórico** (ordem desde 04/12/2026)
 - **Resumo:** dois atalhos (Contrato: situação do contrato; Processos: quantos e quais) e os dados do caso. É aqui que se edita.

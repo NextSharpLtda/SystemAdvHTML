@@ -81,6 +81,8 @@ window.NJ_REGRAS = {
   'CON-40': 'Vários responsáveis por caso (escolha múltipla). Pelo menos 1, só advogados da equipe.',
   'CON-41': 'Prioridade do caso: Baixa, Normal (padrão), Alta ou Urgente.',
   'CON-42': 'Concluir caso: sempre liberado enquanto aberto; só avisa (sem contrato, parcelas abertas, processos ativos). Dá para reabrir.',
+  'CON-43': 'Aba Contrato mostra o contrato assinado já aberto (PDF ou imagem), com tela cheia e baixar.',
+  'PRO-11': 'Adicionar processo dentro de um caso: o caso vem travado. Para outro caso, use Novo processo.',
   'PRO-01': 'O processo sempre pertence a um caso aberto. 1 caso → vários processos.',
   'PRO-03': 'O cliente vem do caso; o processo só diz a qualificação dele (autor, réu...).',
   'PRO-04': 'O contrato mostrado é o do caso (sem cópia). Caso sem contrato: só avisa, não bloqueia.',

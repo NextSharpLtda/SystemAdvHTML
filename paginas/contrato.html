@@ -398,6 +398,7 @@
           ro('Contratação', '<span class="nj-chip">Contrato assinado</span>') +
           ro('Anexado em', esc(NJ.fmt.dataHora(a.em) + ' · por ' + a.por)) +
           ro('Arquivo', arq ? '<a href="#" id="ver-assinado">' + esc(arq.nome) + '</a>' : '<span class="nj-muted">Arquivo removido</span>') + '</div>' +
+          (arq ? '<div class="nj-doc-preview" id="previa-contrato" data-regra="CON-43"><div class="nj-field-status">Carregando o documento...</div></div>' : '') +
           (podeAgir
             ? '<div class="nj-section-actions"><button class="nj-btn nj-btn--text nj-btn--danger" type="button" id="btn-excluir-assinado" data-regra="CON-31"><span class="material-icons">delete</span>Excluir contrato assinado</button></div>' : '') +
           assinaturasExcluidasHtml();
@@ -1421,9 +1422,60 @@
       $('painel-contrato').innerHTML = novo ? '' :
         '<div class="nj-form-grid nj-form-grid--3" data-regra="CON-39"><div class="nj-form-section">Contrato (o acordo com o cliente)</div></div>' + blocoAssinatura() +
         (K.temContrato(contrato) ? '<p class="nj-field-help" style="margin-top:16px">Os valores e a cobrança ficam na aba <a href="#" data-ir="honorarios">Honorários e financeiro</a>.</p>' : '');
+      carregarPrevia();
+    }
+    /* CON-43: o contrato assinado aparece já aberto na aba (PDF ou imagem) */
+    var previaUrl = null;
+    function carregarPrevia() {
+      var caixa = $('previa-contrato'); if (!caixa) return;
+      var a = contrato.assinado, arq = (contrato.arquivos || []).filter(function (x) { return x.id === a.arquivoId; })[0];
+      var tipo = A.tipoVisualizacao(arq.nome), versao = arq.id + '|' + a.em;
+      caixa.setAttribute('data-versao', versao);
+      var barra = '<div class="nj-doc-preview-bar"><span class="material-icons">' + (tipo === 'imagem' ? 'image' : 'picture_as_pdf') + '</span><span class="nj-doc-preview-nome">' + esc(arq.nome) + '</span>' +
+        '<button class="nj-icon-btn" type="button" id="previa-ampliar" aria-label="Abrir em tela cheia" data-tip="Abrir em tela cheia"><span class="material-icons">open_in_full</span></button>' +
+        '<button class="nj-icon-btn" type="button" id="previa-baixar" aria-label="Baixar" data-tip="Baixar"><span class="material-icons">download</span></button></div>';
+      if (tipo === 'outro') {
+        caixa.innerHTML = barra + '<div class="nj-empty" style="padding:32px"><span class="material-icons">description</span><p class="nj-empty-text">Arquivos do Word não podem ser mostrados aqui. Baixe para abrir no computador; prefira anexar o contrato assinado em PDF.</p></div>';
+        return;
+      }
+      A.lerConteudo(arq.id).then(function (blob) {
+        var c = $('previa-contrato'); if (!c || c.getAttribute('data-versao') !== versao) return;
+        var exemplo = !blob;
+        if (exemplo) {
+          if (tipo !== 'pdf') { c.innerHTML = barra + '<div class="nj-empty" style="padding:32px"><span class="material-icons">image</span><p class="nj-empty-text">Arquivo de exemplo, sem conteúdo.</p></div>'; return; }
+          var cli = K.cliente(contrato);
+          blob = A.pdfDeExemplo('CONTRATO DE PRESTAÇÃO DE SERVIÇOS ADVOCATÍCIOS', [
+            'Caso ' + contrato.numero + ' - ' + (contrato.titulo || ''),
+            '', 'CONTRATANTE: ' + (cli ? C.nomeProprio(cli.nome) : '-'),
+            'CONTRATADO: ' + K.nomesResponsaveis(contrato) + ' (escritório)',
+            '', 'Cláusula 1ª - O CONTRATADO prestará os serviços jurídicos descritos acima.',
+            'Cláusula 2ª - Os honorários seguem o combinado na proposta aceita pelo CONTRATANTE.',
+            'Cláusula 3ª - Este é um texto fictício gerado pelo protótipo NextJuri.',
+            '', 'Assinado em ' + NJ.fmt.data(a.em) + '.']);
+        }
+        if (previaUrl) URL.revokeObjectURL(previaUrl);
+        previaUrl = URL.createObjectURL(blob);
+        c.toggleAttribute('data-exemplo', exemplo);
+        if (exemplo) barra = barra.replace(/<button class="nj-icon-btn" type="button" id="previa-baixar"[\s\S]*?<\/button>/, '');
+        c.innerHTML = barra + (tipo === 'imagem'
+          ? '<div class="nj-doc-preview-img"><img src="' + previaUrl + '" alt="' + esc(arq.nome) + '"></div>'
+          : '<iframe class="nj-doc-preview-frame" src="' + previaUrl + '#view=FitH&navpanes=0" title="' + esc(arq.nome) + '"></iframe>') +
+          (exemplo ? '<p class="nj-field-help" style="margin:8px 12px">O arquivo dos dados de exemplo não tem conteúdo: este PDF foi gerado só para mostrar a prévia. Anexe um PDF de verdade para ver o seu.</p>' : '');
+      });
     }
     $('painel-contrato').addEventListener('click', function (e) {
       if (cliqueContrato(e)) return;
+      var arqP = contrato.assinado && (contrato.arquivos || []).filter(function (x) { return x.id === contrato.assinado.arquivoId; })[0];
+      if (arqP && e.target.closest('#previa-ampliar')) {
+        if (!$('previa-contrato').hasAttribute('data-exemplo')) { A.visualizar(arqP); return; }
+        var f = document.createElement('div'); f.className = 'nj-modal-backdrop is-open';
+        f.innerHTML = '<div class="nj-modal nj-file-viewer is-pdf"><div class="nj-modal-header"><div class="nj-modal-heading"><div class="nj-modal-title">' + esc(arqP.nome) + '</div>' +
+          '<div class="nj-modal-subtitle">Documento de exemplo do protótipo</div></div><button class="nj-icon-btn js-fechar" type="button" aria-label="Fechar"><span class="material-icons">close</span></button></div>' +
+          '<div class="nj-modal-body"><iframe src="' + previaUrl + '" title="' + esc(arqP.nome) + '"></iframe></div></div>';
+        f.addEventListener('click', function (ev) { if (ev.target === f || ev.target.closest('.js-fechar')) f.remove(); });
+        document.body.appendChild(f); return;
+      }
+      if (arqP && e.target.closest('#previa-baixar')) { A.baixar(arqP); return; }
       var ir = e.target.closest('[data-ir]'); if (ir) { e.preventDefault(); irPara(ir.getAttribute('data-ir')); }
     });
 
