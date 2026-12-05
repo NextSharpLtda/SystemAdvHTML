@@ -192,6 +192,68 @@
     return new Blob([pdf], { type: 'application/pdf' });
   }
 
+  /* ---------- ZIP (CLI-24): sem biblioteca, arquivos guardados sem compressão ----------
+     entradas: [{ caminho: 'pasta/arquivo.pdf', dados: Uint8Array }] ou { caminho: 'pasta/', pasta: true }.
+     No sistema real o servidor monta o .zip (GET .../arquivos/zip). */
+  var tabelaCrc = null;
+  function crc32(b) {
+    if (!tabelaCrc) { tabelaCrc = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tabelaCrc[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) crc = tabelaCrc[(crc ^ b[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipar(entradas) {
+    var enc = new TextEncoder(), partes = [], central = [], pos = 0, d = new Date();
+    var hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    var data = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    function cab(tam) { var b = new Uint8Array(tam); return { b: b, v: new DataView(b.buffer) }; }
+    entradas.forEach(function (e) {
+      var nome = enc.encode(e.caminho), dados = e.pasta ? new Uint8Array(0) : e.dados, crc = crc32(dados);
+      var l = cab(30); var v = l.v;
+      v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true);
+      v.setUint16(10, hora, true); v.setUint16(12, data, true); v.setUint32(14, crc, true);
+      v.setUint32(18, dados.length, true); v.setUint32(22, dados.length, true); v.setUint16(26, nome.length, true); v.setUint16(28, 0, true);
+      var c = cab(46); var w = c.v;
+      w.setUint32(0, 0x02014b50, true); w.setUint16(4, 20, true); w.setUint16(6, 20, true); w.setUint16(8, 0x0800, true); w.setUint16(10, 0, true);
+      w.setUint16(12, hora, true); w.setUint16(14, data, true); w.setUint32(16, crc, true); w.setUint32(20, dados.length, true); w.setUint32(24, dados.length, true);
+      w.setUint16(28, nome.length, true); w.setUint32(38, e.pasta ? 0x10 : 0, true); w.setUint32(42, pos, true);
+      partes.push(l.b, nome, dados); central.push(c.b, nome);
+      pos += 30 + nome.length + dados.length;
+    });
+    var tamCentral = central.reduce(function (s, x) { return s + x.length; }, 0);
+    var f = cab(22); var z = f.v;
+    z.setUint32(0, 0x06054b50, true); z.setUint16(8, entradas.length, true); z.setUint16(10, entradas.length, true);
+    z.setUint32(12, tamCentral, true); z.setUint32(16, pos, true);
+    return new Blob(partes.concat(central, [f.b]), { type: 'application/zip' });
+  }
+  function nomeSeguro(n) { return String(n || 'arquivos').replace(/[\\/:*?"<>|]+/g, '-').trim(); }
+  /* Junta todos os arquivos (com as pastas) e baixa um .zip */
+  function baixarZip(lista, nomeZip) {
+    var porId = {}; lista.forEach(function (i) { porId[i.id] = i; });
+    function caminhoDe(it) { var partes = [nomeSeguro(it.nome)], p = it.paiId; while (p && porId[p]) { partes.unshift(nomeSeguro(porId[p].nome)); p = porId[p].paiId; } return partes.join('/'); }
+    var arquivos = lista.filter(function (i) { return i.tipo !== 'pasta'; });
+    var pastas = lista.filter(function (i) { return i.tipo === 'pasta'; });
+    return Promise.all(arquivos.map(function (it) { return lerConteudo(it.id).then(function (blob) { return { it: it, blob: blob }; }); })).then(function (res) {
+      var semConteudo = [];
+      res.forEach(function (r) {
+        if (!r.blob && tipoVisualizacao(r.it.nome) === 'pdf') r.blob = pdfDeExemplo(r.it.nome.replace(/\.pdf$/i, ''), ['Arquivo de exemplo do protótipo NextJuri.', '', 'O original não tem conteúdo: este PDF foi gerado só para o .zip.']);
+        if (!r.blob) semConteudo.push(caminhoDe(r.it));
+      });
+      return Promise.all(res.filter(function (r) { return r.blob; }).map(function (r) {
+        return r.blob.arrayBuffer().then(function (buf) { return { caminho: caminhoDe(r.it), dados: new Uint8Array(buf) }; });
+      })).then(function (entradas) {
+        pastas.forEach(function (p) { entradas.push({ caminho: caminhoDe(p) + '/', pasta: true }); });
+        entradas.sort(function (a, b) { return a.caminho.localeCompare(b.caminho, 'pt-BR'); });
+        if (semConteudo.length) entradas.push({ caminho: 'LEIA-ME - arquivos de exemplo.txt',
+          dados: new TextEncoder().encode('Estes arquivos são de exemplo do protótipo e não têm conteúdo, por isso não estão no .zip:\r\n\r\n' + semConteudo.join('\r\n') + '\r\n') });
+        var url = URL.createObjectURL(zipar(entradas));
+        var a = document.createElement('a'); a.href = url; a.download = nomeSeguro(nomeZip || 'arquivos') + '.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        return { arquivos: arquivos.length, semConteudo: semConteudo.length };
+      });
+    });
+  }
+
   /* ---------- Diálogo simples com um campo (MudDialog) ----------
      op: { titulo, subtitulo, rotulo, botao, perigo, controle (html com id="dlg-in"), validar(v) -> mensagem | undefined }
      Devolve Promise com o valor, ou null se cancelou. */
@@ -301,6 +363,8 @@
       painel.innerHTML =
         '<div class="nj-files-bar">' + rota +
           '<div class="nj-page-actions">' +
+            (lista.some(function (i) { return i.tipo !== 'pasta'; })
+              ? '<button class="nj-btn nj-btn--secondary" type="button" data-acao="zip" data-regra="CLI-24" data-tip="Baixa todos os arquivos, com as pastas, num arquivo .zip"><span class="material-icons">folder_zip</span>Baixar tudo (.zip)</button>' : '') +
             '<button class="nj-btn nj-btn--secondary" type="button" data-acao="nova-pasta"><span class="material-icons">create_new_folder</span>Nova pasta</button>' +
             '<button class="nj-btn nj-btn--primary" type="button" data-acao="enviar" data-regra="CLI-20"><span class="material-icons">upload_file</span>Enviar arquivos</button>' +
             '<button class="nj-icon-btn" type="button" aria-label="Formatos aceitos: ' + FORMATOS_TEXTO + '" data-tip="' + FORMATOS_TEXTO + '"><span class="material-icons">info_outline</span></button>' +
@@ -317,6 +381,16 @@
       if (ir) { pastaAtual = ir.getAttribute('data-ir') || null; desenhar(); return; }
       if (e.target.closest('[data-acao="enviar"]')) { entrada.value = ''; entrada.click(); return; }
       if (e.target.closest('[data-acao="nova-pasta"]')) { novaPasta(); return; }
+      var bz = e.target.closest('[data-acao="zip"]');
+      if (bz) {
+        if (bz.disabled) return;
+        var htmlOriginal = bz.innerHTML; bz.disabled = true; bz.innerHTML = '<span class="material-icons">hourglass_top</span>Preparando...';
+        baixarZip(itens(), typeof op.nomeZip === 'function' ? op.nomeZip() : op.nomeZip).then(function (r) {
+          NJ.toast(r.arquivos + ' arquivo(s) no .zip' + (r.semConteudo ? '; ' + r.semConteudo + ' de exemplo sem conteúdo ficaram de fora (veja o LEIA-ME).' : '.'), 'success');
+        }, function () { NJ.toast('Não foi possível montar o .zip.', 'error'); })
+          .then(function () { bz.disabled = false; bz.innerHTML = htmlOriginal; });
+        return;
+      }
       var row = e.target.closest('[data-item]'); if (!row) return;
       var it = itens().filter(function (i) { return i.id === row.getAttribute('data-item'); })[0]; if (!it) return;
       var menu = e.target.closest('.js-item-menu');
@@ -451,6 +525,6 @@
     criar: criar, visualizar: visualizar, baixar: baixar, dialogo: dialogo, campoTexto: campoTexto,
     EXTENSOES: EXTENSOES, LIMITE_ARQUIVO: LIMITE_ARQUIVO, FORMATOS_TEXTO: FORMATOS_TEXTO,
     extensao: extensao, iconeArquivo: iconeArquivo, tamanhoFmt: tamanhoFmt, novoId: novoId, agoraISO: agoraISO, usuarioAtual: usuarioAtual,
-    tipoVisualizacao: tipoVisualizacao, pdfDeExemplo: pdfDeExemplo, salvarConteudo: salvarConteudo, lerConteudo: lerConteudo, apagarConteudos: apagarConteudos
+    tipoVisualizacao: tipoVisualizacao, pdfDeExemplo: pdfDeExemplo, zipar: zipar, baixarZip: baixarZip, salvarConteudo: salvarConteudo, lerConteudo: lerConteudo, apagarConteudos: apagarConteudos
   };
 })();

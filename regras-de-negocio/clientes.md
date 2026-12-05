@@ -182,6 +182,15 @@ Dados gerais | Documentos de identificação | Arquivos | Contratos | Processos.
 - No protótipo, só arquivos enviados por você têm conteúdo (ficam guardados no navegador). Os arquivos de exemplo
   mostram o aviso "arquivo de exemplo do protótipo, sem conteúdo real".
 
+
+### CLI-24 — Baixar todos os arquivos (.zip)
+- Na aba **Arquivos** (do cliente e do caso), botão **"Baixar tudo (.zip)"** ao lado de "Nova pasta". Só aparece se houver pelo menos um arquivo.
+- Baixa **todos** os arquivos da aba num único .zip, **mantendo as pastas** (inclusive as vazias), não importa em que pasta você esteja.
+- Nome do .zip: "Caso 0005 - arquivos.zip" ou "Nome do Cliente - arquivos.zip".
+- Enquanto monta, o botão mostra "Preparando..." e fica desativado.
+- **Só no protótipo:** arquivos dos dados de exemplo não têm conteúdo. Os PDFs de exemplo entram como um PDF fictício; os outros ficam de fora e são listados num "LEIA-ME".
+- No sistema real o servidor monta o .zip: `GET /api/casos/{id}/arquivos/zip` e `GET /api/clientes/{id}/arquivos/zip`.
+
 ### CLI-20 — Arquivos do cliente
 - Pastas e arquivos do cliente, com a trilha de pastas ("Arquivos › Pessoais › Comprovantes"). Clicar numa pasta entra nela.
 - Pastas primeiro, depois arquivos, cada grupo em ordem alfabética.

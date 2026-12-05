@@ -1244,6 +1244,7 @@
     /* ---------------- Aba Arquivos (componente comum) ---------------- */
     var painelArquivos = A.criar($('painel-arquivos'), {
       vazio: 'Nenhum arquivo neste caso ainda.',
+      nomeZip: function () { return 'Caso ' + contrato.numero + ' - arquivos'; },
       obterItens: function () { recarregar(); return contrato.arquivos || []; },
       gravarItens: function (lista) { recarregar(); contrato.arquivos = lista; return !!gravar(contrato); },
       aoAlterar: function () { desenharContrato(); }

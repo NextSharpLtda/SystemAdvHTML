@@ -489,6 +489,7 @@
     /* ---------------- Aba Arquivos (CLI-20, CLI-23) — componente comum arquivos.js ---------------- */
     var painelArquivos = NJArquivos.criar($('painel-arquivos'), {
       vazio: 'Nenhum arquivo enviado para este cliente ainda.',
+      nomeZip: function () { return C.nomeProprio(cliente.nome) + ' - arquivos'; },
       obterItens: function () { return (C.obter(cliente.id) || cliente).arquivos || []; },
       gravarItens: function (lista) {
         var atual = C.obter(cliente.id) || cliente;

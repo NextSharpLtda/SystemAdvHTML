@@ -39,6 +39,7 @@ window.NJ_REGRAS = {
   'CLI-20': 'Arquivos: pastas, envio (até 10 MB), renomear, mover, baixar, excluir.',
   'CLI-21': 'Abas do cliente; Arquivos, Contratos e Processos bloqueadas até salvar o cliente novo.',
   'CLI-23': 'Visualizar arquivo: imagem e PDF abrem numa janela; Word/Excel/PowerPoint só baixando.',
+  'CLI-24': 'Baixar tudo (.zip): todos os arquivos da aba num .zip, mantendo as pastas.',
   'CON-01': 'Resumo do total por situação.',
   'CON-02': 'Pesquisa por cliente, serviço ou nº; filtros Situação, Responsável e Tipo.',
   'CON-03': 'Página própria: leitura/edição; cliente com link.',
