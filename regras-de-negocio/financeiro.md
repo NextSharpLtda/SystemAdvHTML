@@ -52,6 +52,36 @@ recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
 
 ---
 
+### FIN-42 — Despesas do caso no financeiro (definida em 08/12/2026)
+- Despesa registrada no caso (CON-45) **paga pelo escritório** vira, na hora, uma **conta a pagar já paga**: um título com vencimento
+  na data do gasto e o pagamento registrado nessa mesma data (com a forma, se informada). Natureza "Despesa do caso", modalidade
+  "Despesas de processo", credor = "Pago a" (ou a categoria), área jurídica do caso. Aparece em Contas a pagar com a coluna **Caso**.
+- Despesa **paga pelo cliente** não gera nada no financeiro (só registro no caso).
+- Excluir a despesa no caso cancela a conta a pagar e estorna o pagamento, com o motivo.
+- **Cobrar reembolso** soma as despesas reembolsáveis ainda não cobradas numa **única conta a receber** do cliente, natureza
+  "Reembolso de despesas" (modalidade de mesmo nome), com o vencimento escolhido. Ela segue as regras normais de Contas a receber
+  (recebimento, desconto, cancelamento). Se for **cancelada**, as despesas voltam a "A reembolsar" no caso.
+- A coluna **Caso** passa a existir também em Contas a pagar (com o agrupamento por caso, FIN-40).
+
+### FIN-41 — Área jurídica no lançamento (definida em 08/12/2026)
+- **Nova conta** e **Nova recorrência**, a receber e a pagar, têm o campo **Área jurídica** (opcional), com as mesmas opções do caso:
+  Previdenciário, Trabalhista, Cível, Família, Tributário, Empresarial, Consumidor, Criminal e Imobiliário.
+- **"Cadastrar nova área…"** cria a área na hora (sem repetir, ignorando maiúsculas e acentos). A lista é **única no sistema**: a área nova
+  passa a aparecer também no cadastro do caso.
+- A conta gerada por recorrência herda a área da regra. Editar a área da regra vale para as próximas contas; as já geradas não mudam.
+- Conta lançada pelo caso traz a área do caso. A área aparece no detalhe da conta e no resumo da recorrência.
+
+### FIN-40 — Contas agrupadas por caso (definida em 08/12/2026)
+- Na aba **Contas** de Contas a receber, as contas de um mesmo caso aparecem **numa linha só** quando o caso tem **2 ou mais contas**
+  (ex.: contratual, êxito, sucumbência e valor do cliente). Caso com uma conta só e contas avulsas continuam como linha simples.
+- A linha do caso mostra: link do caso, quantidade de contas e suas naturezas, devedor, soma de títulos, **total ativo, recebido e saldo
+  somados** e a **situação que mais pede atenção** (Vencida > Parcial > Aberta > Quitada; Cancelada só se todas estiverem canceladas).
+- Começa **fechada**; clicar na linha (ou no botão no fim dela) mostra/esconde as contas. Com pesquisa, os grupos que têm resultado
+  abrem sozinhos. A paginação conta linhas da tela (10 por página), não contas.
+- Opção **"Agrupar por caso"** (ligada por padrão e lembrada no navegador) volta para a lista simples.
+- Só muda a apresentação: nada é gravado de forma diferente. Títulos e Projeção continuam em lista simples, com a coluna **Caso**.
+- Coluna **Caso** antes de **Conta**; a descrição "Honorário contratual · Caso 0001" é dividida entre as duas.
+
 ## Contas, títulos e recebimentos
 
 ### FIN-15 — Nova conta com gerador de parcelas (PAR-02 a PAR-06, PEN-02, A05)

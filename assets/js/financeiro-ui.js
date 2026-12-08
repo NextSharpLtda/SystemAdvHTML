@@ -91,6 +91,7 @@
         if (op.aoDigitar) op.aoDigitar(e, ctx);
       });
       form.addEventListener('change', function (e) {
+        if (e.target.name === 'area') { var na = form.querySelector('[data-nova-area]'); if (na) { na.classList.toggle('nj-hidden', e.target.value !== NOVA_AREA); if (e.target.value === NOVA_AREA) { var ia = na.querySelector('input'); if (ia) setTimeout(function () { ia.focus(); }, 0); } } }
         if (e.target.name === 'modalidade') { var n = form.querySelector('[data-nova-modalidade]'); if (n) n.classList.toggle('nj-hidden', e.target.value !== NOVA_MODALIDADE); }
         if (op.aoMudar) op.aoMudar(e, ctx);
       });
@@ -140,6 +141,20 @@
     var ops = [['', 'Sem modalidade']].concat(lista.map(function (m) { return [m, m]; }), [[NOVA_MODALIDADE, 'Cadastrar nova modalidade…']]);
     return campo('Modalidade', selecao('modalidade', ops, atual || ''), { opcional: true, attrs: ' data-regra="FIN-16"' }) +
       campo('Nova modalidade', texto('modalidadeNova', '', 'maxlength="60"'), { classe: 'nj-hidden', attrs: ' data-nova-modalidade' });
+  }
+  /* Área jurídica (FIN-41): mesma lista do caso (NJ.areasJuridicas) + "Cadastrar nova área…" */
+  var NOVA_AREA = '__nova_area__';
+  function campoArea(atual) {
+    var lista = NJ.areasJuridicas();
+    if (atual && lista.indexOf(atual) < 0) lista = lista.concat([atual]);
+    var ops = [['', 'Sem área']].concat(lista.map(function (a) { return [a, a]; }), [[NOVA_AREA, 'Cadastrar nova área…']]);
+    return campo('Área jurídica', selecao('area', ops, atual || ''), { opcional: true, attrs: ' data-regra="FIN-41"' }) +
+      campo('Nova área jurídica', texto('areaNova', '', 'maxlength="60" placeholder="Ex.: Ambiental"'), { classe: 'nj-hidden', attrs: ' data-nova-area' });
+  }
+  function areaLida(v) {
+    if (v.area !== NOVA_AREA) return { ok: true, valor: v.area || '' };
+    var n = String(v.areaNova || '').trim();
+    return n ? { ok: true, valor: NJ.cadastrarArea(n) } : { ok: false, erro: 'Informe o nome da nova área jurídica.' };
   }
   function modalidadeLida(v) {
     if (v.modalidade !== NOVA_MODALIDADE) return { ok: true, valor: v.modalidade || '' };
@@ -205,7 +220,7 @@
     return dialogo({ rotulo: 'Nova conta', titulo: 'Nova conta ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), largo: true, botao: 'Criar conta',
       subtitulo: 'Informe os dados da ' + L.obrigacao + ' e componha os títulos.',
       corpo: '<div class="nj-form-grid" data-regra="FIN-15">' + campoPessoa(fluxo, '') +
-          campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"')) + campoModalidade(fluxo, '') + '</div>' +
+          campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"')) + campoModalidade(fluxo, '') + campoArea('') + '</div>' +
         '<div class="nj-form-section" style="margin-top:20px">Parcelamento</div>' +
         '<div class="nj-form-grid nj-form-grid--3">' + campo('Valor a parcelar', inputMoeda('f-total', null, 'total')) +
           campo('Quantidade de parcelas', '<input class="nj-input" type="number" name="qtd" min="1" max="120" value="1">') +
@@ -223,9 +238,10 @@
       },
       enviar: function (v) {
         var m = modalidadeLida(v); if (!m.ok) return m;
+        var ar = areaLida(v); if (!ar.ok) return ar;
         if (!linhas.length) return { ok: false, erro: 'Confira o valor a parcelar, a quantidade e o primeiro vencimento.' };
         var parcelas = linhas.map(function (l, i) { return { valor: v['pvalor' + i], vencimento: v['pvenc' + i] }; });
-        return F.criarConta({ fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, modalidade: m.valor, parcelas: parcelas });
+        return F.criarConta({ fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, modalidade: m.valor, area: ar.valor, parcelas: parcelas });
       }
     }).then(function (r) { if (!r) return; concluido('Conta criada.'); abrirGaveta('conta', r.conta.id); });
   }
@@ -389,7 +405,7 @@
       corpo: '<div class="nj-form-grid" data-regra="FIN-23 FIN-24">' + campoPessoa(fluxo, '') + campo('Descrição', texto('descricao', '', 'maxlength="150"')) +
           campo('Valor padrão', moeda('valor', null)) + campo('Primeiro vencimento', data('primeiroVencimento', F.hoje()), { ajuda: 'É a data-base. Pode ser no passado.' }) +
           campo('Periodicidade', selecao('periodicidade', F.PERIODICIDADES, 'Mensal')) + campo('Término de vigência', data('terminoVigencia', ''), { opcional: true }) +
-          campoModalidade(fluxo, '') + campo('Próxima revisão', data('proximaRevisao', ''), { opcional: true }) + '</div>' +
+          campoModalidade(fluxo, '') + campoArea('') + campo('Próxima revisão', data('proximaRevisao', ''), { opcional: true }) + '</div>' +
         '<div id="fin-retro">' + avisoMesVigente({ fluxo: fluxo, primeiroVencimento: F.hoje(), periodicidade: 'Mensal' }) + '</div>',
       aoMudar: function (e, ctx) {
         var box = ctx.form.querySelector('#fin-retro');
@@ -398,7 +414,8 @@
       },
       enviar: function (v, ctx) {
         var m = modalidadeLida(v); if (!m.ok) return m;
-        return F.criarRecorrencia({ fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, valor: v.valor,
+        var ar = areaLida(v); if (!ar.ok) return ar;
+        return F.criarRecorrencia({ area: ar.valor, fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, valor: v.valor,
           primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia, modalidade: m.valor,
           proximaRevisao: v.proximaRevisao, retroativas: lerRetro(ctx.form.querySelector('#fin-retro')) });
       }
@@ -417,7 +434,7 @@
       corpo: faixa('info', L.pessoa + ' (' + esc(r.pessoa) + ') e primeiro vencimento (' + dt(r.primeiroVencimento) + ') não mudam. As alterações valem só para as ocorrências ainda não geradas; contas já geradas não são reescritas.') +
         '<div class="nj-form-grid" data-regra="FIN-28">' + campo('Descrição', texto('descricao', r.descricao, 'maxlength="150"')) + campo('Valor padrão', moeda('valor', r.valor)) +
           campo('Periodicidade', '<div class="nj-fin-campo-acao"><input class="nj-input" value="' + esc(r.periodicidade) + '" readonly data-per-atual><button class="nj-btn nj-btn--secondary" type="button" data-alterar-per>Alterar</button></div>', { attrs: ' data-regra="FIN-30"' }) +
-          campo('Término de vigência', data('terminoVigencia', r.terminoVigencia), { opcional: true }) + campoModalidade(r.fluxo, r.modalidade) +
+          campo('Término de vigência', data('terminoVigencia', r.terminoVigencia), { opcional: true }) + campoModalidade(r.fluxo, r.modalidade) + campoArea(r.area || '') +
           campo('Próxima revisão', data('proximaRevisao', r.proximaRevisao), { opcional: true }) + '</div>' +
         '<p class="nj-field-help" style="margin-top:12px">A modalidade também é aplicada às contas já geradas por esta recorrência.</p>' +
         '<div id="fin-aviso-termino" style="margin-top:12px">' + avisoContasFuturas(r, r.terminoVigencia) + '</div>',
@@ -430,7 +447,8 @@
       },
       enviar: function (v) {
         var m = modalidadeLida(v); if (!m.ok) return m;
-        return F.editarRecorrencia(r.id, { descricao: v.descricao, valor: v.valor, terminoVigencia: v.terminoVigencia, modalidade: m.valor, proximaRevisao: v.proximaRevisao });
+        var ar = areaLida(v); if (!ar.ok) return ar;
+        return F.editarRecorrencia(r.id, { descricao: v.descricao, valor: v.valor, terminoVigencia: v.terminoVigencia, modalidade: m.valor, area: ar.valor, proximaRevisao: v.proximaRevisao });
       }
     }).then(function (x) { if (x) concluido(x.semMudanca ? '' : 'Recorrência salva.'); });
   }
@@ -578,7 +596,7 @@
       '<div class="nj-row" style="margin-bottom:12px">' + chip(sit) + (c.tipoValor === 'terceiros' ? '<span class="nj-chip" data-tip="Não entra como receita do escritório.">Valor de terceiros</span>' : '') +
         (c.recorrenciaId ? '<span class="nj-chip"><span class="material-icons" style="font-size:14px">autorenew</span>Recorrente</span>' : '') + '</div>' +
       '<div class="nj-metricas" data-regra="FIN-13">' + metrica('Total ativo', din(Q.totalAtivo(c))) + metrica(L.recebido, din(Q.recebidoConta(c)), 'nj-text-success') + metrica('Saldo', din(Q.saldoConta(c))) + '</div>' +
-      '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa)) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) +
+      '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa)) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) + ro('Área jurídica', esc(c.area || '')) +
         (c.origem ? ro('Origem', esc(c.origem.descricao || c.origem.tipo)) : '') + '</div>' +
       '<div class="nj-fin-secao"><span class="nj-form-section">Títulos da conta (' + ts.length + ')</span>' +
         (cancelada ? '' : botao('Adicionar título', 'data-g-acao="add-titulo"', 'add', 'nj-btn--text')) + '</div>' +
@@ -640,7 +658,7 @@
           '<div class="nj-linha-dir">' + botao(hojeMesmo ? L.registrar : 'Antecipar', 'data-g-antecipar="' + o.venc + '"', hojeMesmo ? 'payments' : 'fast_forward', 'nj-btn--secondary nj-btn--sm') + '</div></div>';
       }).join('') + '</div>' : vazioHtml('event_busy', encerrada ? 'Recorrência encerrada: não gera novas ocorrências.' : 'Sem ocorrências elegíveis. Confira a vigência.'));
     else corpo = '<div class="nj-ro-grid" data-regra="FIN-33">' + ro('Primeiro vencimento (data-base)', dt(r.primeiroVencimento)) + ro('Término de vigência', r.terminoVigencia ? dt(r.terminoVigencia) : 'Indeterminado') +
-        ro('Próxima ocorrência', futuras[0] ? dt(futuras[0].venc) : '') + ro('Modalidade', esc(r.modalidade || '')) + ro('Próxima revisão', r.proximaRevisao ? dt(r.proximaRevisao) : '') +
+        ro('Próxima ocorrência', futuras[0] ? dt(futuras[0].venc) : '') + ro('Modalidade', esc(r.modalidade || '')) + ro('Área jurídica', esc(r.area || '')) + ro('Próxima revisão', r.proximaRevisao ? dt(r.proximaRevisao) : '') +
         (ultimoCal ? ro('Programação de ' + esc(r.periodicidade.toLowerCase()) + ' desde', dt(ultimoCal.inicio)) : '') +
         (r.encerradaEm ? ro('Encerrada em', dt(r.encerradaEm) + (r.motivoEncerramento ? ' · ' + esc(r.motivoEncerramento) : '')) : '') +
         (r.encerramentoProgramado ? ro('Encerramento programado', dt(r.encerramentoProgramado)) : '') + '</div>' +
