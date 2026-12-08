@@ -144,8 +144,10 @@ um aviso no processo e no caso ("Caso sem contrato") até a contratação ser re
   - `cancelarLancamento`, `adicionarParcela` e as ações por conta (`registrarBaixa`, `estornarBaixa`, `editarConta`,
     `cancelarConta`, `historico`) — ver `financeiro.md`
 - Origem de um contrato: tipo **"Contrato"**, id do contrato, **grupo** (contratual, exito, sucumbencia, cliente) e descrição **"Contrato 0012 · Maria da Silva · Êxito"**.
-- Modalidade sugerida = **área jurídica** do contrato.
-- Situação de cada conta (calculada pelo financeiro): **Aberta**, **Vencida**, **Parcialmente recebida**, **Recebida**, **Cancelada**.
+- Modalidade sugerida = **área jurídica** do contrato. *(07/12/2026: no financeiro, a modalidade do título passa a vir da **natureza**
+  — Honorários, Honorários de êxito, Honorários de sucumbência, Valor do cliente (repasse); a área fica guardada na conta. Ver FIN-01.)*
+- *(07/12/2026)* Cada lançamento enviado vira **uma conta** no financeiro e cada parcela, **um título** dela (FIN-12). O "lote" do caso é o id da conta.
+- Situação de cada parcela (calculada pelo financeiro, FIN-13): **Aberto**, **Vencido**, **Parcial**, **Quitado**, **Cancelado**.
 - Contas já recebidas por inteiro não aparecem como "não canceladas": elas não estavam em aberto.
 
 ---
@@ -251,7 +253,9 @@ financeiro da conclusão do sistema antigo):
 - Rodapé do resumo: **Honorários do escritório** = contratual + êxito + sucumbência (sem o valor do cliente e sem mensalidades).
 
 ### CON-27 — Valor total da ação
-- Card no topo do resumo: **Valor total da ação** (condenação, acordo ou proveito econômico), para caso judicial ou extrajudicial.
+- **Etapa 0, opcional** (mudou em 08/12/2026; antes era um card em destaque no topo do resumo): **Valor total da ação** (condenação,
+  acordo ou proveito econômico), para caso judicial ou extrajudicial. Aparece na lista de etapas com contorno tracejado e "opcional"
+  até ser informado. Caso só com honorário contratual pode pular (botão "Pular e ir para o Contratual").
 - É a base do **êxito** e da **sucumbência em %**: digitar o **%** calcula o valor (30% de R$ 10.000,00 = R$ 3.000,00) e digitar o
   **valor** calcula o % (R$ 3.000,00 de R$ 10.000,00 = 30%).
 - **Valor do cliente sugerido = valor da ação − êxito** (botão "Usar este valor"; se o usuário digitar outro valor, a sugestão deixa de ser aplicada sozinha).
@@ -259,6 +263,9 @@ financeiro da conclusão do sistema antigo):
   os enviados não mudam (aviso antes de salvar). Fica no histórico do contrato.
 - O painel mostra a distribuição: valor da ação, (−) êxito, (=) valor do cliente calculado, valor do cliente lançado e a conferência
   "Êxito + valor do cliente = valor total da ação". Contratual e sucumbência aparecem em "Fora do valor da ação".
+- A conferência é **só acompanhamento, nunca erro** (08/12/2026): fechou → verde; falta distribuir → texto neutro ("Ainda há R$ X do
+  valor da ação sem destino" ou "Distribua o valor nas etapas Êxito e Valor do cliente, se houver"); passou do valor → âmbar.
+  Nunca em vermelho e não impede salvar nem enviar.
 
 ### CON-06 — Valores
 - **Contratual:** valor fixo (ou mensalidade, no recorrente).
@@ -313,9 +320,13 @@ Se faltar o contrato assinado, isso aparece primeiro.
 
 ### CON-11 / CON-25 — Parcelas enviadas = mini financeiro
 - Ficam na aba **Financeiro** (CON-29), com a tabela vinda do financeiro (parcela, vencimento, valor, recebido, saldo, recebedor, situação).
-- Cada parcela tem o menu ⋮ do financeiro (o mesmo componente da futura tela Contas a receber — `financeiro-ui.js`):
-  **Receber**, **Alterar valor ou vencimento**, **Histórico e recebimentos** (com **Estornar**) e **Cancelar parcela**.
-  As regras são as do financeiro (FIN-xx em `financeiro.md`); o contrato não tem regra de dinheiro própria.
+- Cada parcela tem o menu ⋮ do financeiro (o mesmo componente da tela Contas a receber — `financeiro-ui.js`):
+  **Registrar recebimento**, **Editar valor ou vencimento**, **Aplicar desconto**, **Detalhes, recebimentos e auditoria** (com **Estornar**)
+  e **Cancelar título**. Clicar na linha abre a gaveta de detalhes da parcela.
+  As regras são as do financeiro (FIN-18 a FIN-21 em `financeiro.md`); o contrato não tem regra de dinheiro própria.
+  *(07/12/2026: com a migração do laboratório, parcela com recebimento pode ser editada (sem ficar abaixo do recebido) e cancelada
+  (estornando no mesmo ato, com aceite). A antiga trava FIN-05 foi revogada.)*
+- O botão **"Ver em Contas a receber"** abre a tela do financeiro já filtrada pelo caso.
 - Toda ação numa parcela entra também no histórico do contrato ("Financeiro · Recebimento de R$ 500,00 na parcela 1/4...").
 - **Adicionar parcela:** valor, vencimento, recebedor e motivo; entra no mesmo lançamento.
 

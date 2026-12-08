@@ -49,6 +49,13 @@
     { grupo: null, itens: [
       { id: 'clientes',  rotulo: 'Clientes',  icone: 'people',      href: 'paginas/clientes.html' },
       { id: 'contratos', rotulo: 'Casos e Processos', icone: 'cases', href: 'paginas/contratos.html' }
+    ]},
+    /* Financeiro (07/12/2026): migrado do laboratório FinancialModule — regras em financeiro.md (FIN-xx).
+       Os três itens usam a permissão "financeiro" (ACE-04). */
+    { grupo: 'Financeiro', itens: [
+      { id: 'financeiro-receber',      rotulo: 'Contas a receber', icone: 'payments',     href: 'paginas/contas-receber.html' },
+      { id: 'financeiro-pagar',        rotulo: 'Contas a pagar',   icone: 'receipt_long', href: 'paginas/contas-pagar.html' },
+      { id: 'financeiro-recorrencias', rotulo: 'Recorrências',     icone: 'autorenew',    href: 'paginas/recorrencias.html' }
     ]}
   ];
 
@@ -88,7 +95,10 @@
   /* Perfil "logado" (no protótipo, escolhido pelo seletor de teste) */
   var perfilAtual = store.get('perfil', 'administrador');
   if (!PERMISSOES[perfilAtual]) perfilAtual = 'administrador';
-  function pode(idModulo) { return itemDoPrototipo(idModulo) || PERMISSOES[perfilAtual].indexOf(idModulo) >= 0; }
+  function pode(idModulo) {
+    var chave = /^financeiro-/.test(idModulo) ? 'financeiro' : idModulo;          /* itens do menu Financeiro → permissão "financeiro" */
+    return itemDoPrototipo(chave) || PERMISSOES[perfilAtual].indexOf(chave) >= 0;
+  }
   function perfilRestrito() { return PERMISSOES[perfilAtual].length < PERMISSOES.administrador.length; }
 
   /* ---------- Aplica tema e sidebar ANTES de desenhar (evita piscar) ---------- */
@@ -191,7 +201,8 @@
   };
   /* Confirmação (exclusões etc.). Retorna Promise<boolean>. */
   /* Chaves com dados cadastrados (usadas por "Restaurar" e "Zerar") */
-  var CHAVES_DADOS = ['clientes', 'clientes.filtros', 'contratos', 'contratos.filtros', 'contasReceber', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
+  var CHAVES_DADOS = ['clientes', 'clientes.filtros', 'contratos', 'contratos.filtros', 'contasReceber', 'financeiro', 'financeiro.filtros.receber',
+    'financeiro.filtros.pagar', 'financeiro.filtros.recorrencias', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
   /* Apaga o conteúdo dos arquivos guardados no navegador (IndexedDB) */
   function limparArquivos(depois) {
     var feito = false; function fim() { if (!feito) { feito = true; depois(); } }
@@ -417,7 +428,7 @@
       }});
       /* GER-08: começa do zero — sistema vazio, como num escritório novo */
       itens.push({ icone: 'delete_forever', texto: 'Zerar todos os dados', perigo: true, acao: function () {
-        confirmar({ titulo: 'Zerar todos os dados?', texto: 'Apaga tudo deste protótipo neste navegador: clientes, casos, processos, contas do financeiro, arquivos enviados e o registro do painel de dados. ' +
+        confirmar({ titulo: 'Zerar todos os dados?', texto: 'Apaga tudo deste protótipo neste navegador: clientes, casos, processos, contas a receber e a pagar, recorrências, arquivos enviados e o registro do painel de dados. ' +
           'O sistema fica vazio, como num escritório novo, e a numeração recomeça do 0001. Não dá para desfazer; para ter os exemplos de volta, use "Restaurar dados de exemplo". Tema, menu e perfil continuam como estão.',
           botao: 'Zerar tudo', perigo: true })
           .then(function (ok) {

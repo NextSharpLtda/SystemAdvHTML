@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contas a pagar · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/financeiro-ui.js"></script>
+</head>
+<!-- Contas a pagar: mesmo modelo de Contas a receber (FIN-14), com credor no lugar de devedor.
+     Regras: regras-de-negocio/financeiro.md (FIN-xx). Migrado do laboratório FinancialModule em 07/12/2026. -->
+<body data-page="financeiro-pagar" data-fin-tela="fluxo" data-fluxo="pagar">
+  <main class="nj-main">
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">Contas a pagar</h1>
+        <p class="nj-page-subtitle" id="resumo"></p>
+      </div>
+      <div class="nj-page-actions">
+        <button class="nj-btn nj-btn--primary" id="btn-nova" type="button" data-regra="FIN-15"><span class="material-icons">add</span>Nova conta</button>
+      </div>
+    </div>
+    <div class="nj-tabs" role="tablist" aria-label="Visões" id="abas" data-regra="FIN-35"></div>
+    <div id="conteudo"></div>
+  </main>
+  <script src="../assets/js/financeiro-telas.js"></script>
+</body>
+</html>

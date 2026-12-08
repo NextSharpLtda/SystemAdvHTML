@@ -311,8 +311,19 @@
     var g = grupo(k, gid), m = meta(gid);
     if (g.envio) return { ok: false, erro: 'Este lançamento já foi enviado.' };
     var b = bloqueioEnvio(k, gid); if (b) return { ok: false, erro: b };
+    if (g.forma === 'recorrente') {
+      var chave = 'caso:' + k.id + ':' + gid + ':envio:' + ((g.cancelados || []).length + 1);
+      var pedido = { versaoContrato: 1, chaveIdempotencia: chave, origem: origem(k, gid), clienteId: k.clienteId,
+        cobranca: { natureza: m.natureza, descricao: m.rotulo + ' · Caso ' + k.numero, valorCentavos: centavos(g.rec.valor), moeda: 'BRL', periodicidade: g.rec.periodicidade,
+          vigencia: { inicio: g.rec.inicio, fim: g.rec.fim || null }, vencimento: { dia: Number(g.rec.dia) }, areaJuridica: k.area || '' } };
+      var resposta = FinanceiroAPI.solicitarCobrancaRecorrente(pedido);
+      if (!resposta.ok) return resposta;
+      g.envio = { referencia: resposta.referencia, chaveIdempotencia: chave, em: agoraISO(), por: usuario(), total: null, quantidade: 0 };
+      registrar(k, m.rotulo + ': recorrência enviada ao financeiro (' + resposta.referencia.id + ').');
+      return { ok: true, referencia: resposta.referencia };
+    }
     var parcelas = parcelasDoGrupo(g, gid).map(function (x) { return { numero: x.numero, valor: x.valor, vencimento: x.vencimento, recebedor: x.recebedor || m.recebedor }; });
-    var r = FinanceiroAPI.gerarContasReceber({ origem: origem(k, gid), clienteId: k.clienteId, modalidadeSugerida: k.area,
+    var r = FinanceiroAPI.gerarContasReceber({ chaveIdempotencia: 'caso:' + k.id + ':' + gid + ':envio:' + ((g.cancelados || []).length + 1), origem: origem(k, gid), clienteId: k.clienteId, modalidadeSugerida: k.area,
       natureza: m.natureza, tipoValor: m.tipoValor, parcelas: parcelas });
     if (!r.ok) return r;
     var total = somaParcelas(parcelas);

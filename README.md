@@ -11,7 +11,8 @@ Os dados são fictícios e ficam só no navegador (localStorage). No menu **Perf
 
 ## Pastas
 - `index.html` — casca do sistema (menu, abas)
-- `paginas/` — telas (clientes, casos e processos)
+- `paginas/` — telas (clientes, casos e processos, contas a receber, contas a pagar e recorrências)
+- `documentacao/` — diagrama de arquitetura e fluxos (drawio e svg)
 - `assets/css`, `assets/js` — estilos e lógica compartilhada
 - `regras-de-negocio/` — regras com códigos (CLI, CON, PRO, GER, ACE, FIN); comece por `00-indice-e-mapa.md`
 - `identidade-visual-nextjuri.md` — guia visual

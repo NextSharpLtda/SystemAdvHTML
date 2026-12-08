@@ -22,10 +22,10 @@
   /* =====================================================================
      1. FORMATO DOS DADOS (DTOs) — o que cada entidade manda para o banco
      ===================================================================== */
-  var CAMPOS_CLIENTE = ['tipo', 'nome', 'documento', 'fantasia', 'simples', 'status', 'celular', 'telefone', 'email',
+  var CAMPOS_CLIENTE = ['tipo', 'nome', 'documento', 'dataNascimento', 'fantasia', 'simples', 'status', 'celular', 'telefone', 'email',
     'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'pais', 'observacoes',
     'rg', 'ctps', 'pis', 'tituloEleitor', 'cnh', 'passaporte', 'reservista'];
-  var SO_PF = ['rg', 'ctps', 'pis', 'tituloEleitor', 'cnh', 'passaporte', 'reservista'];
+  var SO_PF = ['dataNascimento', 'rg', 'ctps', 'pis', 'tituloEleitor', 'cnh', 'passaporte', 'reservista'];
   var SO_PJ = ['fantasia', 'simples'];
   function vazioParaNull(v) { return v === '' || v === undefined ? null : v; }
   function dtoCliente(c) {
@@ -265,7 +265,7 @@
   };
 
   /* Observa a porta do financeiro (só as que alteram dados) */
-  var SO_LEITURA = ['consultarPorOrigem', 'historico', 'obterConta', 'hoje', 'FORMAS'];
+  var SO_LEITURA = ['consultarPorOrigem', 'historico', 'obterConta', 'hoje', 'FORMAS'];   /* FinanceiroAPI.consulta.* é objeto: não é observado */
   function embrulharFinanceiro() {
     var F = window.FinanceiroAPI; if (!F || F.__observado) return;
     Object.keys(F).forEach(function (nome) {
@@ -300,6 +300,8 @@
         ['tipo', 'texto: "PF" | "PJ"', T.S, 'Padrão "PF". Trocar o tipo limpa o documento (CLI-12).'],
         ['nome', 'texto (3 a 200)', T.S, 'Nome completo (PF) ou razão social (PJ). Gravado como digitado; a tela exibe em Título Próprio (CLI-04).'],
         ['documento', 'texto só dígitos', T.N, 'CPF com 11 dígitos (PF) ou CNPJ com 14 (PJ). Sem máscara.'],
+        ['dataNascimento', 'data aaaa-mm-dd', T.N, 'Só PF (CLI-26). Com o CPF, permite a consulta na Receita.'],
+        ['receita', '{tipo, situacao, consultadoEm}', T.N, 'Resultado da última consulta na Receita (CLI-25/27). Some se o documento mudar. O servidor deve gravar a partir da própria consulta, não confiar no que a tela manda.'],
         ['fantasia', 'texto', T.N, 'Só PJ. Em PF vai null.'],
         ['simples', 'booleano', T.N, 'Optante pelo Simples Nacional. Só PJ; em PF vai null.'],
         ['status', 'texto: "ativo" | "inativo"', T.S, 'Padrão "ativo". Cliente nunca é excluído, só inativado (CLI-07).'],
@@ -329,6 +331,14 @@
         { op: 'Editar cliente', metodo: 'PUT', rota: '/api/clientes/{id}', quando: 'Página do cliente > Editar > Salvar.', enviado: '$cliente',
           recebido: { id: 2, atualizadoEm: '2026-12-03T18:31:00' },
           naoEntra: ['id (vai na rota)', 'criadoEm', 'foto e arquivos (rotas próprias)', 'Envia o cadastro inteiro (PUT), não só o que mudou: campo vazio vai null'] },
+        { op: 'Consultar CNPJ na Receita', metodo: 'GET', rota: '/api/receita/cnpj/{cnpj}', quando: 'Cadastro PJ: CNPJ completo ou lupa do campo (CLI-25). Gratuita.',
+          enviado: null, recebido: { situacao: 'Ativa', razaoSocial: 'ESCRITORIO CONTABIL PRISMA LTDA', fantasia: 'Prisma Contabilidade', simples: true, cep: '01310100', logradouro: 'Avenida Paulista', numero: '900',
+            complemento: 'Conj. 81', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP', email: 'contato@prismacontabil.com.br', telefone: '1132845500' },
+          erros: { status: 404, erro: 'CNPJ não encontrado na Receita.' } },
+        { op: 'Consultar CPF na Receita', metodo: 'POST', rota: '/api/receita/cpf', quando: 'Cadastro PF: CPF + data de nascimento completos (CLI-26/27). Paga por consulta (Serpro); só se o escritório ligou.',
+          enviado: { cpf: '52637481920', dataNascimento: '1979-03-22' }, recebido: { nome: 'RICARDO ALMEIDA SOUZA', situacao: 'Regular', nomeSocial: null },
+          naoEntra: ['POST para o CPF não ir na URL (não fica em log de servidor nem histórico)', 'Cada chamada é cobrada: a tela só chama quando os dois campos estão completos e mudaram'],
+          erros: { status: 422, erro: 'CPF e data de nascimento não conferem com a Receita.' } },
         { op: 'Inativar / reativar', metodo: 'PATCH', rota: '/api/clientes/{id}/status', quando: 'Lista > ⋮ > Inativar/Reativar (com confirmação).', enviado: { status: 'inativo' }, recebido: { id: 2, status: 'inativo' } },
         { op: 'Enviar / trocar foto', metodo: 'PUT', rota: '/api/clientes/{id}/foto', formato: 'multipart/form-data', quando: 'Ícone da câmera. JPG ou PNG até 5 MB (CLI-11).',
           enviado: { arquivo: '(imagem)' }, recebido: { fotoUrl: '/api/clientes/2/foto' } },
@@ -465,37 +475,77 @@
       ]
     },
     financeiro: {
-      titulo: 'Financeiro (porta)',
-      intro: 'Única entrada para contas a receber (IFinanceiroService). Quem chama é o SERVIDOR do contrato, não a tela. Regras em financeiro.md (FIN-xx).',
+      titulo: 'Financeiro',
+      intro: 'Contas a receber, contas a pagar e recorrências (migrado do laboratório FinancialModule em 07/12/2026). Regras em financeiro.md (FIN-xx). ' +
+        'Uma CONTA agrupa TÍTULOS; cada título recebe RECEBIMENTOS (com estorno integral); a RECORRÊNCIA gera contas comuns. Totais, saldos e situações são calculados no servidor (FIN-13). ' +
+        'As telas chamam as rotas abaixo; o caso chama a porta IFinanceiroService (no servidor).',
       campos: [
-        ['origem', '{tipo, id, grupo, descricao}', T.S, 'Ex.: {tipo:"Caso", id:5, grupo:"exito", descricao:"Caso 0005 · Mariana Duarte Lopes · Êxito"}.'],
-        ['clienteId', 'número', T.S, ''],
-        ['modalidadeSugerida', 'texto', T.N, 'Área jurídica do contrato.'],
-        ['natureza', 'texto', T.S, 'Honorário contratual, de êxito, sucumbencial ou Valor destinado ao cliente.'],
-        ['tipoValor', '"receita" | "terceiros"', T.S, '"terceiros" = valor do cliente (FIN-01).'],
-        ['parcelas[]', '{numero, valor, vencimento, recebedor}', T.S, '1 a 60. Valor > 0; vencimento aaaa-mm-dd; recebedor "escritorio" | "cliente".']
+        ['conta.fluxo', '"receber" | "pagar"', T.S, 'FIN-14.'],
+        ['conta.pessoa', 'texto (até 150)', T.S, 'Devedor (a receber) ou credor (a pagar).'],
+        ['conta.clienteId', 'número', T.N, 'Preenchido quando o devedor é um cliente cadastrado.'],
+        ['conta.descricao', 'texto (até 150)', T.S, ''],
+        ['conta.modalidadePadrao', 'texto', T.N, 'FIN-16. Copiada para os títulos.'],
+        ['conta.origem', '{tipo, id, grupo, descricao}', T.N, 'Só quando lançada por outro módulo (caso). FIN-01.'],
+        ['conta.natureza / tipoValor', 'texto / "receita" | "terceiros"', T.N, 'Lançamentos do caso. "terceiros" não entra na projeção (FIN-38).'],
+        ['titulo.valor', 'decimal > 0', T.S, 'Nunca abaixo do já recebido (FIN-18).'],
+        ['titulo.vencimento', 'aaaa-mm-dd', T.S, ''],
+        ['titulo.modalidade / recebedor', 'texto / "escritorio" | "cliente"', T.N, ''],
+        ['recebimento.valor', 'decimal > 0', T.S, 'Até o saldo do título (FIN-19).'],
+        ['recebimento.data', 'aaaa-mm-dd', T.S, 'Data efetiva, até hoje.'],
+        ['recebimento.forma', 'texto', T.N, 'Pix, Transferência bancária, Boleto, Cartão de crédito, Cartão de débito, Dinheiro, Cheque, Depósito judicial / alvará.'],
+        ['recorrencia.periodicidade', 'texto', T.S, 'Semanal, Quinzenal, Mensal, Bimestral, Trimestral, Semestral, Anual (FIN-24).'],
+        ['recorrencia.primeiroVencimento', 'aaaa-mm-dd', T.S, 'Data-base; não muda depois (FIN-28). Pode ser no passado (FIN-27).'],
+        ['recorrencia.valor / descricao', 'decimal / texto', T.S, 'Valem só para ocorrências ainda não geradas.'],
+        ['recorrencia.terminoVigencia / proximaRevisao', 'aaaa-mm-dd', T.N, '']
       ],
-      geradosServidor: ['id da conta', 'lote', 'situação (calculada, nunca gravada — FIN-02)', 'eventos (histórico — FIN-11)'],
+      geradosServidor: ['ids (CT-, T-, PG-, EST-, REC-, CAL-, EV-)', 'origemCadastro, criadaEm, inicioAutomatico', 'ocorrenciaChave (identidade estável REC-ID#N — FIN-23)',
+        'calendarios[] e termosAnteriores[] da recorrência', 'recebido, saldo, total ativo e situações (calculados — FIN-13)', 'eventos de auditoria (FIN-36)'],
       operacoes: [
-        { op: 'gerarContasReceber', metodo: 'PORTA', rota: 'IFinanceiroService.gerarContasReceber(pedido)', quando: 'Envio de um lançamento do contrato.',
+        { op: 'Projeção', metodo: 'GET', rota: '/api/financeiro/{receber|pagar}/projecao?de=2026-12-01&ate=2026-12-31', quando: 'Aba Projeção (FIN-34).', enviado: null,
+          recebido: { totais: { realizado: 6550, aReceber: 3300, vencidos: 12800 }, realizado: [{ tituloId: 'T-...', data: '2026-12-07', valor: 1200, rotulo: 'Recebimento · Honorários' }],
+            aReceber: [{ tipo: 'recorrencia', id: 'REC-...', data: '2026-12-10', valor: 4500, previsto: true }], vencidos: ['(títulos)'] } },
+        { op: 'Nova conta', metodo: 'POST', rota: '/api/financeiro/contas', quando: 'Nova conta (FIN-15).',
+          enviado: { fluxo: 'receber', pessoa: 'Mariana Duarte Lopes', clienteId: 2, descricao: 'Consulta tributária', modalidade: 'Honorários',
+            parcelas: [{ valor: 333.34, vencimento: '2026-12-07' }, { valor: 333.33, vencimento: '2027-01-07' }, { valor: 333.33, vencimento: '2027-02-07' }] },
+          recebido: { id: 'CT-8SZE1C', origemCadastro: 'Gerador de parcelas', titulos: ['T-...', 'T-...', 'T-...'] }, erros: { erro: 'Informe valor positivo e vencimento válido em cada parcela.' } },
+        { op: 'Adicionar título', metodo: 'POST', rota: '/api/financeiro/contas/{id}/titulos', quando: 'Gaveta da conta (FIN-17).', enviado: { valor: 500, vencimento: '2027-03-07' }, recebido: { id: 'T-...', numero: 4 } },
+        { op: 'Alterar modalidade da conta', metodo: 'PUT', rota: '/api/financeiro/contas/{id}/modalidade', quando: 'FIN-16.', enviado: { modalidade: 'Assessoria mensal' }, recebido: { titulosAlterados: 3 } },
+        { op: 'Editar título', metodo: 'PUT', rota: '/api/financeiro/titulos/{id}', quando: 'FIN-18.', enviado: { valor: 1200, vencimento: '2027-01-20' },
+          recebido: { id: 'T-...', situacao: 'Parcial' }, erros: { erro: 'O valor deve ser igual ou superior ao total recebido (R$ 1.500,00). Estorne recebimentos antes de reduzir abaixo desse total.' } },
+        { op: 'Aplicar desconto', metodo: 'POST', rota: '/api/financeiro/titulos/{id}/desconto', quando: 'FIN-18.', enviado: { desconto: 150 }, recebido: { id: 'T-...', valor: 850 } },
+        { op: 'Registrar recebimento', metodo: 'POST', rota: '/api/financeiro/titulos/{id}/recebimentos', quando: 'FIN-19.', enviado: { valor: 200, data: '2026-12-07', forma: 'Pix' },
+          recebido: { id: 'PG-...', parcial: true, saldo: 133.34 }, erros: { erro: 'O valor supera o saldo disponível do título (R$ 133,34). No MVP, o recebimento é limitado ao saldo.' } },
+        { op: 'Estornar recebimento', metodo: 'POST', rota: '/api/financeiro/recebimentos/{id}/estorno', quando: 'FIN-20 (uma única vez).', enviado: { motivo: 'Lançado na parcela errada' },
+          recebido: { estorno: { id: 'EST-...', data: '2026-12-07' } }, erros: { erro: 'Este recebimento já foi estornado.' } },
+        { op: 'Cancelar título ou conta', metodo: 'POST', rota: '/api/financeiro/{titulos|contas}/{id}/cancelamento', quando: 'FIN-21. "versao" = foto lida na abertura; se mudou, 409.',
+          enviado: { motivo: 'Lançado em duplicidade', ciente: true, versao: '(hash)' }, recebido: { titulosCancelados: 1, estornado: 200, contaCancelada: false },
+          erros: { erro: 'Os dados mudaram enquanto a confirmação estava aberta. Confira os valores atualizados e confirme novamente.' } },
+        { op: 'Nova recorrência', metodo: 'POST', rota: '/api/financeiro/recorrencias', quando: 'FIN-27 (com retroativas quando o 1º vencimento é passado).',
+          enviado: { fluxo: 'receber', pessoa: 'Padaria Estrela do Bairro ME', clienteId: 5, descricao: 'Assessoria trabalhista', valor: 1500, primeiroVencimento: '2026-09-05',
+            periodicidade: 'Mensal', terminoVigencia: null, modalidade: 'Assessoria mensal', proximaRevisao: null,
+            retroativas: [{ venc: '2026-09-05', pago: true, data: '2026-09-05', forma: 'Boleto' }, { venc: '2026-10-05', pago: false }] },
+          recebido: { id: 'REC-...', inicioAutomatico: '2026-12-07', contasGeradas: 2 } },
+        { op: 'Editar recorrência', metodo: 'PUT', rota: '/api/financeiro/recorrencias/{id}', quando: 'FIN-28 (só futuro; pessoa e 1º vencimento não mudam).',
+          enviado: { descricao: 'Assessoria trabalhista (revisada)', valor: 1800, terminoVigencia: null, modalidade: 'Assessoria mensal', proximaRevisao: null }, recebido: { id: 'REC-...' } },
+        { op: 'Alterar vencimento', metodo: 'POST', rota: '/api/financeiro/recorrencias/{id}/vencimento', quando: 'FIN-29.', enviado: { dia: 20 }, recebido: { novoCalendarioDesde: '2027-01-20' } },
+        { op: 'Alterar periodicidade', metodo: 'POST', rota: '/api/financeiro/recorrencias/{id}/periodicidade', quando: 'FIN-30.', enviado: { periodicidade: 'Trimestral', inicio: '2027-02-05' }, recebido: { ok: true } },
+        { op: 'Encerrar recorrência', metodo: 'POST', rota: '/api/financeiro/recorrencias/{id}/encerramento', quando: 'FIN-31.', enviado: { tipo: 'programado', data: '2027-06-30' },
+          recebido: { contasCanceladas: 0 }, erros: { erro: 'O encerramento programado não pode ser posterior ao término da vigência (31/05/2027).' } },
+        { op: 'Cancelar encerramento programado', metodo: 'DELETE', rota: '/api/financeiro/recorrencias/{id}/encerramento', quando: 'FIN-31.', enviado: null, recebido: { ok: true } },
+        { op: 'Antecipar ocorrência', metodo: 'POST', rota: '/api/financeiro/recorrencias/{id}/ocorrencias/{vencimento}/antecipacao', quando: 'FIN-32 (conta + recebimento no mesmo ato).',
+          enviado: { valor: 1500, data: '2026-12-07', forma: 'Pix' }, recebido: { contaId: 'CT-...', origemCadastro: 'Antecipação' } },
+        { op: 'Auditoria', metodo: 'GET', rota: '/api/financeiro/{contas|titulos|recorrencias}/{id}/auditoria', quando: 'Aba Auditoria das gavetas (FIN-36).', enviado: null,
+          recebido: [{ em: '2026-12-07T15:30:00', por: 'Dra. Camila Ferreira', acao: 'Recebimento registrado', detalhe: 'PG-... · R$ 200,00 · Data efetiva 07/12/2026 · Pix' }] },
+        { op: 'Porta: gerarContasReceber', metodo: 'PORTA', rota: 'IFinanceiroService.gerarContasReceber(pedido)', quando: 'Envio de um lançamento do caso: 1 conta com 1 título por parcela (FIN-01).',
           enviado: { origem: { tipo: 'Caso', id: 5, grupo: 'contratual', descricao: 'Caso 0005 · Mariana Duarte Lopes · Contratual' }, clienteId: 2, modalidadeSugerida: 'Trabalhista', natureza: 'Honorário contratual', tipoValor: 'receita',
             parcelas: [{ numero: 1, valor: 1000, vencimento: '2026-05-10', recebedor: 'escritorio' }] },
-          recebido: { ok: true, lote: 'L...', contas: [{ id: 'cr...', numero: 1, totalParcelas: 6, valor: 1000, vencimento: '2026-05-10', situacao: 'Aberta', recebido: 0, saldo: 1000 }] },
-          erros: { ok: false, erro: 'A parcela 2 está sem vencimento.' } },
-        { op: 'gerarContasReceber (recorrente)', metodo: 'PORTA', rota: 'IFinanceiroService.gerarContasReceber(pedido)', quando: 'Contrato mensalista: o contrato manda só a recorrência (combinado em 03/12/2026; ainda não aplicado no protótipo).',
-          enviado: { origem: { tipo: 'Caso', id: 6, grupo: 'contratual', descricao: 'Caso 0006 · Transportes Vale Verde Ltda. · Contratual' }, clienteId: 3, modalidadeSugerida: 'Empresarial', natureza: 'Honorário contratual', tipoValor: 'receita',
-            recorrencia: { valor: 2500, periodicidade: 'mensal', dia: 5, inicio: '2026-02-05', fim: null } },
-          recebido: '(a definir nas regras do Financeiro)' },
-        { op: 'consultarPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.consultarPorOrigem(origem)', quando: 'Aba Honorários do contrato (sem grupo = todos).', enviado: { tipo: 'Caso', id: 5 },
-          recebido: [{ id: 'cr...', grupo: 'contratual', natureza: 'Honorário contratual', numero: 5, totalParcelas: 6, valor: 1000, vencimento: '2026-09-10', situacao: 'Parcialmente recebida', atrasada: true, recebido: 500, saldo: 500, podeReceber: true, podeEditar: false, podeCancelar: false, motivoTrava: 'Já tem recebimento. Para alterar ou cancelar, estorne o recebimento antes.' }] },
-        { op: 'cancelarAbertasDaOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarAbertasDaOrigem(origem, motivo)', quando: 'Cancelar contrato (FIN-10).',
-          enviado: [{ tipo: 'Caso', id: 6 }, 'Caso cancelado: empresa encerrou atividades'], recebido: { canceladas: ['(contas)'], naoCanceladas: [{ conta: '(conta)', motivo: 'Já tem recebimento de R$ 400,00...' }] } },
-        { op: 'cancelarLancamento', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarLancamento(origem, motivo)', quando: 'Cancelar um lançamento inteiro (FIN-08: tudo ou nada).', enviado: [{ tipo: 'Caso', id: 5, grupo: 'exito' }, 'Valor da ação mudou'], recebido: { ok: true, canceladas: ['(contas)'], total: 12000 } },
-        { op: 'adicionarParcela', metodo: 'PORTA', rota: 'IFinanceiroService.adicionarParcela(origem, dados, motivo)', quando: 'FIN-09.', enviado: [{ tipo: 'Caso', id: 5, grupo: 'contratual' }, { valor: 500, vencimento: '2027-02-10', recebedor: 'escritorio' }, 'Acordo de custas extras'], recebido: { ok: true, conta: '(conta)' } },
-        { op: 'registrarBaixa', metodo: 'PORTA', rota: 'IFinanceiroService.registrarBaixa(contaId, dados)', quando: 'Receber (FIN-03).', enviado: ['cr...', { data: '2026-12-03', valor: 500, forma: 'Pix', obs: '' }], recebido: { ok: true, parcial: true, conta: '(conta)' } },
-        { op: 'estornarBaixa', metodo: 'PORTA', rota: 'IFinanceiroService.estornarBaixa(contaId, baixaId, motivo)', quando: 'FIN-04.', enviado: ['cr...', 'b...', 'Recebimento lançado na conta errada'], recebido: { ok: true, conta: '(conta)' } },
-        { op: 'editarConta', metodo: 'PORTA', rota: 'IFinanceiroService.editarConta(contaId, {valor, vencimento}, motivo)', quando: 'FIN-06.', enviado: ['cr...', { valor: 1200, vencimento: '2027-01-20' }, 'Cliente pediu outra data'], recebido: { ok: true, resumo: 'vencimento 15/01/2027 → 20/01/2027' } },
-        { op: 'cancelarConta', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarConta(contaId, motivo)', quando: 'FIN-07.', enviado: ['cr...', 'Parcela lançada em duplicidade'], recebido: { ok: true, conta: '(conta)' } }
+          recebido: { ok: true, lote: 'CT-...', contas: [{ id: 'T-...', numero: 1, totalParcelas: 6, valor: 1000, situacao: 'Aberto', recebido: 0, saldo: 1000 }] } },
+        { op: 'Porta: consultarPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.consultarPorOrigem(origem)', quando: 'Aba financeiro do caso.', enviado: { tipo: 'Caso', id: 5 },
+          recebido: [{ id: 'T-...', lote: 'CT-...', grupo: 'contratual', numero: 5, totalParcelas: 6, valor: 1000, situacao: 'Parcial', atrasada: true, recebido: 500, saldo: 500, podeReceber: true, podeEditar: true, podeCancelar: true }] },
+        { op: 'Porta: cancelarAbertasDaOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarAbertasDaOrigem(origem, motivo)', quando: 'Cancelar o caso (FIN-10).',
+          enviado: [{ tipo: 'Caso', id: 6 }, 'Caso cancelado: empresa encerrou atividades'], recebido: { canceladas: ['(títulos)'], naoCanceladas: [{ conta: '(título)', motivo: 'Já tem recebimento de R$ 400,00...' }] } },
+        { op: 'Porta: cancelarLancamento', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarLancamento(origem, motivo)', quando: 'FIN-08: tudo ou nada.', enviado: [{ tipo: 'Caso', id: 5, grupo: 'exito' }, 'Valor da ação mudou'], recebido: { ok: true, canceladas: ['(títulos)'], total: 12000 } },
+        { op: 'Porta: adicionarParcela', metodo: 'PORTA', rota: 'IFinanceiroService.adicionarParcela(origem, dados, motivo)', quando: 'FIN-09.', enviado: [{ tipo: 'Caso', id: 5, grupo: 'contratual' }, { valor: 500, vencimento: '2027-02-10', recebedor: 'escritorio' }, 'Acordo de custas extras'], recebido: { ok: true, conta: '(título)' } }
       ]
     },
     convencoes: {
