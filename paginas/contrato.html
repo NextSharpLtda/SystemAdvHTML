@@ -57,11 +57,13 @@
       <div class="nj-tab-sub nj-hidden" id="sub-honorarios">
         <div class="nj-segmented" role="tablist" aria-label="Honorários e financeiro">
           <button class="nj-segment" type="button" data-sub="honorarios"><span class="material-icons">tune</span>Honorários e cobrança</button>
-          <button class="nj-segment" type="button" data-sub="financeiro" data-regra="CON-29"><span class="material-icons">account_balance_wallet</span>Contas no financeiro<span class="nj-tab-count nj-hidden" id="fin-vencidas-sub"></span></button>
+          <button class="nj-segment" type="button" data-sub="despesas" data-regra="CON-45"><span class="material-icons">receipt_long</span>Despesas do caso<span class="nj-tab-count nj-hidden" id="desp-pendentes"></span></button>
+          <button class="nj-segment" type="button" data-sub="financeiro" data-regra="CON-29" id="sub-btn-financeiro"><span class="material-icons">account_balance_wallet</span>Contas no financeiro<span class="nj-tab-count nj-hidden" id="fin-vencidas-sub"></span></button>
         </div>
       </div>
       <div class="nj-tab-panel nj-hidden" id="painel-honorarios" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-financeiro" role="tabpanel"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-despesas" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-evolucoes" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-processos" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-arquivos" role="tabpanel"></div>
@@ -198,8 +200,11 @@
       var tf = document.querySelector('#abas [data-aba="honorarios"]');
       var nv = vencidasNoContrato(), bv = $('fin-vencidas'), bv2 = $('fin-vencidas-sub');
       bv.classList.toggle('nj-hidden', !nv); bv.textContent = nv; bv2.classList.toggle('nj-hidden', !nv); bv2.textContent = nv;
-      var abaTopo = aba === 'financeiro' ? 'honorarios' : aba;
-      $('sub-honorarios').classList.toggle('nj-hidden', abaTopo !== 'honorarios' || !finVisivel);
+      var abaTopo = aba === 'financeiro' || aba === 'despesas' ? 'honorarios' : aba;
+      $('sub-honorarios').classList.toggle('nj-hidden', abaTopo !== 'honorarios' || novo);      /* CON-45: Despesas sempre disponível */
+      $('sub-btn-financeiro').classList.toggle('nj-hidden', !finVisivel);
+      var np0 = novo ? 0 : pendentesReembolso().length, dp = $('desp-pendentes');
+      dp.classList.toggle('nj-hidden', !np0); dp.textContent = np0; if (np0) dp.setAttribute('data-tip', np0 + ' despesa(s) a reembolsar'); 
       Array.prototype.forEach.call(document.querySelectorAll('#sub-honorarios [data-sub]'), function (b) {
         var on = b.getAttribute('data-sub') === aba; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
@@ -212,7 +217,7 @@
         if (bloqueada) { t.setAttribute('aria-disabled', 'true'); t.setAttribute('data-tip', 'Salve o caso para usar esta aba.'); }
         else { t.removeAttribute('aria-disabled'); t.removeAttribute('data-tip'); }
       });
-      ['dados', 'contrato', 'honorarios', 'financeiro', 'evolucoes', 'processos', 'arquivos', 'historico'].forEach(function (id) { $('painel-' + id).classList.toggle('nj-hidden', id !== aba); });
+      ['dados', 'contrato', 'honorarios', 'financeiro', 'despesas', 'evolucoes', 'processos', 'arquivos', 'historico'].forEach(function (id) { $('painel-' + id).classList.toggle('nj-hidden', id !== aba); });
       var np = novo ? 0 : P.doCaso(contrato.id).length, pc = $('proc-count');
       pc.classList.toggle('nj-hidden', !np); pc.textContent = np;
       if (nv && !novo) tf.setAttribute('data-tip', nv + ' parcela(s) de honorários vencida(s)');
@@ -244,6 +249,8 @@
         '<span class="nj-field-error' + (e ? '' : ' nj-hidden') + '">' + (e || '') + '</span>' +
         (op.ajuda ? '<span class="nj-field-help">' + op.ajuda + '</span>' : '') + '</div>';
     }
+    /* CON-44: área jurídica com cadastro de nova área (lista compartilhada com o financeiro) */
+    var NOVA_AREA = '__nova_area__', areaNovaTexto = '';
     function select(id, valor, opcoes, vazioTexto) {
       return '<select class="nj-select" id="k-' + id + '" data-k="' + id + '">' + (vazioTexto ? '<option value="">' + vazioTexto + '</option>' : '') +
         opcoes.map(function (o) { var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(valor) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
@@ -281,7 +288,8 @@
           '<div class="nj-form-section">Caso</div>' +
           campo('clienteId', 'Cliente', comboCliente(cli, lancado), { span: 'nj-span-2', regra: 'CON-04',
             ajuda: lancado ? 'O cliente não pode ser trocado depois que a cobrança foi lançada no financeiro.' : '' }) +
-          campo('area', 'Área jurídica', select('area', k.area, K.AREAS, 'Selecione'), { opcional: true }) +
+          campo('area', 'Área jurídica', select('area', k.area, NJ.areasJuridicas().concat(k.area && k.area !== NOVA_AREA && NJ.areasJuridicas().indexOf(k.area) < 0 ? [k.area] : []).concat([[NOVA_AREA, 'Cadastrar nova área…']]), 'Selecione') +
+            '<input class="nj-input" id="k-areaNova" maxlength="60" placeholder="Nome da nova área jurídica" autocomplete="off" style="margin-top:6px' + (k.area === NOVA_AREA ? '' : ';display:none') + '" value="' + esc(areaNovaTexto) + '">', { opcional: true, ajuda: k.area === NOVA_AREA ? 'A nova área fica disponível também no financeiro (FIN-41).' : '' }) +
           campo('titulo', 'Título', texto('titulo', k.titulo, 'maxlength="200" placeholder="Ex.: Aposentadoria especial por exposição a ruído"'), { span: 'nj-span-2',
             ajuda: 'Um nome curto para achar o caso depois.' }) +
           campo('prioridade', 'Prioridade', '<div class="nj-radio-row" role="radiogroup" aria-label="Prioridade">' + Object.keys(K.PRIORIDADES).map(function (p) {
@@ -533,6 +541,7 @@
 
     var pd = $('painel-dados');
     pd.addEventListener('input', function (e) {
+      if (e.target.id === 'k-areaNova') { areaNovaTexto = e.target.value; limparErro('area'); return; }
       if (e.target.id === 'k-clienteId') { rascunho.clienteId = null; clienteDigitado = e.target.value; limparErro('clienteId'); listarClientes(e.target.value); return; }
       aoEditar(e);
     });
@@ -587,6 +596,9 @@
       if (el.hasAttribute('data-moeda')) { el.value = K.mascaraMoeda(v); v = K.lerMoeda(el.value); }
       rascunho[id] = v;
       limparErro(id);
+      if (id === 'area' && e.type === 'change') {
+        var nova = $('k-areaNova'); if (nova) { nova.style.display = v === NOVA_AREA ? '' : 'none'; if (v === NOVA_AREA) nova.focus(); }
+      }
     }
 
     /* ---------------- Aba Honorários e cobrança (CON-22 a CON-26) ----------------
@@ -1200,6 +1212,183 @@
       }).then(function (r) { if (r) { desenharTudo(); NJ.toast('Parcela adicionada no financeiro.', 'success'); } });
     }
 
+    /* ---------------- Despesas do caso (CON-45) ----------------
+       Gastos feitos durante o caso (custas, cópias, cartório, deslocamento...).
+       Pago pelo escritório → entra em Contas a pagar já pago (FIN-42).
+       Reembolsável → as despesas vão se somando e são cobradas do cliente de uma vez,
+       numa conta a receber "Reembolso de despesas". Se essa cobrança for cancelada, elas voltam a "A reembolsar". */
+    var CATEGORIAS_DESPESA = ['Custas judiciais', 'Cópias e autenticações', 'Cartório', 'Correios', 'Deslocamento', 'Perícia', 'Outros'];
+    function listaDespesas() {
+      return (contrato && contrato.despesas || []).filter(function (d) { return !d.excluida; })
+        .sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : (a.em < b.em ? 1 : -1); });
+    }
+    function reembolsoVivo(d) {
+      if (!d.reembolsoId) return null;
+      var r = (contrato.reembolsos || []).filter(function (x) { return x.id === d.reembolsoId; })[0];
+      var v = r && F.obterConta(r.tituloId);
+      return v && !v.cancelado ? { r: r, v: v } : null;
+    }
+    function aReembolsar(d) { return d.pagoPor === 'escritorio' && d.reembolsavel && !reembolsoVivo(d); }
+    function pendentesReembolso() { return listaDespesas().filter(aReembolsar); }
+    function somaDesp(lista) { return lista.reduce(function (a, d) { return a + K.centavos(d.valor); }, 0) / 100; }
+    function chipDespesa(d) {
+      if (d.pagoPor === 'cliente') return '<span class="nj-chip" data-tip="O cliente pagou direto. Fica só como registro no caso.">Pago pelo cliente</span>';
+      if (!d.reembolsavel) return '<span class="nj-chip" data-tip="Não será cobrado do cliente.">Custo do escritório</span>';
+      var rv = reembolsoVivo(d);
+      if (!rv) return '<span class="nj-chip nj-chip--warning">A reembolsar</span>';
+      if (rv.v.saldo <= 0) return '<span class="nj-chip nj-chip--success">Reembolsado</span>';
+      if (rv.v.atrasada) return '<span class="nj-chip nj-chip--danger" data-tip="Venceu em ' + NJ.fmt.data(rv.v.vencimento) + '">Reembolso vencido</span>';
+      return '<span class="nj-chip nj-chip--info" data-tip="Vence em ' + NJ.fmt.data(rv.v.vencimento) + '">Cobrado do cliente</span>';
+    }
+    function desenharDespesas() {
+      var painel = $('painel-despesas');
+      if (novo) { painel.innerHTML = ''; return; }
+      var lista = listaDespesas(), pend = pendentesReembolso();
+      var doEscritorio = lista.filter(function (d) { return d.pagoPor === 'escritorio'; });
+      var cobrancas = (contrato.reembolsos || []).map(function (r) { return F.obterConta(r.tituloId); }).filter(Boolean);
+      var vivas = cobrancas.filter(function (v) { return !v.cancelado; });
+      var cobrado = somaDesp(vivas), recebido = vivas.reduce(function (a, v) { return a + K.centavos(v.recebido); }, 0) / 100;
+      var pode = !K.encerrado(contrato) && modo === 'leitura';
+      var dicaCobrar = !pend.length ? 'Nenhuma despesa a reembolsar.' : (!podeFinanceiro() ? 'Só quem tem acesso ao financeiro pode cobrar o reembolso.' : (!contrato.clienteId ? 'O caso precisa ter cliente.' : ''));
+      var html = '<div data-regra="CON-45">' +
+        (modo === 'edicao' ? '<div class="nj-strip nj-strip--info"><span class="material-icons">info</span><div>Você está editando os dados do caso. Salve ou cancele a edição para lançar despesas.</div></div>' : '') +
+        '<div class="nj-kpi-grid nj-fin-kpis">' +
+          kpi('Total de despesas', din(somaDesp(lista)), lista.length ? lista.length + ' despesa(s) no caso' : 'Nenhuma registrada') +
+          kpi('Pagas pelo escritório', din(somaDesp(doEscritorio)), 'Saíram do caixa · em Contas a pagar') +
+          kpi('A reembolsar', din(somaDesp(pend)), pend.length ? pend.length + ' ainda não cobrada(s) do cliente' : 'Nada pendente', pend.length ? 'nj-text-warning' : '') +
+          kpi('Reembolsado', din(recebido), cobrado > 0 ? 'De ' + din(cobrado) + ' cobrado do cliente' : 'Nenhuma cobrança ainda', recebido > 0 ? 'nj-text-success' : '') +
+        '</div>' +
+        '<div class="nj-row" style="flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:20px 0 12px">' +
+          '<p class="nj-field-help" style="margin:0;flex:1;min-width:260px">Registre cada gasto feito durante o caso. As despesas pagas pelo escritório e marcadas para reembolso vão se somando; quando quiser, cobre tudo do cliente de uma vez.</p>' +
+          (pode ? '<div class="nj-row" style="gap:8px">' +
+            '<span' + (dicaCobrar ? ' data-tip="' + esc(dicaCobrar) + '"' : '') + '><button class="nj-btn nj-btn--secondary" type="button" id="btn-cobrar-reembolso"' + (dicaCobrar ? ' disabled' : '') + '><span class="material-icons">request_quote</span>Cobrar reembolso' + (pend.length ? ' (' + din(somaDesp(pend)) + ')' : '') + '</button></span>' +
+            '<button class="nj-btn nj-btn--primary" type="button" id="btn-nova-despesa"><span class="material-icons">add</span>Adicionar despesa</button></div>' : '') +
+        '</div>';
+      if (!lista.length) {
+        html += '<div class="nj-empty"><span class="material-icons">receipt_long</span><div class="nj-empty-text">Nenhuma despesa registrada neste caso. Ex.: custas, cópias autenticadas, cartório, correios, deslocamento.</div></div>';
+      } else {
+        html += '<div class="nj-table-wrap"><table class="nj-table"><thead><tr><th>Data</th><th>Despesa</th><th>Categoria</th><th>Quem pagou</th><th class="nj-num">Valor</th><th>Reembolso</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
+          lista.map(function (d) {
+            var sub = [d.pagoA ? 'Pago a ' + esc(d.pagoA) : '', d.forma ? esc(d.forma) : '', 'Lançada por ' + esc(d.por || '—')].filter(Boolean).join(' · ');
+            var excluir = pode && !reembolsoVivo(d) ? '<button class="nj-icon-btn" type="button" data-excluir-despesa="' + esc(d.id) + '" aria-label="Excluir despesa" data-tip="Excluir despesa"><span class="material-icons">delete</span></button>' : '';
+            return '<tr><td data-label="Data">' + NJ.fmt.data(d.data) + '</td><td data-label="Despesa"><b>' + esc(d.descricao) + '</b><div class="nj-desp-sub">' + sub + '</div></td>' +
+              '<td data-label="Categoria">' + esc(d.categoria || '—') + '</td><td data-label="Quem pagou">' + (d.pagoPor === 'cliente' ? 'Cliente' : 'Escritório') + '</td>' +
+              '<td data-label="Valor" class="nj-num">' + din(d.valor) + '</td><td data-label="Reembolso">' + chipDespesa(d) + '</td><td class="nj-col-actions">' + excluir + '</td></tr>';
+          }).join('') +
+          '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="nj-num"><b>' + din(somaDesp(lista)) + '</b></td><td colspan="2"></td></tr></tfoot></table></div>';
+      }
+      if (cobrancas.length && podeFinanceiro()) {
+        html += '<section class="nj-fin-grupo" style="margin-top:24px"><div class="nj-fin-grupo-cab"><div>' + FU.chipNatureza('Reembolso de despesas', 'despesas') +
+          '<div class="nj-field-help" style="margin-top:4px">Cobranças de reembolso lançadas em Contas a receber. Clique numa linha para registrar o recebimento ou ver os detalhes.</div></div></div>' +
+          FU.tabela(cobrancas, { semNatureza: true }) + '</section>';
+      }
+      painel.innerHTML = html + '</div>';
+    }
+    function novaDespesa() {
+      var hojeIso = F.hoje();
+      FU.formulario({ titulo: 'Adicionar despesa', subtitulo: 'Caso ' + contrato.numero + ' · ' + K.nomeCliente(contrato), botao: 'Adicionar despesa',
+        campos: [
+          { id: 'ddesc', rotulo: 'O que foi pago', html: '<input class="nj-input" id="ddesc" maxlength="120" autocomplete="off" placeholder="Ex.: autenticação de procuração">' },
+          { id: 'dvalor', rotulo: 'Valor', html: FU.inputMoeda('dvalor', null) },
+          { id: 'ddata', rotulo: 'Data do gasto', html: '<input class="nj-input" type="date" id="ddata" value="' + hojeIso + '" max="' + hojeIso + '">' },
+          { id: 'dcat', rotulo: 'Categoria', html: '<select class="nj-select" id="dcat">' + CATEGORIAS_DESPESA.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select>' },
+          { id: 'dpago', rotulo: 'Quem pagou', html: '<select class="nj-select" id="dpago"><option value="escritorio">O escritório (advogado)</option><option value="cliente">O cliente, direto</option></select>' },
+          { id: 'dreemb', rotulo: 'Cobrar do cliente depois?', html: '<select class="nj-select" id="dreemb"><option value="sim">Sim, entra no reembolso</option><option value="nao">Não, fica como custo do escritório</option></select>' },
+          { id: 'dforma', rotulo: 'Forma de pagamento', opcional: true, html: '<select class="nj-select" id="dforma"><option value="">Não informar</option>' + F.FORMAS.map(function (f) { return '<option>' + f + '</option>'; }).join('') + '</select>' },
+          { id: 'dpara', rotulo: 'Pago a', opcional: true, html: '<input class="nj-input" id="dpara" maxlength="80" autocomplete="off" placeholder="Ex.: 2º Tabelionato de Notas">' }
+        ],
+        validar: function (v) {
+          var e = {};
+          if (!v.ddesc.trim()) e.ddesc = 'Descreva a despesa.';
+          if (!(v.dvalor > 0)) e.dvalor = 'Informe o valor.';
+          if (!v.ddata) e.ddata = 'Informe a data do gasto.'; else if (v.ddata > hojeIso) e.ddata = 'A data do gasto não pode ser futura.';
+          return e;
+        },
+        enviar: function (v) {
+          recarregar();
+          var escritorio = v.dpago === 'escritorio';
+          var d = { id: 'DP-' + Date.now().toString(36).toUpperCase(), data: v.ddata, descricao: v.ddesc.trim(), categoria: v.dcat, valor: v.dvalor,
+            pagoPor: escritorio ? 'escritorio' : 'cliente', reembolsavel: escritorio && v.dreemb === 'sim', pagoA: v.dpara.trim(), forma: escritorio ? v.dforma : '',
+            contaPagarId: null, reembolsoId: null, em: K.agoraISO(), por: K.usuario() };
+          if (escritorio) {
+            var r = F.lancarDespesaDoCaso({ origem: K.origem(contrato), despesaId: d.id, clienteId: contrato.clienteId, descricao: d.descricao, pessoa: d.pagoA || d.categoria,
+              valor: d.valor, data: d.data, forma: d.forma, area: contrato.area || '' });
+            if (!r.ok) return r;
+            d.contaPagarId = r.contaId;
+          }
+          contrato.despesas = (contrato.despesas || []).concat([d]);
+          K.registrar(contrato, 'Despesa registrada: ' + d.descricao + ' · ' + din(d.valor) + (escritorio ? ' · paga pelo escritório' + (d.reembolsavel ? ', a reembolsar' : ', sem reembolso') : ' · paga pelo cliente') + '.');
+          return gravar(contrato) ? { ok: true, d: d } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
+        }
+      }).then(function (r) {
+        if (!r) return;
+        desenharTudo();
+        NJ.toast('Despesa registrada' + (r.d.pagoPor === 'escritorio' ? ' e lançada em Contas a pagar como paga.' : '.'), 'success');
+      });
+    }
+    /* No formulário de despesa: "Cobrar do cliente" e "Forma de pagamento" só fazem sentido quando o escritório pagou */
+    document.addEventListener('change', function (e) {
+      if (e.target.id !== 'dpago') return;
+      var form = e.target.closest('form'), esc2 = e.target.value === 'escritorio';
+      ['dreemb', 'dforma'].forEach(function (id) { var w = form.querySelector('[data-f="' + id + '"]'); if (w) w.classList.toggle('nj-hidden', !esc2); });
+    });
+    function excluirDespesa(id) {
+      var d = listaDespesas().filter(function (x) { return x.id === id; })[0]; if (!d) return;
+      FU.formulario({ titulo: 'Excluir despesa', subtitulo: d.descricao + ' · ' + din(d.valor), botao: 'Excluir despesa', perigo: true, cancelar: 'Voltar',
+        antes: d.contaPagarId ? '<p style="margin:0 0 12px">A conta desta despesa em <b>Contas a pagar</b> será cancelada e o pagamento estornado. Tudo continua no histórico.</p>' : '',
+        campos: [{ id: 'dmotivo', rotulo: 'Motivo', html: '<input class="nj-input" id="dmotivo" maxlength="300" autocomplete="off" placeholder="Ex.: lançada em duplicidade">' }],
+        validar: function (v) { return v.dmotivo.trim() ? {} : { dmotivo: 'Informe o motivo.' }; },
+        enviar: function (v) {
+          recarregar();
+          var alvo = (contrato.despesas || []).filter(function (x) { return x.id === id; })[0];
+          if (!alvo || alvo.excluida) return { ok: false, erro: 'Esta despesa já foi excluída.' };
+          if (reembolsoVivo(alvo)) return { ok: false, erro: 'Esta despesa já foi cobrada do cliente. Cancele antes a cobrança de reembolso.' };
+          var motivo = v.dmotivo.trim();
+          if (alvo.contaPagarId) {
+            var c = F.consulta.conta(alvo.contaPagarId);
+            if (c && !F.consulta.contaCancelada(c)) { var r = F.cancelar({ tipo: 'conta', id: alvo.contaPagarId }, 'Despesa excluída no caso: ' + motivo, true); if (!r.ok) return r; }
+          }
+          alvo.excluida = { em: K.agoraISO(), por: K.usuario(), motivo: motivo };
+          K.registrar(contrato, 'Despesa excluída: ' + alvo.descricao + ' · ' + din(alvo.valor) + '. Motivo: ' + motivo);
+          return gravar(contrato) ? { ok: true } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
+        }
+      }).then(function (r) { if (r) { desenharTudo(); NJ.toast('Despesa excluída.', 'success'); } });
+    }
+    function cobrarReembolso() {
+      recarregar();
+      var pend = pendentesReembolso(); if (!pend.length) return;
+      var total = somaDesp(pend);
+      FU.formulario({ titulo: 'Cobrar reembolso de despesas', subtitulo: 'Caso ' + contrato.numero + ' · ' + K.nomeCliente(contrato), botao: 'Lançar em Contas a receber', largo: true,
+        antes: '<p style="margin:0 0 8px">As despesas abaixo, pagas pelo escritório, serão somadas numa <b>única conta a receber</b> do cliente:</p>' +
+          '<ul class="nj-desp-lista">' + pend.map(function (d) { return '<li><span>' + NJ.fmt.data(d.data) + ' · ' + esc(d.descricao) + '</span><b>' + din(d.valor) + '</b></li>'; }).join('') +
+          '<li class="is-total"><span>Total do reembolso</span><b>' + din(total) + '</b></li></ul>',
+        campos: [{ id: 'rvenc', rotulo: 'Vencimento', html: '<input class="nj-input" type="date" id="rvenc" value="' + F.consulta.somarDias(F.hoje(), 10) + '">' }],
+        validar: function (v) { return v.rvenc ? {} : { rvenc: 'Informe o vencimento.' }; },
+        enviar: function (v) {
+          recarregar();
+          var lista = pendentesReembolso(), tot = somaDesp(lista);
+          if (!lista.length) return { ok: false, erro: 'Nenhuma despesa a reembolsar.' };
+          var n = (contrato.reembolsos || []).length + 1;
+          var r = F.gerarContasReceber({ chaveIdempotencia: 'caso:' + contrato.id + ':despesas:reembolso:' + n, origem: Object.assign(K.origem(contrato), { grupo: 'despesas' }),
+            clienteId: contrato.clienteId, modalidadeSugerida: contrato.area || '', natureza: 'Reembolso de despesas', tipoValor: 'reembolso',
+            parcelas: [{ numero: 1, valor: tot, vencimento: v.rvenc }] });
+          if (!r.ok) return r;
+          var rb = { id: 'RB-' + n, contaId: r.lote, tituloId: r.contas[0].id, valor: tot, vencimento: v.rvenc, despesas: lista.map(function (d) { return d.id; }), em: K.agoraISO(), por: K.usuario() };
+          contrato.reembolsos = (contrato.reembolsos || []).concat([rb]);
+          contrato.despesas.forEach(function (d) { if (rb.despesas.indexOf(d.id) >= 0) d.reembolsoId = rb.id; });
+          K.registrar(contrato, 'Reembolso de despesas cobrado do cliente: ' + lista.length + ' despesa(s) · ' + din(tot) + ' · vencimento ' + NJ.fmt.data(v.rvenc) + '.');
+          return gravar(contrato) ? { ok: true, total: tot } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
+        }
+      }).then(function (r) { if (r) { desenharTudo(); NJ.toast('Reembolso de ' + din(r.total) + ' lançado em Contas a receber.', 'success'); } });
+    }
+    $('painel-despesas').addEventListener('click', function (e) {
+      if (e.target.closest('#btn-nova-despesa')) { novaDespesa(); return; }
+      if (e.target.closest('#btn-cobrar-reembolso')) { cobrarReembolso(); return; }
+      var x = e.target.closest('[data-excluir-despesa]'); if (x) { excluirDespesa(x.getAttribute('data-excluir-despesa')); return; }
+      var b = e.target.closest('[data-fin-conta]'); if (b) { FU.menuTitulo(b, b.getAttribute('data-fin-conta')); return; }
+      var tr = e.target.closest('tr[data-fin-linha].is-clickable'); if (tr) FU.abrirGaveta('titulo', tr.getAttribute('data-fin-linha'), { nova: true });
+    });
+
     /* ---------------- Aba Processos (PRO-01) ---------------- */
     function desenharProcessos() {
       if (novo) { $('painel-processos').innerHTML = ''; return; }
@@ -1392,7 +1581,9 @@
       var pendente = $('k-etiquetas') && $('k-etiquetas').value.trim();      /* etiqueta digitada e não confirmada */
       if (pendente && rascunho.etiquetas.length < 10 && !rascunho.etiquetas.some(function (t) { return t.toLowerCase() === pendente.toLowerCase(); })) rascunho.etiquetas.push(pendente.slice(0, 30));
       var nomeNovo = !rascunho.clienteId && $('k-clienteId') ? $('k-clienteId').value.trim() : '';
-      erros = K.validar(rascunho);
+      var areaNova = rascunho.area === NOVA_AREA ? areaNovaTexto.trim().replace(/\s+/g, ' ') : null;
+      erros = K.validar(Object.assign({}, rascunho, areaNova !== null ? { area: '' } : {}));
+      if (areaNova === '') erros.area = 'Informe o nome da nova área jurídica.';
       if (nomeNovo.length >= 3) delete erros.clienteId;                  /* CON-30: será cadastrado ao salvar */
       else if (nomeNovo) erros.clienteId = 'Digite o nome do cliente (pelo menos 3 letras) ou escolha um da lista.';
       var primeiro = Object.keys(erros)[0];
@@ -1403,6 +1594,7 @@
         var el = $('k-' + primeiro); if (el) el.focus();
         return;
       }
+      if (areaNova) { rascunho.area = NJ.cadastrarArea(areaNova); areaNovaTexto = ''; }   /* CON-44: grava na lista compartilhada */
       if (nomeNovo) {
         resolverClienteNovo(nomeNovo).then(function (r) {
           if (!r) return;
@@ -1415,7 +1607,7 @@
       setTimeout(function () {
         var base = novo ? K.vazio() : (K.obter(contrato.id) || contrato);
         var antigo = semExtras(base);
-        var final = Object.assign({}, base, K.copia(rascunho), { arquivos: base.arquivos || [], evolucoes: base.evolucoes || [], historico: base.historico || [] });
+        var final = Object.assign({}, base, K.copia(rascunho), { arquivos: base.arquivos || [], evolucoes: base.evolucoes || [], historico: base.historico || [], despesas: base.despesas || [], reembolsos: base.reembolsos || [] });
         final.envolvidos = CP.limparEnvolvidos(final.envolvidos);
         if (novo) { final.id = null; K.registrar(final, 'Caso criado.' + (clienteCriadoAgora ? ' Cliente "' + C.nomeProprio(clienteCriadoAgora) + '" cadastrado na hora, só com o nome.' : '')); }
         else if (clienteCriadoAgora) K.registrar(final, 'Cliente "' + C.nomeProprio(clienteCriadoAgora) + '" cadastrado na hora, só com o nome.');
@@ -1508,7 +1700,7 @@
 
     /* ---------------- Início ---------------- */
     function desenharTudo() {
-      desenharTopo(); desenharAbas(); desenharDados(); desenharContrato(); desenharHonorarios(); desenharFinanceiro(); desenharEvolucoes(); desenharProcessos(); desenharHistorico();
+      desenharTopo(); desenharAbas(); desenharDados(); desenharContrato(); desenharHonorarios(); desenharFinanceiro(); desenharDespesas(); desenharEvolucoes(); desenharProcessos(); desenharHistorico();
       if (aba === 'arquivos' && !novo) painelArquivos.desenhar();
     }
     if (novo && aba !== 'dados') aba = 'dados';

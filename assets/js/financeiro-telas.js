@@ -23,9 +23,9 @@
   var f = NJ.store.get(chaveFiltros, null) || {};
   var estado = {
     aba: params.get('aba') || f.aba || 'projecao', busca: params.get('busca') != null ? params.get('busca') : (f.busca || ''),
-    situacao: f.situacao || '', pagina: 1, horizonte: 'mes', de: '', ate: '', selecao: null, fluxoRec: params.get('fluxo') || f.fluxoRec || 'receber'
+    situacao: f.situacao || '', agrupar: f.agrupar !== false, abertos: {}, pagina: 1, horizonte: 'mes', de: '', ate: '', selecao: null, fluxoRec: params.get('fluxo') || f.fluxoRec || 'receber'
   };
-  function guardar() { NJ.store.set(chaveFiltros, { aba: estado.aba, busca: estado.busca, situacao: estado.situacao, fluxoRec: estado.fluxoRec }); }
+  function guardar() { NJ.store.set(chaveFiltros, { aba: estado.aba, busca: estado.busca, situacao: estado.situacao, fluxoRec: estado.fluxoRec, agrupar: estado.agrupar }); }
   function L() { return Q.lex(tela === 'recorrencias' ? estado.fluxoRec : fluxo); }
 
   /* ---------- Peças ---------- */
@@ -62,6 +62,18 @@
   /* =====================================================================
      CONTAS A RECEBER / A PAGAR
      ===================================================================== */
+  /* Conta lançada por um caso: a descrição "Honorário contratual · Caso 0001" vira duas colunas (Conta | Caso) */
+  var comCaso = true;   /* a receber: honorários e reembolsos do caso · a pagar: despesas do caso (CON-45) */
+  function descricaoSemCaso(c) {
+    if (!c.origem || c.origem.tipo !== 'Caso') return c.descricao;
+    var rotulo = String(c.origem.descricao || '').split(' · ')[0];
+    return rotulo ? String(c.descricao).replace(' · ' + rotulo, '') : c.descricao;
+  }
+  function celulaCaso(c) {
+    if (!c.origem || c.origem.tipo !== 'Caso') return '<td data-label="Caso"><span class="nj-muted">—</span></td>';
+    var rotulo = String(c.origem.descricao || ('Caso ' + c.origem.id)).split(' · ')[0];
+    return '<td data-label="Caso"><a href="#" data-abrir-caso="' + esc(c.origem.id) + '" data-tip="Abrir o caso">' + esc(rotulo) + '</a></td>';
+  }
   function resumoFluxo() {
     var contas = Q.contas(fluxo), abertos = 0, vencidos = 0;
     Q.titulosDoFluxo(fluxo).forEach(function (t) {
@@ -126,6 +138,61 @@
 
   /* ---------- Contas (FIN-12, FIN-13) ---------- */
   var SIT_CONTA = [['', 'Todas'], ['Aberta', 'Abertas'], ['Vencida', 'Vencidas'], ['Parcial', 'Parciais'], ['Quitada', 'Quitadas'], ['Cancelada', 'Canceladas']];
+  /* Agrupamento por caso (FIN-40): caso com 2+ contas vira uma linha que abre e fecha; avulsas continuam linha simples */
+  var PIOR = ['Vencida', 'Parcial', 'Aberta', 'Quitada', 'Cancelada'];
+  function chaveCaso(c) { return c.origem && c.origem.tipo === 'Caso' ? 'caso:' + c.origem.id : null; }
+  function montarItens(lista) {
+    if (!comCaso || !estado.agrupar) return lista.map(function (c) { return { conta: c }; });
+    var cont = {};
+    lista.forEach(function (c) { var k = chaveCaso(c); if (k) cont[k] = (cont[k] || 0) + 1; });
+    var itens = [], grupos = {};
+    lista.forEach(function (c) {
+      var k = chaveCaso(c);
+      if (!k || cont[k] < 2) { itens.push({ conta: c }); return; }
+      if (!grupos[k]) { grupos[k] = { chave: k, contas: [] }; itens.push(grupos[k]); }
+      grupos[k].contas.push(c);
+    });
+    return itens;
+  }
+  function linhaConta(c, l, filho) {
+    var sit = Q.situacaoConta(c);
+    return '<tr class="is-clickable' + (sit === 'Cancelada' ? ' is-muted' : '') + (filho ? ' nj-fin-filho' : '') + '" data-abrir="conta:' + esc(c.id) + '">' +
+      (comCaso ? (filho ? '<td data-label="" class="nj-fin-filho-marca"></td>' : celulaCaso(c)) : '') +
+      '<td data-label="Conta"><div><span class="nj-cell-main">' + esc(descricaoSemCaso(c)) + '</span><div class="nj-cell-sub">' + esc(c.id) + ' · ' + dt(c.criadaEm) +
+        (c.recorrenciaId ? ' · recorrente' : '') + (c.tipoValor === 'terceiros' ? ' · valor de terceiros' : '') + '</div></div></td>' +
+      '<td data-label="' + l.pessoa + '">' + esc(c.pessoa) + '</td>' +
+      '<td data-label="Títulos">' + Q.titulosDa(c).length + '</td>' +
+      '<td data-label="Total ativo" class="nj-num">' + din(Q.totalAtivo(c)) + '</td>' +
+      '<td data-label="' + l.recebido + '" class="nj-num">' + din(Q.recebidoConta(c)) + '</td>' +
+      '<td data-label="Saldo" class="nj-num"><b>' + din(Q.saldoConta(c)) + '</b></td>' +
+      '<td data-label="Situação">' + U.chip(sit) + '</td>' +
+      '<td data-label="" class="nj-col-actions">' + acoesBtn('data-menu-conta="' + esc(c.id) + '"', 'Ações da conta') + '</td></tr>';
+  }
+  /* Fechado por padrão; com pesquisa, abre sozinho (o usuário ainda pode fechar) */
+  function grupoAberto(k) { return estado.abertos[k] !== undefined ? estado.abertos[k] : !!estado.busca; }
+  function linhaGrupo(g, l) {
+    var c0 = g.contas[0], aberto = grupoAberto(g.chave);
+    var soma = function (fn) { return g.contas.reduce(function (a, c) { return a + Math.round(fn(c) * 100); }, 0) / 100; };
+    var sits = g.contas.map(function (c) { return Q.situacaoConta(c); });
+    var vivas = sits.filter(function (x) { return x !== 'Cancelada'; });
+    var sit = vivas.length ? PIOR.filter(function (x) { return vivas.indexOf(x) >= 0; })[0] : 'Cancelada';
+    var naturezas = g.contas.map(function (c) { return descricaoSemCaso(c); }).join(', ');
+    var rotulo = String(c0.origem.descricao || ('Caso ' + c0.origem.id)).split(' · ')[0];
+    var html = '<tr class="is-clickable nj-fin-grupo-linha' + (aberto ? ' is-aberto' : '') + '" data-grupo-caso="' + esc(g.chave) + '" aria-expanded="' + aberto + '">' +
+      '<td data-label="Caso"><span class="nj-fin-grupo-caso"><span class="material-icons nj-fin-seta" aria-hidden="true">' + (aberto ? 'expand_more' : 'chevron_right') + '</span>' +
+        '<a href="#" data-abrir-caso="' + esc(c0.origem.id) + '" data-tip="Abrir o caso">' + esc(rotulo) + '</a></span></td>' +
+      '<td data-label="Conta"><div><span class="nj-cell-main">' + g.contas.length + ' contas</span><div class="nj-cell-sub">' + esc(naturezas) + '</div></div></td>' +
+      '<td data-label="' + l.pessoa + '">' + esc(c0.pessoa) + '</td>' +
+      '<td data-label="Títulos">' + g.contas.reduce(function (a, c) { return a + Q.titulosDa(c).length; }, 0) + '</td>' +
+      '<td data-label="Total ativo" class="nj-num">' + din(soma(Q.totalAtivo)) + '</td>' +
+      '<td data-label="' + l.recebido + '" class="nj-num">' + din(soma(Q.recebidoConta)) + '</td>' +
+      '<td data-label="Saldo" class="nj-num"><b>' + din(soma(Q.saldoConta)) + '</b></td>' +
+      '<td data-label="Situação">' + U.chip(sit) + '</td>' +
+      '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn" type="button" data-grupo-alternar="' + esc(g.chave) + '" aria-label="' + (aberto ? 'Fechar' : 'Abrir') + ' as contas do caso" data-tip="' + (aberto ? 'Fechar' : 'Ver as contas') + '">' +
+        '<span class="material-icons">' + (aberto ? 'unfold_less' : 'unfold_more') + '</span></button></td></tr>';
+    if (aberto) html += g.contas.map(function (c) { return linhaConta(c, l, true); }).join('');
+    return html;
+  }
   function desenharContas() {
     var l = L(), todas = Q.contas(fluxo);
     if (!todas.length) return vazio('receipt_long', 'Nenhuma conta ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber') + ' ainda. ' + l.notaContas,
@@ -134,23 +201,14 @@
     var lista = todas.filter(function (c) {
       return (!q || lc(c.id + ' ' + c.descricao + ' ' + c.pessoa + ' ' + (c.origem ? c.origem.descricao : '')).indexOf(q) >= 0) && (!estado.situacao || Q.situacaoConta(c) === estado.situacao);
     }).slice().reverse();
-    var pg = paginar(lista);
-    return filtros(l.buscaConta, SIT_CONTA, 'FIN-35') +
-      '<div class="nj-table-wrap"><table class="nj-table"><thead><tr><th>Conta</th><th>' + l.pessoa + '</th><th>Títulos</th><th class="nj-num">Total ativo</th><th class="nj-num">' + l.recebido + '</th><th class="nj-num">Saldo</th><th>Situação</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
-      pg.itens.map(function (c) {
-        var sit = Q.situacaoConta(c);
-        return '<tr class="is-clickable' + (sit === 'Cancelada' ? ' is-muted' : '') + '" data-abrir="conta:' + esc(c.id) + '">' +
-          '<td data-label="Conta"><div><span class="nj-cell-main">' + esc(c.descricao) + '</span><div class="nj-cell-sub">' + esc(c.id) + ' · ' + dt(c.criadaEm) +
-            (c.recorrenciaId ? ' · recorrente' : '') + (c.origem ? ' · ' + esc(c.origem.descricao ? c.origem.descricao.split(' · ')[0] : c.origem.tipo) : '') + (c.tipoValor === 'terceiros' ? ' · valor de terceiros' : '') + '</div></div></td>' +
-          '<td data-label="' + l.pessoa + '">' + esc(c.pessoa) + '</td>' +
-          '<td data-label="Títulos">' + Q.titulosDa(c).length + '</td>' +
-          '<td data-label="Total ativo" class="nj-num">' + din(Q.totalAtivo(c)) + '</td>' +
-          '<td data-label="' + l.recebido + '" class="nj-num">' + din(Q.recebidoConta(c)) + '</td>' +
-          '<td data-label="Saldo" class="nj-num"><b>' + din(Q.saldoConta(c)) + '</b></td>' +
-          '<td data-label="Situação">' + U.chip(sit) + '</td>' +
-          '<td data-label="" class="nj-col-actions">' + acoesBtn('data-menu-conta="' + esc(c.id) + '"', 'Ações da conta') + '</td></tr>';
-      }).join('') + '</tbody></table>' + (lista.length ? '' : semResultado()) + pg.rodape + '</div>' +
-      '<p class="nj-field-help" style="margin-top:12px" data-regra="FIN-13">Os totais consideram só os títulos ativos. Títulos cancelados continuam no histórico da conta.</p>';
+    var itens = montarItens(lista), pg = paginar(itens);
+    var agrupar = comCaso ? '<label class="nj-check nj-fin-agrupar" data-regra="FIN-40"><input type="checkbox" id="f-agrupar"' + (estado.agrupar ? ' checked' : '') + '><span>Agrupar por caso</span></label>' : '';
+    return filtros(l.buscaConta, SIT_CONTA, 'FIN-35').replace(/<\/div>$/, agrupar + '</div>') +
+      '<div class="nj-table-wrap"><table class="nj-table"><thead><tr>' + (comCaso ? '<th>Caso</th>' : '') + '<th>Conta</th><th>' + l.pessoa + '</th><th>Títulos</th><th class="nj-num">Total ativo</th><th class="nj-num">' + l.recebido + '</th><th class="nj-num">Saldo</th><th>Situação</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
+      pg.itens.map(function (it) { return it.contas ? linhaGrupo(it, l) : linhaConta(it.conta, l, false); }).join('') +
+      '</tbody></table>' + (lista.length ? '' : semResultado()) + pg.rodape + '</div>' +
+      '<p class="nj-field-help" style="margin-top:12px" data-regra="FIN-13">Os totais consideram só os títulos ativos. Títulos cancelados continuam no histórico da conta.' +
+        (comCaso && estado.agrupar ? ' Casos com mais de uma conta aparecem agrupados: a situação do grupo é a que mais pede atenção entre as contas.' : '') + '</p>';
   }
   /* ---------- Títulos ---------- */
   var SIT_TIT = [['', 'Todas'], ['Aberto', 'Em aberto'], ['Parcial', 'Parcial'], ['Quitado', 'Quitado'], ['Vencido', 'Vencido'], ['Cancelado', 'Cancelado']];
@@ -166,12 +224,13 @@
     }).sort(function (a, b) { return a.vencimento.localeCompare(b.vencimento); });
     var pg = paginar(lista);
     return filtros(l.buscaTitulo, SIT_TIT, 'FIN-35') +
-      '<div class="nj-table-wrap"><table class="nj-table"><thead><tr><th>Título</th><th>Conta / ' + l.pessoa + '</th><th>Vencimento</th><th class="nj-num">Valor</th><th class="nj-num">' + l.recebido + '</th><th class="nj-num">Saldo</th><th>Situação</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
+      '<div class="nj-table-wrap"><table class="nj-table"><thead><tr><th>Título</th>' + (comCaso ? '<th>Caso</th>' : '') + '<th>Conta / ' + l.pessoa + '</th><th>Vencimento</th><th class="nj-num">Valor</th><th class="nj-num">' + l.recebido + '</th><th class="nj-num">Saldo</th><th>Situação</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
       pg.itens.map(function (t) {
         var c = contas[t.contaId], sit = Q.situacaoTitulo(t), n = Q.titulosDa(c).length;
         return '<tr class="is-clickable' + (t.cancelado ? ' is-muted' : '') + '" data-abrir="titulo:' + esc(t.id) + '">' +
           '<td data-label="Título"><div><span class="nj-cell-main">' + (n > 1 ? 'Parcela ' + t.numero + '/' + n : 'Única') + '</span><div class="nj-cell-sub">' + esc(t.id) + '</div></div></td>' +
-          '<td data-label="Conta"><div><span>' + esc(c.descricao) + '</span><div class="nj-cell-sub">' + esc(c.pessoa) + ' · ' + esc(c.id) + '</div></div></td>' +
+          (comCaso ? celulaCaso(c) : '') +
+          '<td data-label="Conta"><div><span>' + esc(descricaoSemCaso(c)) + '</span><div class="nj-cell-sub">' + esc(c.pessoa) + ' · ' + esc(c.id) + '</div></div></td>' +
           '<td data-label="Vencimento"' + (sit === 'Vencido' ? ' class="nj-text-danger"' : '') + '>' + dt(t.vencimento) + '</td>' +
           '<td data-label="Valor" class="nj-num"><b>' + din(t.valor) + '</b></td>' +
           '<td data-label="' + l.recebido + '" class="nj-num">' + din(Q.recebido(t)) + '</td>' +
@@ -255,8 +314,9 @@
       });
     }
     var c = $('conteudo');
-    c.addEventListener('input', function (e) { if (e.target.id === 'p-de' || e.target.id === 'p-ate') { mudarPeriodo(e.target); return; } if (e.target.id === 'f-busca') { estado.busca = e.target.value; estado.pagina = 1; redesenharBusca(); } });
+    c.addEventListener('input', function (e) { if (e.target.id === 'p-de' || e.target.id === 'p-ate') { mudarPeriodo(e.target); return; } if (e.target.id === 'f-busca') { estado.busca = e.target.value; estado.pagina = 1; estado.abertos = {}; redesenharBusca(); } });
     c.addEventListener('change', function (e) {
+      if (e.target.id === 'f-agrupar') { estado.agrupar = e.target.checked; estado.pagina = 1; desenhar(); return; }
       if (e.target.id === 'f-situacao') { estado.situacao = e.target.value; estado.pagina = 1; desenhar(); }
       if (e.target.id === 'p-de' || e.target.id === 'p-ate') mudarPeriodo(e.target);
     });
@@ -280,6 +340,12 @@
       if ((t = e.target.closest('[data-menu-conta]'))) { menuConta(t, t.getAttribute('data-menu-conta')); return; }
       if ((t = e.target.closest('[data-menu-titulo]'))) { U.menuTitulo(t, t.getAttribute('data-menu-titulo')); return; }
       if ((t = e.target.closest('[data-menu-rec]'))) { menuRecorrencia(t, t.getAttribute('data-menu-rec')); return; }
+      if ((t = e.target.closest('[data-grupo-alternar]')) || ((t = e.target.closest('[data-grupo-caso]')) && !e.target.closest('[data-abrir-caso]'))) {
+        var kg = t.getAttribute('data-grupo-alternar') || t.getAttribute('data-grupo-caso');
+        estado.abertos[kg] = !grupoAberto(kg);
+        desenhar(); return;
+      }
+      if ((t = e.target.closest('[data-abrir-caso]'))) { e.preventDefault(); NJ.abrirAba('paginas/contrato.html?id=' + t.getAttribute('data-abrir-caso') + '&aba=financeiro'); return; }
       if ((t = e.target.closest('[data-abrir]'))) { var p = t.getAttribute('data-abrir').split(':'); U.abrirGaveta(p[0], p[1], { nova: true }); }
     });
     desenhar();

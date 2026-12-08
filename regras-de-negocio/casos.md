@@ -61,7 +61,7 @@ um aviso no processo e no caso ("Caso sem contrato") até a contratação ser re
 ### CON-36 — Cadastro curto do caso
 - **Obrigatórios só três campos:** **Cliente**, **Título** (até 200 caracteres, ex.: "Aposentadoria especial") e **Responsáveis**
   (um ou mais; já vem com o usuário logado, se ele for advogado — CON-40).
-- **Opcionais:** Área jurídica, Prioridade (CON-41, padrão Normal), Descrição (até 4.000), Outros envolvidos (CON-37), Etiquetas (CON-38) e Observações (até 4.000).
+- **Opcionais:** Área jurídica (CON-44), Prioridade (CON-41, padrão Normal), Descrição (até 4.000), Outros envolvidos (CON-37), Etiquetas (CON-38) e Observações (até 4.000).
 - **Saíram do cadastro do caso:** "Tipo" (Judicial/Extrajudicial/Consultivo/Recorrente) — o tipo agora é de cada **processo** (PRO-08);
   e "Data do contrato" — a data é a do contrato registrado (assinatura ou aceite).
 - "Serviço" passou a se chamar **Título**.
@@ -393,3 +393,27 @@ O arquivo do contrato assinado não pode ser excluído (nem a pasta que o conté
 - [ ] Envio ao financeiro exige contrato assinado?
 - [ ] Valor do cliente vai ao financeiro como valor de terceiros?
 - [ ] Os itens marcados com **[validar]** acima.
+
+### CON-44 — Cadastro de nova área jurídica no caso
+*(08/12/2026)* O campo Área jurídica do caso traz, no fim da lista, a opção **Cadastrar nova área…**. Ao escolhê-la aparece um
+campo de texto para o nome da área. Ao salvar o caso:
+- nome vazio → erro no campo: "Informe o nome da nova área jurídica.";
+- nome igual a uma área que já existe (ignorando maiúsculas e acentos) → usa a área existente, sem duplicar;
+- nome novo → entra na **lista compartilhada de áreas jurídicas** (a mesma do financeiro, FIN-41) e passa a aparecer
+  em todos os casos e nos lançamentos de contas a receber, contas a pagar e recorrências. O caminho inverso também vale:
+  área cadastrada no financeiro aparece no caso.
+
+### CON-45 — Despesas do caso
+*(08/12/2026)* Em **Honorários e financeiro**, o seletor ganha **Despesas do caso** (sempre disponível, mesmo antes de lançar honorários).
+Serve para os gastos feitos durante o caso — custas, cópias e autenticações, cartório, correios, deslocamento, perícia — que no fim
+são somados e cobrados do cliente.
+- **Adicionar despesa:** o que foi pago, valor, data do gasto (até hoje), categoria, **quem pagou** (escritório ou o cliente, direto),
+  **cobrar do cliente depois?** (sim/não, só quando o escritório pagou), forma de pagamento e "pago a" (opcionais).
+- Paga pelo escritório → entra em Contas a pagar como já paga (FIN-42).
+- Cada despesa mostra a situação do reembolso: **A reembolsar**, **Cobrado do cliente**, **Reembolso vencido**, **Reembolsado**,
+  **Custo do escritório** (sem reembolso) ou **Pago pelo cliente**.
+- Cards: total de despesas, pagas pelo escritório, a reembolsar e reembolsado. O seletor mostra quantas estão a reembolsar.
+- **Cobrar reembolso** (só com acesso ao financeiro) soma tudo o que está a reembolsar numa conta a receber do cliente (FIN-42).
+  As cobranças aparecem logo abaixo, com as mesmas ações de Contas a receber.
+- **Excluir** pede motivo e só vale para despesa ainda não cobrada (cancele antes a cobrança, se preciso). Fica no histórico do caso.
+- Caso encerrado ou em edição: só consulta.

@@ -74,6 +74,25 @@
     return MENU.some(function (g) { return g.prototipo && g.itens.some(function (i) { return i.id === id; }); });
   }
 
+  /* ---------- Áreas jurídicas (lista única do sistema: casos, processos e financeiro) ----------
+     Padrões + as cadastradas pelos usuários ("Cadastrar nova área…"), sem repetir (ignora maiúsculas e acentos). */
+  var AREAS_PADRAO = ['Previdenciário', 'Trabalhista', 'Cível', 'Família', 'Tributário', 'Empresarial', 'Consumidor', 'Criminal', 'Imobiliário'];
+  function chaveArea(t) { return String(t || '').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function areasJuridicas() {
+    var lista = AREAS_PADRAO.slice();
+    (store.get('areas.extras', []) || []).forEach(function (a) { if (a && !lista.some(function (x) { return chaveArea(x) === chaveArea(a); })) lista.push(a); });
+    return lista;
+  }
+  function cadastrarArea(nome) {
+    nome = String(nome || '').trim().replace(/\s+/g, ' ');
+    if (!nome) return '';
+    var igual = areasJuridicas().filter(function (a) { return chaveArea(a) === chaveArea(nome); })[0];
+    if (igual) return igual;
+    var extras = store.get('areas.extras', []) || [];
+    extras.push(nome); store.set('areas.extras', extras);
+    return nome;
+  }
+
   /* ---------- Armazenamento (localStorage com try/catch) ---------- */
   var PREFIX = 'nextjuri.';
   var store = {
@@ -202,7 +221,7 @@
   /* Confirmação (exclusões etc.). Retorna Promise<boolean>. */
   /* Chaves com dados cadastrados (usadas por "Restaurar" e "Zerar") */
   var CHAVES_DADOS = ['clientes', 'clientes.filtros', 'contratos', 'contratos.filtros', 'contasReceber', 'financeiro', 'financeiro.filtros.receber',
-    'financeiro.filtros.pagar', 'financeiro.filtros.recorrencias', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
+    'financeiro.filtros.pagar', 'financeiro.filtros.recorrencias', 'areas.extras', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
   /* Apaga o conteúdo dos arquivos guardados no navegador (IndexedDB) */
   function limparArquivos(depois) {
     var feito = false; function fim() { if (!feito) { feito = true; depois(); } }
@@ -829,6 +848,8 @@
     pode: pode,
     perfilRestrito: perfilRestrito,
     store: store,
+    areasJuridicas: areasJuridicas,
+    cadastrarArea: cadastrarArea,
     fmt: fmt,
     esc: esc,
     toast: toast,

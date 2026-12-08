@@ -83,6 +83,8 @@ window.NJ_REGRAS = {
   'CON-41': 'Prioridade do caso: Baixa, Normal (padrão), Alta ou Urgente.',
   'CON-42': 'Concluir caso: sempre liberado enquanto aberto; só avisa (sem contrato, parcelas abertas, processos ativos). Dá para reabrir.',
   'CON-43': 'Aba Contrato mostra o contrato assinado já aberto (PDF ou imagem), com tela cheia e baixar.',
+  'CON-44': 'Área jurídica do caso aceita "Cadastrar nova área…"; a área nova entra na lista compartilhada e aparece também no financeiro (FIN-41).',
+  'CON-45': 'Despesas do caso: cada gasto (custas, cópias, cartório...) é registrado no caso; as reembolsáveis se somam e são cobradas do cliente de uma vez.',
   'PRO-11': 'Adicionar processo dentro de um caso: o caso vem travado. Para outro caso, use Novo processo.',
   'PRO-01': 'O processo sempre pertence a um caso aberto. 1 caso → vários processos.',
   'PRO-03': 'O cliente vem do caso; o processo só diz a qualificação dele (autor, réu...).',
@@ -128,6 +130,9 @@ window.NJ_REGRAS = {
   'FIN-35': 'Menu Financeiro: Contas a receber, Contas a pagar e Recorrências; detalhes em gaveta com navegação entre conta, título e recorrência (NAV-01 a 03).',
   'FIN-36': 'Auditoria em cada detalhe: ação, data/hora, usuário e detalhe; a conta reúne os eventos dos títulos (A06, INT-04).',
   'FIN-37': 'No sistema real, contas e registros respeitam o escritório (tenant) e as permissões (SEG-01).',
+  'FIN-41': 'Área jurídica na nova conta e na recorrência (a receber e a pagar): mesma lista do caso, com "Cadastrar nova área…".',
+  'FIN-42': 'Despesa do caso paga pelo escritório entra em Contas a pagar já paga (natureza "Despesa do caso", modalidade "Despesas de processo"); o reembolso é uma conta a receber "Reembolso de despesas".',
+  'FIN-40': 'Contas do mesmo caso (2 ou mais) agrupadas numa linha com totais somados e a pior situação; abre e fecha; opção Agrupar por caso.',
   'FIN-39': 'Ocorrências do mês corrente viram conta na hora (no cadastro no meio do mês e no dia 1 de cada mês); meses seguintes só como previsão.',
   'FIN-38': 'Valor destinado ao cliente fica no financeiro só para controle: não entra na projeção de receita (CON-26).'
 };

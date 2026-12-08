@@ -37,12 +37,13 @@
   var PASSO = { Semanal: 7, Quinzenal: 15, Mensal: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anual: 12 };
   var MODALIDADES_PADRAO = {
     receber: ['Honorários', 'Honorários de êxito', 'Honorários de sucumbência', 'Assessoria mensal', 'Reembolso de despesas', 'Valor do cliente (repasse)'],
-    pagar: ['Aluguel', 'Custas', 'Software', 'Serviços']
+    pagar: ['Aluguel', 'Custas', 'Software', 'Serviços', 'Despesas de processo']
   };
   /* Natureza do lançamento do caso → modalidade do título */
   var MODALIDADE_DA_NATUREZA = {
     'Honorário contratual': 'Honorários', 'Honorário contratual de êxito': 'Honorários de êxito',
-    'Honorário sucumbencial': 'Honorários de sucumbência', 'Valor destinado ao cliente': 'Valor do cliente (repasse)'
+    'Honorário sucumbencial': 'Honorários de sucumbência', 'Valor destinado ao cliente': 'Valor do cliente (repasse)',
+    'Reembolso de despesas': 'Reembolso de despesas'
   };
   /* Vocabulário de cada fluxo (a receber × a pagar) */
   var LEX = {
@@ -480,7 +481,7 @@
     exigir(parcelas.every(function (p) { return p.valor > 0 && dataValida(p.vencimento); }), 'Informe valor positivo e vencimento válido em cada parcela.');
     var s = paraAlterar();
     var modalidade = modalidadeEscolhida(s, d.modalidade, fluxo);
-    var c = { id: uid('CT'), fluxo: fluxo, descricao: descricao, pessoa: pessoa, clienteId: d.clienteId || null, criadaEm: hoje(),
+    var c = { id: uid('CT'), fluxo: fluxo, descricao: descricao, pessoa: pessoa, clienteId: d.clienteId || null, criadaEm: hoje(), area: String(d.area || '').trim(),
       origemCadastro: parcelas.length === 1 ? 'Cadastro direto' : 'Gerador de parcelas', recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: modalidade };
     s.contas.push(c);
     var total = parcelas.reduce(function (a, p) { return a + centavos(p.valor); }, 0) / 100;
@@ -618,7 +619,8 @@
     var termos = termosEm(r, venc);
     var c = { id: uid('CT'), fluxo: r.fluxo || 'receber', descricao: termos.descricao, pessoa: r.pessoa, clienteId: r.clienteId || null, criadaEm: hoje(),
       origemCadastro: origemCadastro, recorrenciaId: r.id, ocorrenciaChave: item ? item.chave : null };
-    if (r.origem) { c.origem = copia(r.origem); c.natureza = r.natureza; c.tipoValor = 'receita'; c.area = r.area || ''; }
+    c.area = r.area || '';
+    if (r.origem) { c.origem = copia(r.origem); c.natureza = r.natureza; c.tipoValor = 'receita'; }
     if (item) c.ocorrenciaVencimento = item.venc; else c.vencimentoManual = venc;
     var t = { id: uid('T'), contaId: c.id, numero: 1, valor: Number(termos.valor), vencimento: venc, modalidade: termos.modalidade || '', cancelado: false };
     s.contas.push(c); s.titulos.push(t);
@@ -657,7 +659,8 @@
     var s = paraAlterar();
     var r = { id: uid('REC'), fluxo: fluxo, pessoa: pessoa, clienteId: d.clienteId || null, primeiroVencimento: d.primeiroVencimento, inicioAutomatico: hoje(),
       periodicidade: d.periodicidade, encerradaEm: '', motivoEncerramento: '', encerramentoProgramado: '', criadaEm: hoje(),
-      descricao: base.descricao, valor: base.valor, modalidade: modalidadeEscolhida(s, d.modalidade, fluxo), proximaRevisao: base.proximaRevisao, terminoVigencia: base.terminoVigencia };
+      descricao: base.descricao, valor: base.valor, modalidade: modalidadeEscolhida(s, d.modalidade, fluxo), proximaRevisao: base.proximaRevisao, terminoVigencia: base.terminoVigencia,
+      area: String(d.area || '').trim() };
     s.recorrencias.push(r);
     evento(s, 'Recorrência criada', r.periodicidade + ' · ' + din(r.valor) + ' · Primeiro vencimento ' + dt(r.primeiroVencimento), { recorrenciaId: r.id });
     escolhidas.forEach(function (e) {
@@ -675,6 +678,7 @@
     exigir(r, 'Recorrência indisponível.');
     var m = validarRegra(d, r);
     m.modalidade = modalidadeEscolhida(s, d.modalidade, r.fluxo);
+    if (d.area !== undefined) m.area = String(d.area || '').trim();               /* vale para as próximas contas geradas */
     var antes = copia(r);
     if (m.descricao !== r.descricao || m.valor !== r.valor || m.modalidade !== (r.modalidade || '') || m.terminoVigencia !== (r.terminoVigencia || '')) {
       var termos = r.termosAnteriores = r.termosAnteriores || [];
@@ -683,7 +687,7 @@
       }
     }
     Object.assign(r, m);
-    var rotulos = { descricao: 'Descrição', valor: 'Valor padrão', modalidade: 'Modalidade', proximaRevisao: 'Próxima revisão', terminoVigencia: 'Término da vigência' };
+    var rotulos = { descricao: 'Descrição', valor: 'Valor padrão', modalidade: 'Modalidade', area: 'Área jurídica', proximaRevisao: 'Próxima revisão', terminoVigencia: 'Término da vigência' };
     var mudancas = Object.keys(rotulos).map(function (k) {
       var a = antes[k] == null ? '' : antes[k], b = r[k] == null ? '' : r[k];
       if (a === b) return null;
@@ -823,6 +827,29 @@
     });
     gravar(s);
     return { ok: true, lote: c.id, contas: criados.map(function (t) { return visao(s, t); }) };
+  });
+  /* FIN-42: despesa do caso paga pelo escritório → conta a pagar já paga (título + pagamento na data do gasto) */
+  var lancarDespesaDoCaso = acao(function (p) {
+    p = p || {};
+    exigir(p.origem && p.origem.tipo && p.origem.id != null, 'Origem não informada.');
+    var valor = valorValido(p.valor), descricao = String(p.descricao || '').trim();
+    exigir(descricao, 'Descreva a despesa.');
+    exigir(valor > 0, 'Informe um valor positivo.');
+    exigir(dataValida(p.data) && p.data <= hoje(), 'Informe a data do gasto (até hoje).');
+    exigir(!p.forma || FORMAS.indexOf(p.forma) >= 0, 'Selecione um método de pagamento válido.');
+    var s = paraAlterar(), origem = copia(p.origem); origem.grupo = 'despesas';
+    var rotulo = String(origem.descricao || ('Caso ' + origem.id)).split(' · ')[0];
+    var c = { id: uid('CT'), fluxo: 'pagar', descricao: descricao + ' · ' + rotulo, pessoa: String(p.pessoa || '').trim() || 'Despesa do caso', clienteId: p.clienteId || null,
+      criadaEm: hoje(), area: String(p.area || '').trim(), origemCadastro: 'Caso', recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: 'Despesas de processo',
+      origem: origem, natureza: 'Despesa do caso', tipoValor: 'despesa', despesaId: p.despesaId || null };
+    s.contas.push(c);
+    evento(s, 'Conta criada', 'Despesa lançada pelo ' + rotulo + ' · ' + din(valor), { contaId: c.id });
+    var t = { id: uid('T'), contaId: c.id, numero: 1, valor: valor, vencimento: p.data, modalidade: c.modalidadePadrao, cancelado: false };
+    s.titulos.push(t);
+    evento(s, 'Título criado', din(valor) + ' · Vencimento ' + dt(p.data), escopoTitulo(t));
+    lancarRecebimento(s, t, valor, p.data, p.forma || '', lex('pagar'));
+    gravar(s);
+    return { ok: true, contaId: c.id, tituloId: t.id };
   });
   function consultarPorOrigem(origem) {
     var s = lerSomente(), lista = [];
@@ -1042,7 +1069,7 @@
     /* porta do caso */
     gerarContasReceber: gerarContasReceber, consultarPorOrigem: consultarPorOrigem, solicitarCobrancaRecorrente: solicitarCobrancaRecorrente, consultarCobrancasPorOrigem: consultarCobrancasPorOrigem, diagnosticarMensalistasLegados: diagnosticarMensalistasLegados, preverEncerramentoPorOrigem: preverEncerramentoPorOrigem, confirmarEncerramentoPorOrigem: confirmarEncerramentoPorOrigem,
     cancelarAbertasDaOrigem: cancelarAbertasDaOrigem, cancelarLancamento: cancelarLancamento, adicionarParcela: adicionarParcela,
-    registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
+    lancarDespesaDoCaso: lancarDespesaDoCaso, registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
     historico: historico, obterConta: obterConta,
     /* ações das telas */
     criarConta: criarConta, adicionarTitulo: adicionarTitulo, alterarModalidadeConta: alterarModalidadeConta,
