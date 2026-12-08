@@ -23,18 +23,20 @@
 | CON | Casos e Processos (antes "Contratos") | (sem grupo, por enquanto) | `paginas/contratos.html` (lista de casos e de processos), `paginas/contrato.html` (caso) | `casos.md` | Rascunho — protótipo pronto |
 | PRO | Processos (dentro de Casos e Processos) | (sem grupo, por enquanto) | `paginas/processo.html`, visão Processos de `paginas/contratos.html` | `processos.md` | Rascunho — protótipo pronto |
 | MOD | Modelos | Jurídico | `paginas/modelos.html` | — | Em construção |
-| FIN | Financeiro | Gestão | `paginas/financeiro.html` | — | Em construção |
+| FIN | Financeiro (contas a receber, a pagar e recorrências) | Financeiro | `paginas/contas-receber.html`, `paginas/contas-pagar.html`, `paginas/recorrencias.html` | `financeiro.md` | Rascunho — protótipo pronto (migrado do laboratório em 07/12/2026) |
 | CFG | Configurações | Gestão | `paginas/configuracoes.html` | — | Em construção |
 
 ## Ordem do menu
 
-Desde 03/12/2026 o menu tem **Clientes** e **Casos e Processos**. Os demais módulos voltam ao menu conforme forem definidos.
+Desde 03/12/2026 o menu tem **Clientes** e **Casos e Processos**. Desde 07/12/2026, o grupo **Financeiro** tem **Contas a receber**,
+**Contas a pagar** e **Recorrências** (os três usam a permissão `financeiro`). Os demais módulos voltam ao menu conforme forem definidos.
 As páginas dos outros módulos foram removidas do protótipo.
 
 ## Integrações entre módulos
 
-- **Contratos → Financeiro:** só pela porta `assets/js/financeiro-api.js` (CON-21). Nenhum módulo mexe na lista
-  `contasReceber` diretamente.
+- **Casos → Financeiro:** só pela porta `assets/js/financeiro-api.js` (CON-21, FIN-01 e FIN-08 a FIN-10). Nenhum módulo mexe nos
+  dados do financeiro (`nextjuri.financeiro`) diretamente. A aba do caso e as telas do Financeiro usam os mesmos componentes
+  (`financeiro-ui.js`): gaveta de detalhes, diálogos e regras.
 - **Arquivos:** componente comum `assets/js/arquivos.js`, usado por Clientes e Contratos (CLI-20, CLI-23).
 - **Envolvidos e etiquetas:** componente comum `assets/js/campos.js`, usado por Caso e Processo (CON-37, CON-38, PRO-05).
 - **Processo → Caso:** o processo lê cliente e contrato do caso; não guarda cópia (PRO-03, PRO-04).

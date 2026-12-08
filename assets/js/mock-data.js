@@ -27,7 +27,8 @@
       celular: '', telefone: '', email: '',
       cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', pais: 'Brasil',
       observacoes: '', foto: null, arquivos: [],
-      rg: '', ctps: '', pis: '', tituloEleitor: '', cnh: '', passaporte: '', reservista: ''
+      rg: '', ctps: '', pis: '', tituloEleitor: '', cnh: '', passaporte: '', reservista: '',
+      dataNascimento: '', receita: null
     };
     Object.keys(o).forEach(function (k) { base[k] = o[k]; });
     return base;
@@ -56,6 +57,31 @@
       { id: 3, texto: 'Contrato de honorários assinado por Transportes Vale Verde Ltda.', quando: '2026-12-01T18:22:00', lida: true }
     ],
 
+    /* Consulta de CPF ligada neste escritório? (CLI-27 — no sistema real fica em Configurações, porque tem custo) */
+    config: { consultaCpf: true },
+
+    /* Respostas FICTÍCIAS da Receita para a consulta de CNPJ e de CPF (CLI-25 a CLI-27).
+       CPF só responde se a data de nascimento bater. Nenhum dado aqui é real. */
+    receita: {
+      cnpj: {
+        '45123987000166': { situacao: 'Ativa', razaoSocial: 'ESCRITORIO CONTABIL PRISMA LTDA', fantasia: 'Prisma Contabilidade', simples: true,
+          cep: '01310100', logradouro: 'Avenida Paulista', numero: '900', complemento: 'Conj. 81', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP',
+          email: 'contato@prismacontabil.com.br', telefone: '1132845500' },
+        '12456789000134': { situacao: 'Ativa', razaoSocial: 'TRANSPORTES VALE VERDE LTDA', fantasia: 'Vale Verde Log', simples: false,
+          cep: '30130010', logradouro: 'Praça Sete de Setembro', numero: '45', complemento: 'Sala 1203', bairro: 'Centro', cidade: 'Belo Horizonte', uf: 'MG',
+          email: 'financeiro@valeverdelog.com.br', telefone: '3132011800' },
+        '18900345000121': { situacao: 'Baixada', razaoSocial: 'MERCADO BOM PRECO LTDA', fantasia: 'Bom Preço', simples: true,
+          cep: '80020310', logradouro: 'Rua XV de Novembro', numero: '1200', complemento: '', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR', email: '', telefone: '' }
+      },
+      cpf: {
+        '52637481920': { nascimento: '1979-03-22', nome: 'RICARDO ALMEIDA SOUZA', situacao: 'Regular', nomeSocial: '' },
+        '38291047650': { nascimento: '1988-07-14', nome: 'MARIANA DUARTE LOPES', situacao: 'Regular', nomeSocial: '' },
+        '61724839015': { nascimento: '1990-11-05', nome: 'PATRICIA GOMES RIBEIRO', situacao: 'Suspensa', nomeSocial: '' },
+        '73019284650': { nascimento: '1996-04-30', nome: 'LUCAS HENRIQUE MORAES', situacao: 'Regular', nomeSocial: 'Luna Moraes' },
+        '47382910566': { nascimento: '1955-02-10', nome: 'ANTONIO CARLOS PEREIRA', situacao: 'Titular falecido', nomeSocial: '' }
+      }
+    },
+
     /* CEPs fictícios que a consulta de CEP reconhece (CLI-15) */
     ceps: {
       '01310100': { logradouro: 'Avenida Paulista', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP' },
@@ -67,7 +93,8 @@
        propósito, para mostrar a exibição em "Título Próprio" (CLI-04). */
     clientes: [
       c({ id: 1, nome: 'Felipe Willian Fabrim Andrade', criadoEm: '2026-12-02T10:28:00' }),
-      c({ id: 2, nome: 'Mariana Duarte Lopes', documento: '38291047650', celular: '11987452310', email: 'mariana.lopes@email.com.br',
+      c({ id: 2, nome: 'Mariana Duarte Lopes', documento: '38291047650', dataNascimento: '1988-07-14',
+          receita: { tipo: 'cpf', situacao: 'Regular', consultadoEm: '2026-03-10T14:31:00' }, celular: '11987452310', email: 'mariana.lopes@email.com.br',
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '1578', complemento: 'Apto 52', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP',
           observacoes: 'Prefere contato por WhatsApp no fim da tarde.',
           rg: '45.218.903-7 SSP/SP', ctps: '1234567 série 0010-SP', pis: '12054987321', tituloEleitor: '402813970145', cnh: '04827361905', foto: FOTO_MARIANA, criadoEm: '2026-03-10T14:32:00',
@@ -434,4 +461,89 @@
   window.NJ_MOCK.contratos = K;
   window.NJ_MOCK.contasReceber = contas;
   window.NJ_MOCK.proximoNumeroContrato = 16;
+
+  /* ---------- Financeiro: exemplos do laboratório (FinancialModule), relativos à data de hoje ----------
+     Recorrência ativa com retroativos e antecipação, conta parcelada (quitada/vencida/parcial/aberta),
+     conta à vista, recorrência encerrada e contas a pagar. Chamado por financeiro-api.js na primeira
+     abertura (e depois de "Restaurar dados de exemplo"). As contas dos casos vêm de "contasReceber" acima. */
+  window.NJ_MOCK.financeiroExemplo = function (h) {
+    var hoje = h.hoje, ev = [], contas = [], titulos = [], recebimentos = [], recorrencias = [];
+    var CAMILA_ = 'Dra. Camila Ferreira';
+    function venc(mes, dia) { return h.diaNoMes(h.somarMeses(h.primeiroDoMes(hoje), mes), dia || 10); }
+    function em(data, hora) { return (data > hoje ? hoje : data) + 'T' + (hora || '10:00:00'); }
+    function evt(acao, detalhe, escopo, quando) { var e = { id: 'EV-EX' + (ev.length + 1), em: quando, acao: acao, detalhe: detalhe, por: CAMILA_ }; Object.keys(escopo).forEach(function (k) { e[k] = escopo[k]; }); ev.push(e); }
+    function brl(v) { return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function br(d) { return d.split('-').reverse().join('/'); }
+    function conta(o, parcelas) {
+      var c = { id: o.id, fluxo: o.fluxo || 'receber', descricao: o.descricao, pessoa: o.pessoa, clienteId: o.clienteId || null, criadaEm: o.criadaEm,
+        origemCadastro: o.origemCadastro || (parcelas.length > 1 ? 'Gerador de parcelas' : 'Cadastro direto'), recorrenciaId: o.recorrenciaId || null,
+        ocorrenciaChave: o.ocorrenciaChave || null, modalidadePadrao: o.modalidade };
+      if (o.ocorrenciaVencimento) c.ocorrenciaVencimento = o.ocorrenciaVencimento;
+      contas.push(c);
+      evt(o.recorrenciaId ? 'Conta gerada por recorrência' : 'Conta criada', o.recorrenciaId ? c.origemCadastro : o.descricao + ' · ' + parcelas.length + ' título(s)', { contaId: c.id }, em(o.criadaEm, '09:00:00'));
+      parcelas.forEach(function (p, i) {
+        var t = { id: c.id.replace('CT-', 'T-') + '-' + (i + 1), contaId: c.id, numero: i + 1, valor: p.valor, vencimento: p.venc, modalidade: o.modalidade, cancelado: false };
+        titulos.push(t);
+        evt('Título criado', brl(t.valor) + ' · Vencimento ' + br(t.vencimento), { contaId: c.id, tituloId: t.id }, em(o.criadaEm, '09:01:00'));
+        if (p.pago) {
+          var pg = { id: t.id.replace('T-', 'PG-'), tituloId: t.id, valor: p.pago, data: p.data, forma: p.forma || '', em: em(p.data, '15:30:00'), por: CAMILA_ };
+          recebimentos.push(pg);
+          evt((c.fluxo === 'pagar' ? 'Pagamento' : 'Recebimento') + ' registrado', pg.id + ' · ' + brl(pg.valor) + ' · Data efetiva ' + br(pg.data) + (pg.forma ? ' · ' + pg.forma : ''), { contaId: c.id, tituloId: t.id }, pg.em);
+        }
+      });
+      return c;
+    }
+    function recorrencia(r, criadaEm) {
+      r.inicioAutomatico = hoje; r.encerradaEm = r.encerradaEm || ''; r.motivoEncerramento = r.motivoEncerramento || ''; r.encerramentoProgramado = ''; r.criadaEm = criadaEm;
+      r.terminoVigencia = r.terminoVigencia || ''; r.proximaRevisao = r.proximaRevisao || '';
+      recorrencias.push(r);
+      evt('Recorrência criada', r.periodicidade + ' · ' + brl(r.valor) + ' · Primeiro vencimento ' + br(r.primeiroVencimento), { recorrenciaId: r.id }, em(criadaEm, '08:30:00'));
+      return r;
+    }
+    function gerada(r, n, vencimento, origemCadastro, pago) {
+      var id = 'CT-' + r.id.replace('REC-', '') + '-' + n;
+      conta({ id: id, fluxo: r.fluxo, descricao: r.descricao, pessoa: r.pessoa, clienteId: r.clienteId, criadaEm: vencimento < hoje ? vencimento : hoje, origemCadastro: origemCadastro,
+        recorrenciaId: r.id, ocorrenciaChave: r.id + '#' + n, ocorrenciaVencimento: vencimento, modalidade: r.modalidade }, [{ valor: r.valor, venc: vencimento, pago: pago && pago.valor, data: pago && pago.data, forma: pago && pago.forma }]);
+      evt('Ocorrência gerada', id + ' · ' + origemCadastro + ' · Vencimento ' + br(vencimento), { recorrenciaId: r.id }, em(vencimento < hoje ? vencimento : hoje, '09:02:00'));
+    }
+
+    /* A receber — assessoria mensal: duas retroativas pagas e uma antecipada */
+    var r1 = recorrencia({ id: 'REC-EXASSES', fluxo: 'receber', pessoa: 'Transportes Vale Verde Ltda.', clienteId: 3, descricao: 'Assessoria jurídica mensal', valor: 4500,
+      primeiroVencimento: venc(-2), periodicidade: 'Mensal', modalidade: 'Assessoria mensal', proximaRevisao: venc(6, 1) }, venc(-2, 1));
+    gerada(r1, 0, venc(-2), 'Retroativo no cadastro', { valor: 4500, data: venc(-2, 12), forma: 'Pix' });
+    gerada(r1, 1, venc(-1), 'Retroativo no cadastro', { valor: 4500, data: venc(-1, 11), forma: 'Transferência bancária' });
+    var mesAntecipado = venc(0) > hoje ? 0 : 1;
+    gerada(r1, 2 + mesAntecipado, venc(mesAntecipado), 'Antecipação', { valor: 4500, data: hoje, forma: 'Pix' });
+
+    /* A receber — conta parcelada em 4 títulos: quitado, vencido, parcial e a vencer */
+    conta({ id: 'CT-EXPARC', descricao: 'Honorários — consultoria trabalhista preventiva', pessoa: 'Padaria Estrela do Bairro ME', clienteId: 5, criadaEm: venc(-3, 3), modalidade: 'Honorários' }, [
+      { valor: 3000, venc: venc(-2), pago: 3000, data: venc(-2, 15), forma: 'Boleto' },
+      { valor: 3000, venc: venc(-1) },
+      { valor: 3000, venc: venc(0), pago: 1200, data: hoje, forma: 'Pix' },
+      { valor: 3000, venc: venc(1) }
+    ]);
+    /* A receber — reembolso à vista, já recebido */
+    conta({ id: 'CT-EXREEMB', descricao: 'Reembolso de custas e diligências', pessoa: 'Construtora Horizonte Sul S/A', clienteId: 9, criadaEm: venc(0, 2) > hoje ? hoje : venc(0, 2), modalidade: 'Reembolso de despesas' }, [
+      { valor: 850, venc: venc(0, 5), pago: 850, data: hoje, forma: 'Pix' }
+    ]);
+    /* A receber — recorrência trimestral encerrada manualmente */
+    var r2 = recorrencia({ id: 'REC-EXTRIM', fluxo: 'receber', pessoa: 'Tech Nova Soluções em Software Eireli', clienteId: 15, descricao: 'Consultoria societária trimestral', valor: 9000,
+      primeiroVencimento: venc(-6), periodicidade: 'Trimestral', modalidade: 'Honorários', encerradaEm: venc(-1, 20), motivoEncerramento: 'Manual' }, venc(-6, 1));
+    gerada(r2, 0, venc(-6), 'Retroativo no cadastro', { valor: 9000, data: h.somarDias(venc(-6), 5), forma: 'Transferência bancária' });
+    gerada(r2, 1, venc(-3), 'Retroativo no cadastro', { valor: 9000, data: h.somarDias(venc(-3), 5), forma: 'Transferência bancária' });
+    evt('Recorrência encerrada', 'Data de encerramento · ' + br(venc(-1, 20)), { recorrenciaId: r2.id }, em(venc(-1, 20), '17:00:00'));
+
+    /* A pagar — aluguel mensal, custas vencidas e software pago */
+    var r3 = recorrencia({ id: 'REC-EXALUG', fluxo: 'pagar', pessoa: 'Imobiliária Horizonte', descricao: 'Aluguel da sala', valor: 3200,
+      primeiroVencimento: venc(-2, 20), periodicidade: 'Mensal', modalidade: 'Aluguel' }, venc(-2, 1));
+    gerada(r3, 0, venc(-2, 20), 'Retroativo no cadastro', { valor: 3200, data: venc(-2, 20), forma: 'Transferência bancária' });
+    gerada(r3, 1, venc(-1, 20), 'Retroativo no cadastro');
+    gerada(r3, 2, venc(0, 20), 'Retroativo no cadastro');
+    conta({ id: 'CT-EXCUSTAS', fluxo: 'pagar', descricao: 'Custas de distribuição', pessoa: 'Cartório do 2º Ofício', criadaEm: venc(-1, 2), modalidade: 'Custas' }, [{ valor: 640, venc: venc(-1, 8) }]);
+    conta({ id: 'CT-EXSOFT', fluxo: 'pagar', descricao: 'Assinatura do sistema jurídico', pessoa: 'Nuvem Jurídica Ltda', criadaEm: venc(0, 1) > hoje ? hoje : venc(0, 1), modalidade: 'Software' },
+      [{ valor: 890, venc: venc(0, 3), pago: 890, data: venc(0, 3) > hoje ? hoje : venc(0, 3), forma: 'Cartão de crédito' }]);
+
+    ev.sort(function (a, b) { return String(b.em).localeCompare(String(a.em)); });
+    return { contas: contas, titulos: titulos, recebimentos: recebimentos, recorrencias: recorrencias, eventos: ev };
+  };
 })();

@@ -1,52 +1,292 @@
-# FIN — Financeiro (contas a receber)
+# FIN — Financeiro (contas a receber, contas a pagar e recorrências)
 
-> **Situação:** RASCUNHO, criado em 03/12/2026. A tela Contas a receber ainda não existe; estas regras já valem
-> dentro do contrato ("mini financeiro"), pelos arquivos `assets/js/financeiro-api.js` (regras) e
-> `assets/js/financeiro-ui.js` (telas reaproveitáveis).
+> **Situação:** RASCUNHO — protótipo pronto. Criado em 03/12/2026 como "mini financeiro" dentro do caso;
+> **em 07/12/2026 recebeu a migração completa do laboratório** `FinancialModule/NextJuri_Contas_a_Receber_Laboratorio.html`
+> (regras, telas e modo de operar). O laboratório continua sendo a referência das decisões de produto; aqui elas estão no
+> formato do NextJuri. O código do laboratório aparece entre parênteses em cada regra (ex.: `PEN-01`).
+>
+> **Arquivos:** `assets/js/financeiro-api.js` (regras e dados — porta única), `assets/js/financeiro-ui.js` (gavetas e diálogos
+> reaproveitados pelo caso), `assets/js/financeiro-telas.js` (listas), `paginas/contas-receber.html`, `paginas/contas-pagar.html`,
+> `paginas/recorrencias.html`. Visual: só `tokens.css` + `base.css` (seção FINANCEIRO); nada da folha de estilo do laboratório.
 
 ## Princípio
 **Cada módulo é dono do que combinou; o financeiro é dono só do dinheiro.** Regras de receber, alterar, cancelar e estornar
-ficam só no financeiro. O contrato (e no futuro lead, mensalista e acordo) só chama a porta.
+ficam só no financeiro. O caso (e no futuro lead, mensalista e acordo) só chama a porta `financeiro-api.js`.
+
+## Telas e modo de operar (FIN-35)
+Menu lateral, grupo **Financeiro** (permissão `financeiro`, ACE-04 — Administrador e Advogado):
+
+| Item | Página | Conteúdo |
+|---|---|---|
+| Contas a receber | `paginas/contas-receber.html` | Abas **Projeção** (tela inicial) · **Contas** · **Títulos** |
+| Contas a pagar | `paginas/contas-pagar.html` | As mesmas abas, com credor no lugar de devedor (FIN-14) |
+| Recorrências | `paginas/recorrencias.html` | Controle segmentado **A receber \| A pagar** (opção selecionada em laranja, para mostrar que a tela cuida dos dois tipos), lista de regras |
+
+- Cada conta, título ou recorrência abre numa **gaveta à direita** (conta → títulos → recorrência de origem e de volta, com seta
+  "Voltar"). Fecha no "×", no fundo escuro ou com Esc.
+- Endereços diretos: `?aba=projecao|contas|titulos`, `?busca=texto`, `?conta=ID`, `?titulo=ID`, `?recorrencia=ID`.
+- No caso, a aba **Honorários e financeiro → Contas no financeiro** usa a mesma gaveta e as mesmas ações; o botão
+  **"Ver em Contas a receber"** abre a lista já filtrada pelo caso.
+
+---
+
+## Estrutura e cálculos
+
+### FIN-12 — Conta, título e recebimento (DOM-01, DOM-02, DOM-05, PAR-01)
+- Toda cobrança (ou obrigação, no a pagar) é uma **conta**, inclusive pagamento único. A conta agrupa 1 ou mais **títulos**.
+- Parcelamento não é uma entidade própria: cada parcela é um título da mesma conta. Todo título pertence a **uma só** conta.
+- **Recebimento** é registro próprio, ligado a um título. Um título aceita vários recebimentos e recebimentos parciais.
+- Um lançamento enviado pelo caso vira **uma conta**; cada parcela, **um título** (o "lote" do caso é o id da conta).
+
+### FIN-13 — Totais e situações calculados, nunca digitados (DOM-03, DOM-04, DOM-06) — *substitui FIN-02*
+- **Recebido** do título = soma dos recebimentos não estornados. **Saldo** = valor − recebido (0 se cancelado).
+- **Total ativo** da conta = soma dos títulos **não cancelados** (quitados continuam no total). A conta não guarda "valor original".
+- Situação do **título**: **Cancelado** → **Quitado** (saldo zero) → **Parcial** (já recebeu parte) → **Vencido** (vencimento antes de hoje,
+  horário de Brasília) → **Aberto**.
+- Situação da **conta**: **Cancelada** (todos os títulos cancelados) · **Quitada** · **Parcial** · **Vencida** · **Aberta**.
+- Listas mostram sempre o **valor cheio** do título. Cor só para o que pede atenção: Vencido (vermelho), Parcial (âmbar), Quitado (verde).
+
+### FIN-14 — A receber e a pagar
+Contas a pagar usam o mesmo modelo, as mesmas regras e as mesmas telas. Muda só o vocabulário: devedor → **credor**,
+recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
+
+---
+
+## Contas, títulos e recebimentos
+
+### FIN-15 — Nova conta com gerador de parcelas (PAR-02 a PAR-06, PEN-02, A05)
+- Campos: **devedor/credor** (sugere os clientes ativos; dá para digitar outro pagador), **descrição**, **modalidade** (opcional).
+- Gerador: **valor a parcelar**, **quantidade** (1 a 120) e **primeiro vencimento**. As parcelas são recalculadas na hora;
+  os centavos que sobram vão nas primeiras (R$ 100 em 3 = 33,34 + 33,33 + 33,33); os vencimentos andam mês a mês
+  mantendo o dia (31/01 → 28/02 → 31/03).
+- Antes de salvar, cada parcela pode ter valor e vencimento ajustados; o **total da conta** acompanha.
+- O total do gerador é só parâmetro: depois de salvar, o gerador some e cada título é administrado sozinho.
+- Devedor escolhido da lista de clientes fica ligado ao cliente (`clienteId`).
+
+### FIN-16 — Modalidade
+- Fica em cada **título** (a conta guarda a modalidade padrão). Padrões a receber: Honorários, Honorários de êxito,
+  Honorários de sucumbência, Assessoria mensal, Reembolso de despesas, Valor do cliente (repasse). A pagar: Aluguel, Custas, Software, Serviços.
+- "Cadastrar nova modalidade…" cria na hora (sem repetir, ignorando maiúsculas).
+- **Alterar modalidade** da conta: aplica a todos os títulos ativos (inclusive quitados), vira padrão para os próximos; cancelados ficam como estão.
+
+### FIN-17 — Adicionar título
+Valor e vencimento. Não é possível em conta cancelada. Herda a modalidade da conta. Pelo caso, é o "Adicionar parcela" (FIN-09).
+
+### FIN-18 — Editar título e aplicar desconto (PEN-01, A01) — *substitui FIN-05 e FIN-06*
+- Qualquer título **não cancelado**, **inclusive quitado**, pode ter valor e vencimento alterados.
+- O valor deve ser positivo e **pelo menos igual ao já recebido**. Para baixar mais, estorne antes:
+  "O valor deve ser igual ou superior ao total recebido (R$ X). Estorne recebimentos antes de reduzir abaixo desse total."
+- Se, depois da edição, sobrar saldo num título que estava quitado, ele volta para Parcial/Aberto/Vencido sozinho.
+- **Desconto**: valor positivo, subtraído do título, com as mesmas travas. Auditoria registra antes, depois e o desconto.
+
+### FIN-19 — Registrar recebimento (DOM-05, PEN-08) — *substitui FIN-03*
+- Valor (> 0 e **até o saldo**), **data efetiva** (até hoje) e **método** (opcional): Pix, Transferência bancária, Boleto,
+  Cartão de crédito, Cartão de débito, Dinheiro, Cheque, Depósito judicial / alvará.
+- Valor menor que o saldo = recebimento parcial. Não há crédito/sobra nem compensação entre títulos no MVP.
+- O "recebido no período" conta pela **data efetiva**, não pelo vencimento.
+
+### FIN-20 — Estorno integral (INT-05) — *substitui FIN-04*
+- Cada recebimento pode ser estornado **uma única vez**, por inteiro, com **justificativa obrigatória**. Data do estorno = hoje.
+- O recebimento continua na lista, riscado, com o selo **Estornado** e os dados do estorno. O saldo é recalculado na hora.
+- É correção de lançamento no NextJuri, **não** devolução de dinheiro (devolução é feita fora do sistema).
+
+### FIN-21 — Cancelar título ou conta (A02, PEN-06) — *substitui FIN-07*
+- Justificativa obrigatória. Os recebimentos vigentes dos títulos cancelados são **estornados no mesmo ato**.
+- **Aceite explícito** ("Estou ciente…"): sempre no cancelamento da conta; no do título, quando houver recebimento a estornar.
+- Cancelar o **último título ativo** cancela a conta (evento próprio "Conta cancelada").
+- Títulos cancelados saem do total ativo e ficam no histórico; contas de recorrência mantêm o vínculo.
+- Se os dados mudarem enquanto a confirmação está aberta (outra aba), o cancelamento é recusado e reaberto com os valores novos.
+
+### FIN-22 — Renegociação no MVP (PEN-07, A08)
+Feita com os fluxos existentes (editar, descontar, cancelar e adicionar títulos), todos auditados. Fluxo próprio de renegociação,
+créditos, sobras e devoluções ficam para depois do MVP.
+
+---
+
+## Recorrências
+
+### FIN-23 — Recorrência é uma regra independente (REC-01, REC-02, REC-05, INT-01, VIG-07)
+- Define quando criar contas novas; cada ocorrência vira uma **conta comum** com 1 título.
+- A data-base é o **primeiro vencimento** (não precisa de data de início de prestação).
+- Cada ocorrência tem **identidade estável** (`REC-ID#N`), mesmo que o vencimento do título seja editado depois.
+- Contas já geradas (inclusive antecipadas) **não são reescritas** por mudanças na regra; correções são título a título.
+
+### FIN-24 — Periodicidades e calendário (REC-08 a REC-10)
+Semanal (7 dias corridos), quinzenal (15 dias corridos), mensal, bimestral, trimestral, semestral e anual. Nas mensais,
+o dia original é mantido; se o mês não tem o dia (31 em fevereiro), usa o último dia **sem deslocar** os meses seguintes.
+
+### FIN-25 — Geração automática e reconciliação (REC-03, REC-04, INT-03) — *só no sistema real*
+No dia 1 de cada mês, o servidor gera as ocorrências que vencem naquele mês (inclusive várias semanais), sem duplicar, com
+unicidade persistida e recuperação de falhas. No protótipo, essa rotina é simulada (FIN-39); os meses seguintes aparecem
+na Projeção como "Previsto" e podem ser antecipados.
+
+### FIN-39 — Ocorrências do mês corrente viram conta na hora (definida em 07/12/2026)
+> Completa o REC-03/REC-04 do laboratório, que não dizia o que fazer com uma recorrência cadastrada **depois** do dia 1.
+- Ao **salvar uma recorrência nova**, as ocorrências do **mês corrente** com vencimento **de hoje em diante** (dentro da vigência)
+  viram conta na hora, como se a recorrência já existisse no dia 1. Ex.: hoje 07/12, primeiro vencimento 10/12 → a conta de 10/12
+  já nasce, aparece em Títulos e pode receber/pagar. A de 10/01 só nasce no dia 1º de janeiro.
+- O formulário avisa antes de salvar: "A ocorrência de 10/12 é deste mês e será gerada como conta ao salvar."
+- A mesma regra vale sempre (rotina do dia 1 + reconciliação): toda ocorrência do início da geração automática (dia do cadastro)
+  até o **fim do mês corrente** que ainda não virou conta é gerada, com a origem **"Geração automática"** e usuário **"Sistema"** na
+  auditoria. No protótipo, isso roda ao abrir as telas (uma vez por dia) e a cada gravação no financeiro.
+- **Não gera:** ocorrências antes do cadastro que não foram escolhidas como retroativas (RET-03); ocorrência que já virou conta,
+  inclusive antecipada ou **cancelada** (a cancelada continua sendo a conta daquela ocorrência); meses futuros (REC-06).
+- Na Projeção, a ocorrência do mês deixa de ser "Previsto" e passa a contar como título, sem dupla contagem.
+- Recorrências já cadastradas antes desta regra recebem a conta do mês corrente na próxima abertura das telas.
+
+### FIN-26 — Estados e vigência (VIG-01, VIG-02, VIG-04)
+Só **Ativa** ou **Encerrada** (sem pausa). Vigência indeterminada ou com **término**. "Fim programado" é um selo da recorrência
+ativa, não um terceiro estado. Fim natural (término) e encerramento manual ficam separados.
+
+### FIN-27 — Cadastro e início retroativo (RET-01 a RET-05)
+- Campos: devedor/credor, descrição, valor padrão, primeiro vencimento, periodicidade (padrão Mensal), término (opcional),
+  modalidade (opcional), próxima revisão (opcional).
+- Se o primeiro vencimento for **anterior a hoje**, aparece a tabela **Ocorrências retroativas** (até ontem, dentro da vigência):
+  nenhuma vem marcada; ações em lote "Todas", "Selecionadas (já pagas)", "Aplicar dia" (no mês de cada vencimento, último dia
+  em meses curtos) e "Aplicar método". Para as pagas, informa a **data real** e o método.
+- A recorrência guarda dois marcos: o **primeiro vencimento** (data-base) e o **início da geração automática** (= dia do cadastro).
+  Ocorrências antigas não marcadas **não voltam** como pendência nem na projeção.
+
+### FIN-28 — Editar a regra (VIG-05, VIG-06)
+- **Devedor/credor e primeiro vencimento não mudam.** Descrição, valor padrão, término, modalidade e próxima revisão podem mudar.
+- Vale só para as ocorrências ainda não geradas; os termos anteriores ficam guardados para a projeção histórica.
+- A **modalidade** nova também é aplicada às contas já geradas pela recorrência.
+- O término não pode ficar antes de um encerramento programado (ajuste ou cancele o agendamento antes).
+- Encurtar o término **não cancela** contas já geradas: aparece aviso com atalho para revisar cada uma.
+
+### FIN-29 — Alterar vencimento (VIG-06)
+Escolhe o **novo dia** (1 a 31). A mudança começa na próxima ocorrência prevista; prévia em tabela (vencimento anterior,
+novo calendário e efeito). Ocorrências já geradas são **preservadas** pela competência mensal ou pela posição no calendário, sem duplicar.
+
+### FIN-30 — Alterar periodicidade (VIG-06)
+Dentro de "Editar regra", botão **Alterar** ao lado da periodicidade. Pede o **primeiro vencimento da nova programação**
+(a partir de hoje e do primeiro vencimento original, até o término). Prévia das 3 primeiras datas e das cobranças já geradas
+na mesma competência. A periodicidade original fica guardada.
+
+### FIN-31 — Encerrar (VIG-03, PEN-05, A07, INT-02)
+- **Imediato (hoje)**, sem campo de data, ou **programado** (data futura, até o término). Enquanto ativa, o programado pode ser cancelado.
+- A data final é inclusiva. O agendamento não cancela títulos antecipadamente; sua efetivação ocorre a partir do início do dia seguinte, no horário de Brasília. No protótipo, a efetivação é simulada na próxima leitura ou gravação do financeiro; no sistema real, exige rotina de servidor.
+- Ao encerrar, contas **em aberto** com vencimento depois da data são **canceladas**; quitadas e parciais **permanecem**,
+  com aviso e atalho para revisar uma a uma. Nada já pago é apagado.
+
+### FIN-32 — Antecipar uma ocorrência (ANT-01 a ANT-07)
+- Na aba **Próximas ocorrências**, botão **Antecipar** (ou **Registrar recebimento**, se vence hoje).
+- Exige recorrência ativa e ocorrência ainda não gerada, de hoje em diante. Valor até o valor padrão (integral ou parcial),
+  data efetiva até hoje, método opcional.
+- Cria a conta e registra o recebimento **no mesmo ato**. Cada antecipação cobre **uma** ocorrência (sem dividir pagamento,
+  sem crédito genérico). Conciliação bancária fica fora do escopo.
+
+### FIN-33 — Detalhe da recorrência (PEN-03, A03)
+Gaveta com selo de situação (e "Fim programado"), métricas (valor padrão, periodicidade, geradas), ações **Editar regra**,
+**Alterar vencimento** e **Encerrar**, e quatro abas: **Resumo** (data-base, término, próxima ocorrência, modalidade, revisão,
+início da última reprogramação e "Informações adicionais"), **Contas geradas**, **Próximas ocorrências** (até 6) e **Auditoria**.
+
+---
+
+## Projeção
+
+### FIN-34 — Projeção (PEN-04, A04, REC-06, REC-07)
+- É a aba inicial de Contas a receber / a pagar. Abre no **mês atual**; períodos: mês, semana, ano ou **personalizado** (de/até).
+- Três indicadores, cada um com detalhamento clicável (abre a gaveta do título ou da recorrência):
+  - **Recebido líquido** (Pago líquido): recebimentos pela data efetiva, menos estornos na data do estorno;
+  - **A receber** (A pagar): saldo dos títulos com vencimento no período (de hoje em diante) + ocorrências previstas de
+    recorrências ativas ainda não geradas (selo "Previsto"), a partir do início da geração automática, **sem dupla contagem**;
+  - **Vencidos**: saldo em aberto já vencido, com vencimento até o fim do período.
+- Contas futuras **não são criadas** só para a previsão. Filtros por cliente e modalidade ficam para um relatório próprio.
+
+### FIN-38 — Valor de terceiros fora da projeção (CON-26)
+Contas de **valor destinado ao cliente** (repasse) ficam no financeiro para controle, com o selo "valor de terceiros", mas **não
+entram na projeção**: não são receita do escritório.
+
+---
+
+## Auditoria e segurança
+
+### FIN-36 — Auditoria (A06, INT-04, PEN-06) — *substitui FIN-11*
+- Toda ação grava **ação, data/hora (Brasília), usuário e detalhe**, ligada à conta, ao título e/ou à recorrência.
+- Cada gaveta tem a aba **Auditoria**, do mais novo para o mais antigo. A conta reúne os eventos dos seus títulos
+  (indicando "Título T-…") e tem o marco "Conta cancelada". A recorrência mostra criação, edições campo a campo, mudanças
+  de calendário, ocorrências geradas e encerramentos.
+- O usuário é o logado (no protótipo, o do seletor de perfil).
+
+### FIN-37 — Isolamento e permissão (SEG-01)
+No sistema real, contas e registros respeitam o escritório (tenant) e as permissões; esconder o menu não basta (ACE-04).
+
+---
+
+## Porta do caso (`financeiro-api.js`)
 
 ### FIN-01 — Origem
-Toda conta guarda a origem (tipo, id, grupo, descrição), a natureza, o recebedor material (Escritório ou Cliente) e o
-tipo de valor (**receita** ou **valor de terceiros**).
-
-### FIN-02 — Situação (calculada, nunca gravada)
-Aberta · Vencida (aberta com vencimento antes de hoje, horário de Brasília) · Parcialmente recebida · Recebida · Cancelada.
-
-### FIN-03 — Receber
-Data do recebimento (não pode ser futura), valor (> 0 e até o saldo) e forma de pagamento (obrigatória); observação opcional.
-Valor menor que o saldo = recebimento parcial: a conta continua aberta com recebido e saldo.
-O "recebido do período" conta pela **data do recebimento**, não pelo vencimento.
-
-### FIN-04 — Estornar
-Anula um recebimento, com motivo obrigatório. É **correção de lançamento errado**, não devolução de dinheiro.
-O recebimento continua no histórico (riscado) e a conta volta a ficar em aberto.
-
-### FIN-05 — Trava (regra única)
-Conta **cancelada** ou **com recebimento ativo** não pode ser alterada nem cancelada:
-"Já tem recebimento. Para alterar ou cancelar, estorne o recebimento antes."
-
-### FIN-06 — Alterar
-Valor e/ou vencimento, só sem trava, com motivo obrigatório; histórico guarda antes → depois.
-
-### FIN-07 — Cancelar parcela
-Só sem trava; motivo de 5 a 500 caracteres. A conta fica "Cancelada" e continua no histórico.
+Conta lançada por outro módulo guarda a **origem** (tipo, id, grupo, descrição), a **natureza**, o **recebedor** de cada título
+(Escritório ou Cliente) e o **tipo de valor** (receita ou valor de terceiros). A modalidade do título vem da natureza; a área
+jurídica do caso fica guardada na conta.
 
 ### FIN-08 — Cancelar lançamento (tudo ou nada)
-Cancela todas as contas vivas de uma origem de uma vez, com motivo — **só se nenhuma tiver recebimento ativo**.
-Se alguma tiver, recusa e diz quais.
+Cancela todos os títulos vivos da conta enviada pelo caso, com motivo — **só se nenhum tiver recebimento**. Se algum tiver,
+recusa e diz quais ("a parcela 2/6 já tem recebimento…"). É regra do caso para refazer um envio errado.
 
-### FIN-09 — Adicionar parcela
-Entra no último lote da origem, com o próximo número (e o "de N" das demais é atualizado). Motivo obrigatório.
+### FIN-09 — Adicionar parcela pelo caso
+Vira um novo título da mesma conta (FIN-17), com o próximo número; o "de N" das demais acompanha. Motivo obrigatório (vai para a auditoria).
 
-### FIN-10 — Cancelar pela origem (cancelamento do contrato)
-Cancela só as contas abertas e sem recebimento; as que têm recebimento parcial continuam, com o saldo.
+### FIN-10 — Cancelar pela origem (cancelamento do caso)
+Cancela só os títulos abertos **e sem recebimento**; os parcialmente recebidos continuam com o saldo.
 
-### FIN-11 — Histórico
-Toda conta tem histórico: criação, recebimentos, estornos, alterações e cancelamentos — quem, quando e motivo.
+### Funções
+| Para | Funções |
+|---|---|
+| Caso | `gerarContasReceber`, `consultarPorOrigem`, `cancelarAbertasDaOrigem`, `cancelarLancamento`, `adicionarParcela` (e as antigas `registrarBaixa`, `estornarBaixa`, `editarConta`, `cancelarConta`, `historico`, `obterConta`, mantidas por compatibilidade) |
+| Telas | `criarConta`, `adicionarTitulo`, `alterarModalidadeConta`, `editarTitulo`, `aplicarDesconto`, `registrarRecebimento`, `estornarRecebimento`, `cancelar`, `criarRecorrencia`, `editarRecorrencia`, `reprogramarVencimento`, `alterarPeriodicidade`, `encerrarRecorrencia`, `cancelarEncerramentoProgramado`, `anteciparOcorrencia` |
+| Leitura | `FinanceiroAPI.consulta.*` (projeção, prévias, situações, auditoria) — nunca altera dados |
+
+Dados em `localStorage` → `nextjuri.financeiro` (contas, títulos, recebimentos, recorrências, eventos). As contas do formato
+antigo (`nextjuri.contasReceber`) são convertidas na primeira abertura.
+
+---
+
+## Regras revogadas em 07/12/2026
+| Código | Era | Agora |
+|---|---|---|
+| FIN-02 | Situação Aberta/Vencida/Parcialmente recebida/Recebida/Cancelada | FIN-13 (Aberto/Vencido/Parcial/Quitado/Cancelado) |
+| FIN-03 | Forma de pagamento obrigatória | FIN-19 (método opcional, como no laboratório) |
+| FIN-04 | Estorno | FIN-20 (mesma ideia, com uma única vez e data de confirmação) |
+| FIN-05 | Trava: com recebimento não altera nem cancela | **Revogada** — FIN-18 e FIN-21 |
+| FIN-06 | Alterar com motivo | FIN-18 (sem motivo; auditoria registra antes → depois) |
+| FIN-07 | Cancelar parcela (motivo 5–500) | FIN-21 (justificativa + estorno no mesmo ato + aceite) |
+| FIN-11 | Histórico por conta | FIN-36 |
+
+## Correspondência com o laboratório
+| Laboratório | NextJuri |
+|---|---|
+| DOM-01, DOM-02, DOM-05, PAR-01 | FIN-12 |
+| DOM-03, DOM-04, DOM-06 | FIN-13 |
+| PAR-02 a PAR-06, PEN-02, A05 | FIN-15 |
+| PEN-01, A01 | FIN-18 |
+| PEN-08 | FIN-19 |
+| INT-05 | FIN-20 |
+| A02, PEN-06 | FIN-21 (e FIN-36) |
+| PEN-07, A08 | FIN-22 |
+| REC-01, REC-02, REC-05, INT-01, VIG-07 | FIN-23 |
+| REC-08, REC-09, REC-10 | FIN-24 |
+| REC-03, REC-04, INT-03 | FIN-25, FIN-39 |
+| VIG-01, VIG-02, VIG-04 | FIN-26 |
+| RET-01 a RET-05 | FIN-27 |
+| VIG-05, VIG-06 | FIN-28, FIN-29, FIN-30 |
+| VIG-03, PEN-05, A07, INT-02 | FIN-31 |
+| ANT-01 a ANT-07 | FIN-32 |
+| PEN-03, A03 | FIN-33 |
+| PEN-04, A04, REC-06, REC-07 | FIN-34 |
+| NAV-01 a NAV-03 | FIN-35 |
+| A06, INT-04 | FIN-36 |
+| SEG-01 | FIN-37 |
+
+**O que ficou só no laboratório (ferramenta de planejamento, não é tela do sistema):** catálogo editável de regras, pauta de
+decisões, fluxos funcionais, "Salvar HTML atualizado", exportar/importar JSON e "Carregar dataset". No NextJuri, o papel deles é
+feito por este arquivo, pelas etiquetas **Mostrar anotações** (`regras.js`), pelo painel **Dados para o banco** (GER-06) e por
+**Perfil → Restaurar dados de exemplo / Zerar todos os dados** (GER-08), que agora incluem os exemplos do laboratório.
 
 ## Pendências
 - [ ] Valor de terceiros (parte do cliente): como fica o repasse ao cliente?
-- [ ] Recebimentos em lote e reclassificação de modalidade (sistema antigo) entram na tela Contas a receber.
+- [ ] Caso mensalista (CON-08): o caso ainda envia 12 parcelas; o combinado é mandar só a recorrência — agora dá para usar `criarRecorrencia` com origem.
+- [ ] Recebimentos em lote e reclassificação de modalidade (sistema antigo).
+- [ ] Relatório por cliente e modalidade (saiu da projeção — PEN-04).
+- [ ] Rotina do servidor de geração mensal e reconciliação (FIN-25) e contratos técnicos (banco, API, worker).

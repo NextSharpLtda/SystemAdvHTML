@@ -41,7 +41,8 @@
       celular: '', telefone: '', email: '',
       cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', pais: 'Brasil',
       observacoes: '', foto: null, arquivos: [],
-      rg: '', ctps: '', pis: '', tituloEleitor: '', cnh: '', passaporte: '', reservista: ''
+      rg: '', ctps: '', pis: '', tituloEleitor: '', cnh: '', passaporte: '', reservista: '',
+      dataNascimento: '', receita: null
     };
   }
   /* Data/hora atual em ISO no horário de Brasília (sem fuso no texto) */
@@ -169,6 +170,28 @@
       setTimeout(function () { resolve((NJ_MOCK.ceps || {})[d] || null); }, 900);
     });
   }
+  /* ---------- Consulta na Receita (CLI-25 a CLI-27) ----------
+     CNPJ: dados públicos (no sistema real, API gratuita de CNPJ ou Consulta CNPJ do Serpro).
+     CPF: só com a data de nascimento, pela Consulta CPF do Serpro (paga por consulta; liga/desliga por escritório).
+     No protótipo, as respostas são fictícias (NJ_MOCK.receita) e demoram ~0,9 s, como o CEP.
+     Resposta: { ok:true, dados } | { ok:false, motivo:'desligada'|'nao_encontrado'|'nao_confere'|'indisponivel' } */
+  var SITUACOES_RUINS = { cpf: ['Suspensa', 'Cancelada', 'Nula', 'Titular falecido', 'Pendente de regularização'], cnpj: ['Suspensa', 'Inapta', 'Baixada', 'Nula'] };
+  function situacaoComProblema(tipo, situacao) { return (SITUACOES_RUINS[tipo] || []).indexOf(situacao) >= 0; }
+  function consultaCpfLigada() { var cfg = NJ.store.get('config.consultaCpf', null); return cfg === null ? !!(NJ_MOCK.config && NJ_MOCK.config.consultaCpf) : !!cfg; }
+  function responder(valor) { return new Promise(function (resolve) { setTimeout(function () { resolve(valor); }, 900); }); }
+  function consultarCnpj(cnpj) {
+    var d = NJ.fmt.digitos(cnpj), r = ((NJ_MOCK.receita || {}).cnpj || {})[d];
+    return responder(r ? { ok: true, dados: copia(r) } : { ok: false, motivo: 'nao_encontrado' });
+  }
+  function consultarCpf(cpf, nascimento) {
+    if (!consultaCpfLigada()) return Promise.resolve({ ok: false, motivo: 'desligada' });
+    var d = NJ.fmt.digitos(cpf), r = ((NJ_MOCK.receita || {}).cpf || {})[d];
+    if (!r) return responder({ ok: false, motivo: 'nao_encontrado' });
+    if (r.nascimento !== nascimento) return responder({ ok: false, motivo: 'nao_confere' });   /* CPF + data de nascimento precisam bater */
+    var dados = copia(r); delete dados.nascimento;
+    return responder({ ok: true, dados: dados });
+  }
+
   var UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
   /* ---------- Validação (CLI-13) — mensagens em português, dizendo o que fazer ---------- */
@@ -188,6 +211,12 @@
     if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(c.email).trim())) e.email = 'Informe um e-mail válido, como nome@dominio.com.br.';
     var cep = NJ.fmt.digitos(c.cep);
     if (cep && cep.length !== 8) e.cep = 'O CEP deve conter 8 dígitos.';
+    /* CLI-26: data de nascimento (opcional, só Pessoa Física) */
+    if (c.tipo !== 'PJ' && c.dataNascimento) {
+      var hojeBr = agoraISO().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(c.dataNascimento) || c.dataNascimento < '1900-01-01') e.dataNascimento = 'Informe uma data de nascimento válida.';
+      else if (c.dataNascimento > hojeBr) e.dataNascimento = 'A data de nascimento não pode ser futura.';
+    }
     /* CLI-22: documentos de identificação (todos opcionais) */
     if (c.tipo !== 'PJ') {
       var pis = NJ.fmt.digitos(c.pis);
@@ -209,6 +238,7 @@
     combina: combina, ordenar: ordenar,
     semelhantes: semelhantes, ocultarDoc: ocultarDoc, ocultarFone: ocultarFone, ocultarEmail: ocultarEmail,
     consultarCep: consultarCep, UFS: UFS, validar: validar,
+    consultarCnpj: consultarCnpj, consultarCpf: consultarCpf, consultaCpfLigada: consultaCpfLigada, situacaoComProblema: situacaoComProblema,
     /* utilidades de arquivo ficam em arquivos.js (NJArquivos) */
   };
 })();

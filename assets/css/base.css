@@ -663,6 +663,7 @@ button.nj-photo:hover { box-shadow: 0 0 0 3px var(--nj-active-bg); }
 .nj-money-summary b { font-weight: 600; }
 .nj-text-danger { color: var(--nj-danger); }
 .nj-text-success { color: var(--nj-success); }
+.nj-text-info { color: var(--nj-info); }
 .nj-strip ul { margin: 4px 0 0; padding-left: 18px; }
 .nj-section-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 
@@ -718,6 +719,13 @@ button.nj-photo:hover { box-shadow: 0 0 0 3px var(--nj-active-bg); }
 .nj-cob-conferencia .material-icons { font-size: 18px; }
 .nj-cob-conferencia.is-ok { color: var(--nj-success); }
 .nj-cob-conferencia.is-erro { color: var(--nj-danger); }
+.nj-cob-conferencia { color: var(--nj-text-secondary); font-weight: 400; }
+.nj-cob-conferencia.is-ok { font-weight: 500; }
+.nj-cob-conferencia.is-atencao { color: var(--nj-warning); }
+/* Etapa 0 (valor da ação): opcional, contorno tracejado até ser informada */
+.nj-cob-etapa--opcional { background: var(--nj-surface); border: 1px dashed var(--nj-border); }
+.nj-cob-etapa--opcional.has-valor { border-style: solid; color: var(--nj-text); }
+.nj-cob-etapa--opcional .nj-cob-etapa-num { background: var(--nj-subtle); }
 .nj-cob-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--nj-border); }
 .nj-cob-antigos { margin-top: 20px; font-size: 13px; }
 .nj-cob-antigos summary { cursor: pointer; color: var(--nj-text-secondary); margin-bottom: 8px; }
@@ -953,3 +961,103 @@ body.has-dev-drawer .nj-dev-fab { right: calc(min(560px, 100vw) + 16px); }
 .nj-doc-preview-img { display: flex; justify-content: center; padding: 16px; max-height: 70vh; overflow: auto; }
 .nj-doc-preview-img img { max-width: 100%; height: auto; }
 @media (max-width: 599.98px) { .nj-doc-preview-frame { height: 60vh; min-height: 320px; } }
+
+/* =========================================================================
+   FINANCEIRO (07/12/2026) — Contas a receber, Contas a pagar e Recorrências
+   Migrado do laboratório FinancialModule: comportamento de lá, visual do NextJuri
+   (só tokens e componentes desta folha). No MudBlazor: MudDrawer Anchor.End,
+   MudToggleGroup, MudPaper e MudTable.
+   ========================================================================= */
+/* Botão pequeno (ações dentro de listas e avisos) */
+.nj-btn--sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.nj-btn--sm .material-icons { font-size: 16px; }
+/* "R$" como prefixo do campo de dinheiro */
+.nj-input-wrap > .material-icons.nj-rs { font-family: var(--nj-font); font-size: 13px; font-weight: 600; width: auto; }
+
+/* Gaveta de detalhe à direita (conta, título, recorrência) */
+.nj-gaveta-fundo { position: fixed; inset: 0; z-index: 50; background: var(--nj-backdrop); }
+.nj-gaveta {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 51; width: min(600px, 100vw);
+  display: flex; flex-direction: column; background: var(--nj-surface); color: var(--nj-text);
+  border-left: 1px solid var(--nj-border); box-shadow: var(--nj-shadow-pop);
+  border-radius: var(--nj-radius-card) 0 0 var(--nj-radius-card);
+  animation: nj-gaveta-entra .18s ease-out;
+}
+@keyframes nj-gaveta-entra { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nj-gaveta { animation: none; } }
+@media (max-width: 599.98px) { .nj-gaveta { border-radius: 0; } }
+.nj-gaveta-cab { display: flex; align-items: flex-start; gap: 8px; padding: 18px 20px 14px 24px; border-bottom: 1px solid var(--nj-border); }
+.nj-gaveta-cab > .nj-icon-btn:first-child { margin-left: -10px; }
+.nj-gaveta-rotulo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--nj-text-secondary); }
+.nj-gaveta-titulo { font-size: 18px; font-weight: 600; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+.nj-gaveta-sub { font-size: 12px; color: var(--nj-text-secondary); margin-top: 4px; overflow-wrap: anywhere; }
+.nj-gaveta-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--nj-border); }
+.nj-gaveta-acoes .nj-spacer, .nj-row .nj-spacer { flex: 1; }
+.nj-gaveta-abas { padding: 0 12px; margin-bottom: 0; flex: none; }
+.nj-gaveta-corpo { flex: 1; overflow-y: auto; padding: 20px 24px 32px; }
+@media (max-width: 599.98px) { .nj-gaveta-cab, .nj-gaveta-acoes, .nj-gaveta-corpo { padding-left: 16px; padding-right: 16px; } }
+
+/* Métricas compactas (dentro da gaveta) */
+.nj-metricas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.nj-metrica { background: var(--nj-subtle); border-radius: var(--nj-radius-control); padding: 10px 12px; min-width: 0; }
+.nj-metrica-rotulo { font-size: 11px; color: var(--nj-text-secondary); }
+.nj-metrica-valor { font-size: 17px; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+@media (max-width: 599.98px) { .nj-metrica-valor { font-size: 15px; } }
+.nj-ro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 8px; }
+@media (max-width: 599.98px) { .nj-ro-grid { grid-template-columns: 1fr; } }
+
+/* Lista de linhas (títulos, recebimentos, contas geradas, ocorrências) */
+.nj-fin-secao { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 20px 0 10px; }
+.nj-fin-secao .nj-form-section { flex: 1; margin: 0; }
+.nj-linhas { display: flex; flex-direction: column; gap: 8px; }
+.nj-linha {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 10px 12px; border: 1px solid var(--nj-border); border-radius: var(--nj-radius-control);
+  background: var(--nj-surface); color: inherit; font: inherit; font-size: 13px; text-align: left;
+}
+button.nj-linha { cursor: pointer; }
+button.nj-linha:hover { background: var(--nj-hover); }
+.nj-linha-dir { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.nj-linha-valor { font-weight: 600; }
+.nj-linha.is-estornada .nj-linha-principal { text-decoration: line-through; color: var(--nj-text-secondary); }
+
+/* Controle segmentado em destaque (exceção ao guia, pedida em 07/12/2026): usado só em Recorrências (A receber | A pagar),
+   para deixar claro que a mesma tela cuida dos dois tipos. Mesmas cores do item ativo do menu. */
+.nj-segmented--destaque .nj-segment.is-active { background: var(--nj-active-bg); color: var(--nj-active-text); box-shadow: inset 0 0 0 1px var(--nj-primary); }
+.nj-segmented--destaque .nj-segment.is-active .material-icons { color: var(--nj-active-text); }
+
+/* Projeção: indicadores clicáveis e barra de período */
+.nj-kpi-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 959.98px) { .nj-kpi-grid--3 { grid-template-columns: 1fr; } }
+:where(html.is-embutida.nj-janela-estreita) .nj-kpi-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 959.98px) { :where(html.is-embutida.nj-janela-estreita) .nj-kpi-grid--3 { grid-template-columns: 1fr; } }
+.nj-kpi--botao { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid transparent; }
+.nj-kpi--botao:hover { border-color: var(--nj-border); }
+.nj-kpi--botao.is-active { border-color: var(--nj-primary); box-shadow: 0 0 0 1px var(--nj-primary); }
+.nj-kpi--botao:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.nj-fin-ver { color: var(--nj-link); white-space: nowrap; }
+.nj-fin-proj-barra { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.nj-fin-proj-barra .nj-segmented { max-width: 100%; overflow-x: auto; }
+#proj-detalhe:focus { outline: none; }
+
+/* Cadastro de conta: parcelas geradas ao vivo */
+.nj-fin-total-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--nj-border); font-size: 13px; }
+.nj-fin-parcelas { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+.nj-fin-parcela { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+.nj-fin-parcela-n { height: var(--nj-field-h); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--nj-text-secondary); background: var(--nj-subtle); border-radius: var(--nj-radius-control); }
+@media (max-width: 599.98px) { .nj-fin-parcela { grid-template-columns: 24px 1fr; } .nj-fin-parcela > .nj-field:last-child { grid-column: 2; } }
+
+/* Campo somente leitura com botão ao lado (Periodicidade · Alterar) */
+.nj-fin-campo-acao { display: flex; gap: 8px; }
+.nj-fin-campo-acao .nj-input { flex: 1; color: var(--nj-text-secondary); }
+
+/* Tabela de ocorrências retroativas (cadastro de recorrência) */
+.nj-fin-retro .nj-table thead tr.nj-fin-retro-lote th { text-transform: none; letter-spacing: 0; font-weight: 500; padding-top: 4px; padding-bottom: 6px; height: auto; }
+.nj-fin-retro .nj-select, .nj-fin-retro .nj-input { height: 34px; font-size: 13px; }
+.nj-fin-retro .nj-check { min-height: 32px; font-size: 13px; }
+.nj-fin-retro tbody tr.is-muted td { color: var(--nj-text-secondary); }
+
+/* "Saiba mais" recolhível */
+.nj-fin-saiba { margin: 12px 0; font-size: 13px; }
+.nj-fin-saiba summary { cursor: pointer; color: var(--nj-link); }
+.nj-fin-saiba p { margin: 8px 0 0; color: var(--nj-text-secondary); }

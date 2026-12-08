@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="4400" viewBox="0 0 1600 4400" role="img" aria-labelledby="title desc">
+<title id="title">Arquitetura e fluxos do protótipo NextJuri</title><desc id="desc">Quatro diagramas: arquitetura atual, navegação, cobrança e cancelamento do caso.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker></defs>
+<rect width="1600" height="4400" fill="#fff"/>
+<g transform="translate(0 0)">
+<path d="M 770 180 L 770 212.5 L 770 212.5 L 770 245" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 300 280 L 330 280 L 330 457.5 L 360 457.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 300 280 L 505 280 L 505 457.5 L 710 457.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 770 315 L 770 357.5 L 900 357.5 L 900 400" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1240 280 L 1165 280 L 1165 457.5 L 1090 457.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 710 457.5 L 555 565 L 1265 565 L 1090 457.5" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<text x="900" y="452.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">solicitações / consultas</text>
+<path d="M 555 515 L 555 575 L 720 575 L 720 635" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<text x="637.5" y="570" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">leitura e gravação</text>
+<path d="M 900 515 L 900 575 L 720 575 L 720 635" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1090 457.5 L 1075 457.5 L 1075 690 L 1060 690" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 360 457.5 L 370 457.5 L 370 690 L 380 690" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 340 690 L 360 690 L 360 690 L 380 690" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<text x="360" y="685" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">conteúdo / metadados</text>
+<text x="45" y="55.9" text-anchor="start" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#222"><tspan x="45" dy="0">ARQUITETURA ATUAL — PROTÓTIPO NEXTJURI</tspan></text>
+<rect x="300" y="100" width="940" height="80" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="770" y="135.125" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#222"><tspan x="770" dy="0">Interface HTML · área de trabalho com menu e abas</tspan><tspan x="770" dy="20.25">index.html · páginas HTML</tspan></text>
+<rect x="300" y="245" width="940" height="70" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="770" y="275.45" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="770" dy="0">JavaScript das telas</tspan><tspan x="770" dy="18.900000000000002">shell.js · código das páginas · financeiro-telas.js · financeiro-ui.js</tspan></text>
+<rect x="70" y="400" width="290" height="115" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="215" y="452.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="215" dy="0">Clientes</tspan><tspan x="215" dy="18.900000000000002">Cadastro, validações, situação e consulta</tspan></text>
+<rect x="400" y="400" width="310" height="115" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="555" y="443.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="555" dy="0">Casos / Contratos</tspan><tspan x="555" dy="18.900000000000002">Caso, contrato, aceite, honorários e solicitação de cobrança</tspan><tspan x="555" dy="18.900000000000002">Não controla diretamente títulos ou recorrências</tspan></text>
+<rect x="750" y="400" width="300" height="115" rx="10" fill="#e1d5e7" stroke="#9673a6"/>
+<text x="900" y="452.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="900" dy="0">Processos</tspan><tspan x="900" dy="18.900000000000002">Vínculo ao caso, dados e acompanhamento processual</tspan></text>
+<rect x="1090" y="400" width="350" height="115" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="1265" y="443.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1265" dy="0">Financeiro</tspan><tspan x="1265" dy="18.900000000000002">Contas e títulos · baixas e estornos · projeção</tspan><tspan x="1265" dy="18.900000000000002">Recorrências · cancelamentos · auditoria</tspan></text>
+<path d="M 380 650 Q 380 635 720 635 Q 1060 635 1060 650 L 1060 730 Q 1060 745 720 745 Q 380 745 380 730 Z" fill="#f8cecc" stroke="#b85450"/>
+<text x="720" y="676" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="720" dy="0">Armazenamento local do navegador</tspan><tspan x="720" dy="18.900000000000002">localStorage: cadastros, casos, processos e financeiro</tspan><tspan x="720" dy="18.900000000000002">IndexedDB: conteúdo dos arquivos enviados</tspan></text>
+<rect x="1110" y="635" width="330" height="110" rx="10" fill="#f5f5f5" stroke="#666666" stroke-dasharray="6 4"/>
+<text x="1275" y="676" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1275" dy="0">Regras e documentação de negócio</tspan><tspan x="1275" dy="18.900000000000002">regras-de-negocio/*.md</tspan><tspan x="1275" dy="18.900000000000002">Referência documental: pode conter rascunhos anteriores</tspan></text>
+<rect x="70" y="635" width="270" height="110" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="205" y="685.4499999999999" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="205" dy="0">Arquivos</tspan><tspan x="205" dy="18.900000000000002">Pastas, envio, prévia, download e exclusão</tspan></text>
+<rect x="70" y="835" width="1370" height="80" rx="10" fill="#ffffff" stroke="#999999"/>
+<text x="82" y="870.775" text-anchor="start" font-family="Arial,sans-serif" font-size="13" font-weight="normal" fill="#222"><tspan x="82" dy="0">LEGENDA  ·  Azul: interface / telas    Amarelo: Casos / Contratos    Roxo: Processos    Verde: Financeiro    Vermelho: armazenamento</tspan><tspan x="82" dy="17.55">Linha azul tracejada: consulta / retorno    Linha laranja contínua: alteração de dados    Cinza: navegação / referência</tspan></text>
+</g>
+<g transform="translate(0 1100)">
+<path d="M 510 145 L 427.5 145 L 427.5 322.5 L 345 322.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="427.5" y="228.75" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">menu</text>
+<path d="M 740 190 L 740 237.5 L 600 237.5 L 600 285" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="670" y="232.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">menu</text>
+<path d="M 970 145 L 1050 145 L 1050 330 L 1130 330" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="1050" y="232.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">menu</text>
+<path d="M 970 145 L 1050 145 L 1050 512.5 L 1130 512.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="1050" y="323.75" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">menu</text>
+<path d="M 207.5 360 L 207.5 412.5 L 207.5 412.5 L 207.5 465" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="207.5" y="407.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">abrir / voltar</text>
+<path d="M 600 360 L 600 412.5 L 600 412.5 L 600 465" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="600" y="407.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">abrir / voltar</text>
+<path d="M 750 322.5 L 775 322.5 L 775 512.5 L 800 512.5" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="775" y="412.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">processos / voltar</text>
+<path d="M 345 507.5 L 397.5 507.5 L 397.5 512.5 L 450 512.5" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="397.5" y="505" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">casos do cliente / cliente</text>
+<path d="M 750 512.5 L 775 512.5 L 775 512.5 L 800 512.5" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="775" y="507.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">processos do caso / caso</text>
+<path d="M 750 512.5 L 600 650 L 1370 650 L 1130 330" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="940" y="416.25" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">ver em Contas a receber</text>
+<path d="M 1280 375 L 1280 520 L 1080 520 L 1080 665" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="1180" y="515" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">abrir detalhe / voltar</text>
+<path d="M 1280 560 L 1280 612.5 L 1080 612.5 L 1080 665" fill="none" stroke="#666666" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text x="1180" y="607.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">contas geradas / origem</text>
+<text x="45" y="55.9" text-anchor="start" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#222"><tspan x="45" dy="0">NAVEGAÇÃO ENTRE TELAS</tspan></text>
+<rect x="510" y="100" width="460" height="90" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="740" y="130" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#222"><tspan x="740" dy="0">Início / área de trabalho</tspan><tspan x="740" dy="20.25">index.html · menu lateral e abas</tspan><tspan x="740" dy="20.25">Não há dashboard próprio implementado</tspan></text>
+<rect x="70" y="285" width="275" height="75" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="207.5" y="317.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="207.5" dy="0">Clientes · lista</tspan><tspan x="207.5" dy="18.900000000000002">clientes.html</tspan></text>
+<rect x="70" y="465" width="275" height="85" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="207.5" y="502.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="207.5" dy="0">Cliente · detalhe / edição</tspan><tspan x="207.5" dy="18.900000000000002">Dados, documentos, arquivos, casos</tspan></text>
+<rect x="450" y="285" width="300" height="75" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="600" y="317.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="600" dy="0">Casos e Processos · lista</tspan><tspan x="600" dy="18.900000000000002">contratos.html · abas Casos | Processos</tspan></text>
+<rect x="450" y="465" width="300" height="95" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="600" y="498.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="600" dy="0">Caso · detalhe / edição</tspan><tspan x="600" dy="18.900000000000002">Resumo · contrato · processos · arquivos</tspan><tspan x="600" dy="18.900000000000002">Honorários e financeiro · histórico</tspan></text>
+<rect x="800" y="465" width="290" height="95" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="945" y="507.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="945" dy="0">Processo · detalhe / edição</tspan><tspan x="945" dy="18.900000000000002">Judicial ou extrajudicial · caso vinculado</tspan></text>
+<rect x="1130" y="285" width="300" height="90" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1280" y="316" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1280" dy="0">Financeiro</tspan><tspan x="1280" dy="18.900000000000002">Contas a receber · Contas a pagar</tspan><tspan x="1280" dy="18.900000000000002">Projeção · Contas · Títulos</tspan></text>
+<rect x="1130" y="465" width="300" height="95" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1280" y="498.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1280" dy="0">Recorrências</tspan><tspan x="1280" dy="18.900000000000002">Lista e detalhe: resumo, contas geradas,</tspan><tspan x="1280" dy="18.900000000000002">ocorrências e auditoria</tspan></text>
+<rect x="930" y="665" width="300" height="95" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1080" y="698.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1080" dy="0">Detalhe financeiro</tspan><tspan x="1080" dy="18.900000000000002">Conta ↔ títulos ↔ recorrência</tspan><tspan x="1080" dy="18.900000000000002">Gavetas, ações e auditoria</tspan></text>
+<rect x="70" y="850" width="1360" height="75" rx="10" fill="#ffffff" stroke="#999999"/>
+<text x="82" y="883.275" text-anchor="start" font-family="Arial,sans-serif" font-size="13" font-weight="normal" fill="#222"><tspan x="82" dy="0">LEGENDA  ·  Azul: tela / interface   ·   Cinza: navegação ou retorno</tspan><tspan x="82" dy="17.55">O início representa a área de trabalho real; não foi inventada uma tela de dashboard.</tspan></text>
+</g>
+<g transform="translate(0 2200)">
+<path d="M 370 175 L 397.5 175 L 397.5 175 L 425 175" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 705 175 L 732.5 175 L 732.5 175 L 760 175" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1040 175 L 1067.5 175 L 1067.5 175 L 1095 175" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1257.5 225 L 1257.5 297.5 L 1257.5 297.5 L 1257.5 370" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1095 415 L 1067.5 415 L 1067.5 415 L 1040 415" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="1067.5" y="410" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">resposta</text>
+<path d="M 760 415 L 732.5 415 L 732.5 415 L 705 415" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="732.5" y="410" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">consulta</text>
+<path d="M 425 415 L 397.5 415 L 397.5 415 L 370 415" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="397.5" y="410" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">visão de retorno</text>
+<text x="45" y="55.9" text-anchor="start" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#222"><tspan x="45" dy="0">FLUXO DE COBRANÇA — CASO / CONTRATO → FINANCEIRO</tspan></text>
+<rect x="70" y="125" width="300" height="100" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="220" y="161" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="220" dy="0">1. Caso / Contrato</tspan><tspan x="220" dy="18.900000000000002">Contrato assinado ou aceite confirmado;</tspan><tspan x="220" dy="18.900000000000002">honorário completo e caso apto</tspan></text>
+<rect x="425" y="125" width="280" height="100" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="565" y="170.45000000000002" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="565" dy="0">2. Resumo e envio</tspan><tspan x="565" dy="18.900000000000002">Pessoa usuária revisa e confirma a cobrança</tspan></text>
+<rect x="760" y="125" width="280" height="100" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="900" y="161" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="900" dy="0">3. Solicitação estruturada</tspan><tspan x="900" dy="18.900000000000002">Origem, grupo, cliente, valores,</tspan><tspan x="900" dy="18.900000000000002">modalidade e datas aplicáveis</tspan></text>
+<rect x="1095" y="125" width="325" height="100" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="1257.5" y="161" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1257.5" dy="0">4. Financeiro cria e controla</tspan><tspan x="1257.5" dy="18.900000000000002">À vista: 1 título · Parcelado: títulos</tspan><tspan x="1257.5" dy="18.900000000000002">Mensalista novo: recorrência</tspan></text>
+<rect x="1095" y="370" width="325" height="90" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="1257.5" y="410.45" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1257.5" dy="0">5. Resultado financeiro</tspan><tspan x="1257.5" dy="18.900000000000002">Referência da conta ou recorrência</tspan></text>
+<rect x="760" y="370" width="280" height="90" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="900" y="410.45" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="900" dy="0">6. Caso guarda a referência</tspan><tspan x="900" dy="18.900000000000002">e apresenta o resultado</tspan></text>
+<rect x="425" y="370" width="280" height="90" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="565" y="401" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="565" dy="0">7. Consulta por origem / referência</tspan><tspan x="565" dy="18.900000000000002">Visão de títulos, saldo, situação,</tspan><tspan x="565" dy="18.900000000000002">ocorrências e histórico</tspan></text>
+<rect x="70" y="370" width="300" height="90" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="220" y="401" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="220" dy="0">8. Aba financeira do caso</tspan><tspan x="220" dy="18.900000000000002">Exibe recorrência nova ou parcelas legadas</tspan><tspan x="220" dy="18.900000000000002">Consulta não gera títulos nem grava dados</tspan></text>
+<rect x="70" y="690" width="1350" height="75" rx="10" fill="#ffffff" stroke="#999999"/>
+<text x="82" y="723.275" text-anchor="start" font-family="Arial,sans-serif" font-size="13" font-weight="normal" fill="#222"><tspan x="82" dy="0">LEGENDA  ·  Azul-claro: interface   ·  Amarelo: Casos / Contratos   ·  Verde: Financeiro</tspan><tspan x="82" dy="17.55">Laranja contínuo: comando com alteração   ·  Azul tracejado: consulta / resposta</tspan></text>
+</g>
+<g transform="translate(0 3300)">
+<path d="M 370 162.5 L 397.5 162.5 L 397.5 162.5 L 425 162.5" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="397.5" y="157.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">solicita</text>
+<path d="M 725 162.5 L 752.5 162.5 L 752.5 162.5 L 780 162.5" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="752.5" y="157.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">prévia</text>
+<path d="M 1080 162.5 L 1120 162.5 L 1120 162.5 L 1160 162.5" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M 1260 220 L 1260 265 L 1275 265 L 1275 310" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arr)"/>
+<text x="1267.5" y="260" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">não</text>
+<path d="M 1160 162.5 L 1125 162.5 L 1125 360 L 1090 360" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<text x="1125" y="256.25" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">sim + escolha</text>
+<path d="M 770 360 L 747.5 360 L 747.5 360 L 725 360" fill="none" stroke="#1a73e8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<text x="747.5" y="355" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">resultado</text>
+<path d="M 425 360 L 397.5 360 L 397.5 360 L 370 360" fill="none" stroke="#d79b00" stroke-width="2" marker-end="url(#arr)"/>
+<text x="397.5" y="355" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#333" paint-order="stroke" stroke="white" stroke-width="5">sucesso</text>
+<text x="45" y="55.9" text-anchor="start" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#222"><tspan x="45" dy="0">CANCELAMENTO DO CASO E TRATAMENTO FINANCEIRO</tspan></text>
+<rect x="70" y="120" width="300" height="85" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="220" y="157.95000000000002" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="220" dy="0">1. Caso solicita prévia</tspan><tspan x="220" dy="18.900000000000002">por origem</tspan></text>
+<rect x="425" y="120" width="300" height="85" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="575" y="148.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="575" dy="0">2. Financeiro calcula a prévia</tspan><tspan x="575" dy="18.900000000000002">Recorrências e títulos; lista</tspan><tspan x="575" dy="18.900000000000002">os futuros abertos elegíveis</tspan></text>
+<rect x="780" y="120" width="300" height="85" rx="10" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="930" y="148.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="930" dy="0">3. Caso apresenta prévia</tspan><tspan x="930" dy="18.900000000000002">Motivo obrigatório; escolha padrão:</tspan><tspan x="930" dy="18.900000000000002">preservar os títulos futuros</tspan></text>
+<polygon points="1260,105 1360,162.5 1260,220 1160,162.5" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1260" y="157.95000000000002" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1260" dy="0">4. Confirma o</tspan><tspan x="1260" dy="18.900000000000002">cancelamento?</tspan></text>
+<rect x="1150" y="310" width="250" height="85" rx="10" fill="#f5f5f5" stroke="#666666"/>
+<text x="1275" y="347.95" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="1275" dy="0">Sem confirmação</tspan><tspan x="1275" dy="18.900000000000002">Nenhuma execução de cancelamento</tspan></text>
+<rect x="770" y="310" width="320" height="100" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="930" y="346" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="930" dy="0">5. Financeiro executa</tspan><tspan x="930" dy="18.900000000000002">Encerra a recorrência; cancela títulos</tspan><tspan x="930" dy="18.900000000000002">futuros elegíveis somente se escolhido</tspan></text>
+<rect x="425" y="310" width="300" height="100" rx="10" fill="#d5e8d4" stroke="#82b366"/>
+<text x="575" y="355.45" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="575" dy="0">6. Financeiro devolve resultado</tspan><tspan x="575" dy="18.900000000000002">Recorrências encerradas e títulos tratados</tspan></text>
+<rect x="70" y="310" width="300" height="100" rx="10" fill="#fff2cc" stroke="#d6b656"/>
+<text x="220" y="355.45" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="220" dy="0">7. Caso registra cancelamento</tspan><tspan x="220" dy="18.900000000000002">Após sucesso financeiro</tspan></text>
+<rect x="70" y="530" width="1330" height="100" rx="10" fill="#ffffff" stroke="#82b366"/>
+<text x="82" y="566" text-anchor="start" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#222"><tspan x="82" dy="0">Proteções observadas no fluxo</tspan><tspan x="82" dy="18.900000000000002">Quitados, parciais, vencidos e cancelados manualmente permanecem intactos. Sem escolha de cancelamento, os títulos existentes são preservados.</tspan><tspan x="82" dy="18.900000000000002">Prévia desatualizada é recusada para nova revisão.</tspan></text>
+<rect x="70" y="720" width="1330" height="75" rx="10" fill="#ffffff" stroke="#999999"/>
+<text x="82" y="753.275" text-anchor="start" font-family="Arial,sans-serif" font-size="13" font-weight="normal" fill="#222"><tspan x="82" dy="0">LEGENDA  ·  Azul-claro: interface   ·  Amarelo: Casos / Contratos   ·  Verde: Financeiro</tspan><tspan x="82" dy="17.55">Laranja contínuo: comando com alteração   ·  Azul tracejado: consulta / resposta   ·  Cinza: caminho sem execução</tspan></text>
+</g>
+</svg>
