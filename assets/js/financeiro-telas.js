@@ -404,7 +404,8 @@
   }
   function menuConta(ancora, id) {
     var c = Q.conta(id), cancelada = Q.contaCancelada(c), itens = [{ icone: 'visibility', texto: 'Ver detalhes', acao: function () { U.abrirGaveta('conta', id, { nova: true }); } }];
-    if (!cancelada) itens.push({ icone: 'add', texto: 'Adicionar título', acao: function () { U.adicionarTitulo(c); } },
+    if (c.tipoValor === 'terceiros') itens.push({ icone: 'event_available', texto: 'Registrar entrada ou repasse em Valores de clientes', acao: function () { NJ.abrirAba('paginas/valores-clientes.html'); } });   /* FIN-43 */
+    else if (!cancelada) itens.push({ icone: 'add', texto: 'Adicionar título', acao: function () { U.adicionarTitulo(c); } },
       { icone: 'sell', texto: 'Alterar modalidade', acao: function () { U.alterarModalidade(c); } }, '-',
       { icone: 'block', texto: 'Cancelar conta', perigo: true, acao: function () { U.cancelar({ tipo: 'conta', id: id }); } });
     NJ.abrirMenu(ancora, itens);

@@ -124,6 +124,7 @@
       if (Q.saldo(t) > 0) itens.push({ icone: 'south_west', texto: v.direto ? 'Registrar que o cliente recebeu' : 'Registrar entrada', acao: function () { FU.registrarRecebimento(t); } });
       if (!v.direto && v.emCaixa > 0) itens.push({ icone: 'north_east', texto: 'Registrar repasse ao cliente', acao: function () { repasse(v); } });
       v.repasses.filter(function (r) { return !r.desfeito; }).forEach(function (r) { itens.push({ icone: 'undo', texto: 'Desfazer repasse de ' + dt(r.data) + ' (' + din(r.valor) + ')', acao: function () { desfazer(v, r); } }); });
+      v.entradas.forEach(function (en) { itens.push({ icone: 'undo', texto: 'Estornar ' + (v.direto ? 'recebimento pelo cliente' : 'entrada') + ' de ' + dt(en.data) + ' (' + din(en.valor) + ')', acao: function () { FU.estornar(Q.recebimento(en.id)); } }); });
       itens.push({ icone: 'receipt_long', texto: 'Ver detalhes e histórico', acao: function () { FU.abrirGaveta('titulo', id); } });
       if (v.origem) itens.push({ icone: 'open_in_new', texto: 'Abrir o caso', acao: function () { abrirCaso(v.origem.id); } });
       NJ.abrirMenu(botao, itens);
