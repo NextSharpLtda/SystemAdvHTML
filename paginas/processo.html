@@ -197,11 +197,13 @@
             '<div class="nj-section-actions"><a class="nj-btn nj-btn--secondary" href="contrato.html?id=' + k.id + '&aba=contrato"><span class="material-icons">handshake</span>Registrar contrato no caso</a></div></div></div>';
     }
 
+    /* CPF/CNPJ do cliente do caso, para diferenciar homônimos nos seletores */
+    function docDoCaso(k) { var c = k && k.clienteId ? C.obter(k.clienteId) : null; return c ? C.docRotulo(c) + ' · ' : ''; }
     /* Combobox de caso (e de cliente, no "criar caso junto") */
     function comboCaso() {
       var k = P.caso(rascunho);
       if (k) {
-        return '<div class="nj-vinculo"><span class="material-icons">cases</span><div class="nj-vinculo-texto"><span><b>Caso ' + esc(k.numero) + '</b> · ' + esc(K.nomeCliente(k)) + '</span><small>' + esc(k.titulo) + '</small></div>' +
+        return '<div class="nj-vinculo"><span class="material-icons">cases</span><div class="nj-vinculo-texto"><span><b>Caso ' + esc(k.numero) + '</b> · ' + esc(K.nomeCliente(k)) + '</span><small>' + esc(docDoCaso(k)) + esc(k.titulo) + '</small></div>' +
           (novo && !casoFixo ? '<button class="nj-btn nj-btn--text" type="button" id="trocar-caso"><span class="material-icons">swap_horiz</span>Trocar</button>'
             : '<span class="material-icons nj-muted" data-tip="' + (novo ? 'Aberto pelo caso ' + esc(k.numero) + '. Para outro caso, use Novo processo ou abra pelo caso certo.' : 'O caso do processo não muda depois de salvo.') + '">lock</span>') + '</div>';
       }
@@ -212,7 +214,7 @@
           '<div class="nj-field" data-field="casoCliente" style="margin-top:12px' + (erros.casoCliente ? '' : '') + '">' +
             '<label class="nj-label" for="p-cliente">Cliente do caso</label>' +
             (cli || casoJunto.nomeNovo ? '<div class="nj-vinculo" style="background:var(--nj-surface)"><span class="material-icons">' + (cli ? 'person' : 'person_add') + '</span><div class="nj-vinculo-texto"><span>' +
-                esc(C.nomeProprio(cli ? cli.nome : casoJunto.nomeNovo)) + '</span>' + (cli ? '' : '<small>Cliente novo: será cadastrado só com o nome ao salvar.</small>') + '</div>' +
+                esc(C.nomeProprio(cli ? cli.nome : casoJunto.nomeNovo)) + '</span>' + (cli ? '<small>' + esc(C.docRotulo(cli)) + '</small>' : '<small>Cliente novo: será cadastrado só com o nome ao salvar.</small>') + '</div>' +
                 '<button class="nj-btn nj-btn--text" type="button" id="trocar-cliente"><span class="material-icons">swap_horiz</span>Trocar</button></div>'
               : '<div class="nj-combo"><div class="nj-input-wrap has-start"><span class="material-icons">person_search</span>' +
                 '<input class="nj-input" id="p-cliente" data-combo="cliente" autocomplete="off" placeholder="Digite o nome, CPF/CNPJ ou telefone" value="' + esc(combo.textoCliente) + '"></div>' +
@@ -235,7 +237,7 @@
       combo.aberto = 'caso'; caixa.classList.remove('nj-hidden');
       caixa.innerHTML = lista.map(function (k, i) {
         return '<button type="button" class="nj-combo-item' + (i === 0 ? ' is-active' : '') + '" data-escolher-caso="' + k.id + '" role="option">Caso ' + esc(k.numero) + ' · ' + esc(K.nomeCliente(k)) +
-          '<small>' + esc(k.titulo) + ' · ' + esc(K.SITUACOES[k.situacao].rotulo) + '</small></button>';
+          '<small>' + esc(docDoCaso(k)) + esc(k.titulo) + ' · ' + esc(K.SITUACOES[k.situacao].rotulo) + '</small></button>';
       }).join('') + (!lista.length ? '<div class="nj-combo-empty">Nenhum caso aberto encontrado.</div>' : '') +
         (novo ? '<button type="button" class="nj-combo-item nj-combo-novo" data-caso-junto role="option"><span class="material-icons">add_circle</span>' +
           '<span><span>Criar um caso novo junto com este processo</span><small>Para quando o cliente chegou já com o processo e ainda não há caso.</small></span></button>' : '');
@@ -254,10 +256,10 @@
           '<span><span>Cadastrar "<b>' + esc(nome) + '</b>" como novo cliente</span><small>Só com o nome, junto com o caso. O restante do cadastro pode ser completado depois.</small></span></button>' : '';
       caixa.innerHTML = lista.map(function (c, i) {
         return '<button type="button" class="nj-combo-item' + (i === 0 ? ' is-active' : '') + '" data-escolher-cliente="' + c.id + '" role="option">' + esc(C.nomeProprio(c.nome)) +
-          '<small>' + esc(C.tipoRotulo(c.tipo) + (C.documentoFmt(c) ? ' · ' + C.documentoFmt(c) : '')) + '</small></button>';
+          '<small>' + esc(C.docRotulo(c) + (C.telefonePrincipal(c) ? ' · ' + C.telefonePrincipal(c) : '')) + '</small></button>';
       }).join('') + inativos.map(function (c) {
         return '<div class="nj-combo-inativo" role="option" aria-disabled="true"><div><span>' + esc(C.nomeProprio(c.nome)) + '</span> <span class="nj-chip nj-chip--danger">Inativo</span>' +
-          '<small>Já cadastrado, mas inativo: reative o cliente para usar.</small></div>' +
+          '<small>' + esc(C.docRotulo(c)) + ' · Já cadastrado, mas inativo: reative o cliente para usar.</small></div>' +
           '<button type="button" class="nj-btn nj-btn--text" data-abrir-inativo="' + c.id + '"><span class="material-icons">open_in_new</span>Abrir cadastro</button></div>';
       }).join('') + novoItem + (!lista.length && !inativos.length && !novoItem ? '<div class="nj-combo-empty">Digite o nome do cliente.</div>' : '');
     }
@@ -416,6 +418,7 @@
         desenharDados(); NJ.toast('Corrija os campos destacados antes de salvar.', 'error');
         return Promise.resolve(null);
       }
+      /* CLI-13: só o nome é obrigatório; o CPF/CNPJ pode ser completado depois no cadastro do cliente (09/12/2026) */
       var criar = function () {
         var c = C.vazio(); c.nome = nome;
         var salvo = C.salvar(c);

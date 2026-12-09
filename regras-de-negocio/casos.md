@@ -199,7 +199,7 @@ Mensagens: "Escolha o cliente.", "Escolha o responsável.", "Descreva o serviço
 
 ### CON-30 — Cliente novo na hora
 - No campo Cliente, a busca filtra os clientes ativos enquanto digita. Se o nome não estiver na lista, aparece a opção
-  **"Cadastrar "Nome" como novo cliente"** (só com o nome — o único campo obrigatório do cliente, CLI).
+  **"Cadastrar "Nome" como novo cliente"** (só com o nome — o único campo obrigatório do cliente, CLI-13).
 - Se a pessoa não escolher nada e salvar com um nome digitado (3 letras ou mais), o cliente é **cadastrado automaticamente
   só com o nome** e o contrato fica ligado a ele. Aviso embaixo do campo antes de salvar.
 - Proteções contra duplicidade:

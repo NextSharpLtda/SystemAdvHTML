@@ -39,6 +39,9 @@
     receber: ['Honorários', 'Honorários de êxito', 'Honorários de sucumbência', 'Assessoria mensal', 'Reembolso de despesas', 'Valor do cliente (repasse)'],
     pagar: ['Aluguel', 'Custas', 'Software', 'Serviços', 'Despesas de processo']
   };
+  /* PRÉVIA 09/12/2026: lançamento feito direto no caso — natureza → grupo da origem (cores, agrupamento e Valores de clientes) */
+  var GRUPO_DA_NATUREZA = { 'Honorário contratual': 'contratual', 'Honorário de êxito': 'exito', 'Honorário sucumbencial': 'sucumbencia',
+    'Valor destinado ao cliente': 'cliente', 'Reembolso de despesas': 'reembolso' };
   /* Natureza do lançamento do caso → modalidade do título */
   var MODALIDADE_DA_NATUREZA = {
     'Honorário contratual': 'Honorários', 'Honorário de êxito': 'Honorários de êxito', 'Honorário contratual de êxito': 'Honorários de êxito',
@@ -491,14 +494,27 @@
     exigir(parcelas.length >= 1 && parcelas.length <= 120, 'Confira o valor a parcelar, a quantidade e o primeiro vencimento.');
     exigir(parcelas.every(function (p) { return p.valor > 0 && dataValida(p.vencimento); }), 'Informe valor positivo e vencimento válido em cada parcela.');
     var s = paraAlterar();
-    var modalidade = modalidadeEscolhida(s, d.modalidade, fluxo);
+    var natureza = String(d.natureza || '').trim();
+    var modalidade = modalidadeEscolhida(s, d.modalidade, fluxo) || MODALIDADE_DA_NATUREZA[natureza] || '';
     var c = { id: uid('CT'), fluxo: fluxo, descricao: descricao, pessoa: pessoa, clienteId: d.clienteId || null, criadaEm: hoje(), area: String(d.area || '').trim(),
       origemCadastro: parcelas.length === 1 ? 'Cadastro direto' : 'Gerador de parcelas', recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: modalidade };
+    if (natureza && fluxo === 'receber') {                     /* tipo de lançamento (no caso ou direto no financeiro, 09/12/2026) */
+      c.natureza = natureza;
+      c.tipoValor = natureza === 'Valor destinado ao cliente' ? 'terceiros' : 'receita';
+    }
+    if (d.origem) {                                             /* PRÉVIA: conta ligada a um caso (e, opcionalmente, a um processo dele) */
+      var o = copia(d.origem); o.grupo = GRUPO_DA_NATUREZA[natureza] || 'outros';
+      var rotuloCaso = String(o.descricao || ('Caso ' + o.id)).split(' · ')[0];
+      c.origem = o; c.origemCadastro = 'Caso'; c.natureza = natureza || 'Outros';
+      c.tipoValor = natureza === 'Valor destinado ao cliente' ? 'terceiros' : 'receita';
+      if (c.descricao.indexOf(' · ' + rotuloCaso) < 0) c.descricao += ' · ' + rotuloCaso;
+    }
     s.contas.push(c);
     var total = parcelas.reduce(function (a, p) { return a + centavos(p.valor); }, 0) / 100;
     evento(s, 'Conta criada', descricao + ' · ' + parcelas.length + ' título(s) · ' + din(total), { contaId: c.id });
     parcelas.forEach(function (p, i) {
       var t = { id: uid('T'), contaId: c.id, numero: i + 1, valor: p.valor, vencimento: p.vencimento, modalidade: modalidade, cancelado: false };
+      if (c.tipoValor === 'terceiros') t.recebedor = d.recebedor === 'cliente' ? 'cliente' : 'escritorio';
       s.titulos.push(t);
       evento(s, 'Título criado', din(t.valor) + ' · Vencimento ' + dt(t.vencimento), escopoTitulo(t));
     });
@@ -634,7 +650,11 @@
     var c = { id: uid('CT'), fluxo: r.fluxo || 'receber', descricao: termos.descricao, pessoa: r.pessoa, clienteId: r.clienteId || null, criadaEm: hoje(),
       origemCadastro: origemCadastro, recorrenciaId: r.id, ocorrenciaChave: item ? item.chave : null };
     c.area = r.area || '';
-    if (r.origem) { c.origem = copia(r.origem); c.natureza = r.natureza; c.tipoValor = 'receita'; }
+    if (r.origem) {
+      c.origem = copia(r.origem); c.natureza = r.natureza; c.tipoValor = 'receita';
+      var rot = String(r.origem.descricao || '').split(' · ')[0];                    /* PRÉVIA: nome com o caso, como as demais contas do caso */
+      if (rot && /^Caso /.test(rot) && c.descricao.indexOf(' · ' + rot) < 0) c.descricao += ' · ' + rot;
+    }
     if (item) c.ocorrenciaVencimento = item.venc; else c.vencimentoManual = venc;
     var t = { id: uid('T'), contaId: c.id, numero: 1, valor: Number(termos.valor), vencimento: venc, modalidade: termos.modalidade || '', cancelado: false };
     s.contas.push(c); s.titulos.push(t);
@@ -675,6 +695,7 @@
       periodicidade: d.periodicidade, encerradaEm: '', motivoEncerramento: '', encerramentoProgramado: '', criadaEm: hoje(),
       descricao: base.descricao, valor: base.valor, modalidade: modalidadeEscolhida(s, d.modalidade, fluxo), proximaRevisao: base.proximaRevisao, terminoVigencia: base.terminoVigencia,
       area: String(d.area || '').trim() };
+    if (d.origem) { r.origem = copia(d.origem); r.origem.grupo = GRUPO_DA_NATUREZA[d.natureza] || (d.natureza ? 'outros' : 'contratual'); r.natureza = d.natureza || 'Honorário contratual'; }   /* PRÉVIA: recorrência do caso */
     s.recorrencias.push(r);
     evento(s, 'Recorrência criada', r.periodicidade + ' · ' + din(r.valor) + ' · Primeiro vencimento ' + dt(r.primeiroVencimento), { recorrenciaId: r.id });
     escolhidas.forEach(function (e) {

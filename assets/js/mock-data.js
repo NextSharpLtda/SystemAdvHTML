@@ -80,7 +80,7 @@
     /* 15 clientes. Alguns nomes estão gravados em MAIÚSCULAS ou minúsculas de
        propósito, para mostrar a exibição em "Título Próprio" (CLI-04). */
     clientes: [
-      c({ id: 1, nome: 'Felipe Willian Fabrim Andrade', criadoEm: '2026-12-02T10:28:00' }),
+      c({ id: 1, documento: '31728459079', nome: 'Felipe Willian Fabrim Andrade', criadoEm: '2026-12-02T10:28:00' }),
       c({ id: 2, nome: 'Mariana Duarte Lopes', documento: '38291047669', dataNascimento: '1988-07-14',
           receita: { tipo: 'cpf', situacao: 'Regular', consultadoEm: '2026-03-10T14:31:00' }, celular: '11987452310', email: 'mariana.lopes@email.com.br',
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '1578', complemento: 'Apto 52', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP',
@@ -104,7 +104,7 @@
       c({ id: 4, nome: 'José Roberto Nogueira', documento: '04718293588', celular: '21998127744', criadoEm: '2026-05-14T15:47:00' }),
       c({ id: 5, tipo: 'PJ', nome: 'Padaria Estrela do Bairro ME', documento: '30872115000137', simples: true, telefone: '1932564400', status: 'inativo',
           observacoes: 'Encerrou as atividades em agosto/2026.', criadoEm: '2025-11-03T11:00:00' }),
-      c({ id: 6, nome: 'ana beatriz cavalcanti', celular: '81991230087', email: 'ana.cavalcanti@gmail.com', criadoEm: '2026-06-01T08:55:00' }),
+      c({ id: 6, documento: '62814093703', nome: 'ana beatriz cavalcanti', celular: '81991230087', email: 'ana.cavalcanti@gmail.com', criadoEm: '2026-06-01T08:55:00' }),
       c({ id: 7, nome: 'GUILHERME IMMICH', documento: '10233345264', celular: '11978652213', status: 'inativo', criadoEm: '2025-09-19T17:30:00' }),
       c({ id: 8, nome: 'Carla Regina Menezes', documento: '61530288452', celular: '41997215668', email: 'carla.menezes@outlook.com',
           cep: '80020310', logradouro: 'Rua XV de Novembro', numero: '320', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR', criadoEm: '2026-07-08T13:12:00' }),
@@ -112,7 +112,7 @@
       c({ id: 10, nome: 'JOÃO PEDRO DE ALMEIDA', documento: '29384756164', celular: '31988112045', rg: 'MG-18.402.775', reservista: '310004875921', passaporte: 'FX482915',
           cep: '30130010', logradouro: 'Praça Sete de Setembro', numero: 'S/N', complemento: 'Sala 4', bairro: 'Centro', cidade: 'Belo Horizonte', uf: 'MG', criadoEm: '2026-08-25T16:03:00' }),
       c({ id: 11, tipo: 'PJ', nome: 'Clínica Odontológica Sorriso Pleno Ltda', fantasia: 'Sorriso Pleno', documento: '21477380000120', simples: true, celular: '11954003322', email: 'contato@sorrisopleno.com.br', criadoEm: '2026-09-30T09:25:00' }),
-      c({ id: 12, nome: 'Fernanda Oliveira de Souza', celular: '11991827364', email: 'fe.souza@yahoo.com.br', criadoEm: '2026-10-12T14:18:00' }),
+      c({ id: 12, documento: '40593817214', nome: 'Fernanda Oliveira de Souza', celular: '11991827364', email: 'fe.souza@yahoo.com.br', criadoEm: '2026-10-12T14:18:00' }),
       c({ id: 13, nome: 'Marcos Vinícius Teixeira', documento: '72819364004', telefone: '1145871230', criadoEm: '2026-10-28T11:44:00' }),
       c({ id: 14, nome: 'Rosângela Aparecida dos Santos', documento: '84720193307', celular: '19996541122', email: 'rosangela.santos@email.com', criadoEm: '2026-11-06T15:50:00' }),
       c({ id: 15, tipo: 'PJ', nome: 'Tech Nova Soluções em Software Eireli', documento: '33918274000113', email: 'adm@technova.com.br', criadoEm: '2026-11-29T10:05:00' })
