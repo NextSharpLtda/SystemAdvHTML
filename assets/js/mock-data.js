@@ -38,17 +38,15 @@
     /* Um usuário de exemplo para cada perfil (ACE-01).
        O seletor "Perfil" no topo escolhe qual deles está "logado". */
     usuarios: {
-      administrador: { nome: 'Dra. Camila Ferreira',  iniciais: 'CF', cargo: 'Sócia · OAB/SP 284.517' },
-      advogado:      { nome: 'Dr. Rafael Monteiro',   iniciais: 'RM', cargo: 'Advogado · OAB/SP 412.906' },
-      estagiario:    { nome: 'Lucas Pereira Antunes', iniciais: 'LP', cargo: 'Estagiário de Direito' }
+      administrador: { nome: 'João Marchioro', iniciais: 'JM', cargo: 'Sócio · OAB/SP 284.517' },
+      advogado:      { nome: 'Ivo Neto',       iniciais: 'IN', cargo: 'Advogado · OAB/SP 412.906' },
+      estagiario:    { nome: 'Carlos Eduardo', iniciais: 'CE', cargo: 'Estagiário de Direito' }
     },
-    /* CON-40: advogados do escritório (quem pode ser responsável por caso e processo) */
+    /* CON-40: pessoas do escritório que podem ser responsáveis por caso e processo (todos os usuários) */
     equipe: [
-      { nome: 'Dra. Camila Ferreira', cargo: 'Sócia' },
-      { nome: 'Dr. Rafael Monteiro', cargo: 'Advogado' },
-      { nome: 'Dra. Beatriz Santos', cargo: 'Advogada' },
-      { nome: 'Dr. Henrique Lima', cargo: 'Advogado' },
-      { nome: 'Dra. Juliana Prado', cargo: 'Advogada' }
+      { nome: 'João Marchioro', cargo: 'Sócio' },
+      { nome: 'Ivo Neto', cargo: 'Advogado' },
+      { nome: 'Carlos Eduardo', cargo: 'Estagiário' }
     ],
 
     notificacoes: [
@@ -92,14 +90,14 @@
             { id: 'p1', tipo: 'pasta', nome: 'Pessoais', paiId: null, criadoEm: '2026-03-10T14:40:00' },
             { id: 'p2', tipo: 'pasta', nome: 'Processo trabalhista', paiId: null, criadoEm: '2026-04-02T09:15:00' },
             { id: 'p3', tipo: 'pasta', nome: 'Comprovantes', paiId: 'p1', criadoEm: '2026-03-10T14:42:00' },
-            { id: 'a1', tipo: 'arquivo', nome: 'RG frente.png', paiId: 'p1', tamanho: 535654, enviadoEm: '2026-03-10T14:45:00', enviadoPor: 'Dra. Camila Ferreira' },
-            { id: 'a2', tipo: 'arquivo', nome: 'RG verso.png', paiId: 'p1', tamanho: 594125, enviadoEm: '2026-03-10T14:45:00', enviadoPor: 'Dra. Camila Ferreira' },
-            { id: 'a3', tipo: 'arquivo', nome: 'CPF.pdf', paiId: 'p1', tamanho: 182300, enviadoEm: '2026-03-10T14:46:00', enviadoPor: 'Dra. Camila Ferreira' },
-            { id: 'a4', tipo: 'arquivo', nome: 'Comprovante de residência nov-2026.pdf', paiId: 'p3', tamanho: 248911, enviadoEm: '2026-11-18T10:02:00', enviadoPor: 'Lucas Pereira Antunes' },
-            { id: 'a5', tipo: 'arquivo', nome: 'Procuração assinada.pdf', paiId: null, tamanho: 412778, enviadoEm: '2026-03-12T16:20:00', enviadoPor: 'Dr. Rafael Monteiro' },
-            { id: 'a6', tipo: 'arquivo', nome: 'Contrato de honorários.pdf', paiId: null, tamanho: 301455, enviadoEm: '2026-03-12T16:21:00', enviadoPor: 'Dr. Rafael Monteiro' },
-            { id: 'a7', tipo: 'arquivo', nome: 'Holerites 2025.xlsx', paiId: 'p2', tamanho: 88420, enviadoEm: '2026-04-02T09:20:00', enviadoPor: 'Dr. Rafael Monteiro' },
-            { id: 'a8', tipo: 'arquivo', nome: 'Petição inicial - rascunho.docx', paiId: 'p2', tamanho: 64210, enviadoEm: '2026-04-09T18:05:00', enviadoPor: 'Dr. Rafael Monteiro' }
+            { id: 'a1', tipo: 'arquivo', nome: 'RG frente.png', paiId: 'p1', tamanho: 535654, enviadoEm: '2026-03-10T14:45:00', enviadoPor: 'João Marchioro' },
+            { id: 'a2', tipo: 'arquivo', nome: 'RG verso.png', paiId: 'p1', tamanho: 594125, enviadoEm: '2026-03-10T14:45:00', enviadoPor: 'João Marchioro' },
+            { id: 'a3', tipo: 'arquivo', nome: 'CPF.pdf', paiId: 'p1', tamanho: 182300, enviadoEm: '2026-03-10T14:46:00', enviadoPor: 'João Marchioro' },
+            { id: 'a4', tipo: 'arquivo', nome: 'Comprovante de residência nov-2026.pdf', paiId: 'p3', tamanho: 248911, enviadoEm: '2026-11-18T10:02:00', enviadoPor: 'Carlos Eduardo' },
+            { id: 'a5', tipo: 'arquivo', nome: 'Procuração assinada.pdf', paiId: null, tamanho: 412778, enviadoEm: '2026-03-12T16:20:00', enviadoPor: 'Ivo Neto' },
+            { id: 'a6', tipo: 'arquivo', nome: 'Contrato de honorários.pdf', paiId: null, tamanho: 301455, enviadoEm: '2026-03-12T16:21:00', enviadoPor: 'Ivo Neto' },
+            { id: 'a7', tipo: 'arquivo', nome: 'Holerites 2025.xlsx', paiId: 'p2', tamanho: 88420, enviadoEm: '2026-04-02T09:20:00', enviadoPor: 'Ivo Neto' },
+            { id: 'a8', tipo: 'arquivo', nome: 'Petição inicial - rascunho.docx', paiId: 'p2', tamanho: 64210, enviadoEm: '2026-04-09T18:05:00', enviadoPor: 'Ivo Neto' }
           ] }),
       c({ id: 3, tipo: 'PJ', nome: 'Transportes Vale Verde Ltda.', fantasia: 'Vale Verde Log', documento: '12456789000179', telefone: '1133458821', email: 'financeiro@valeverde.com.br',
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '900', complemento: 'Conj. 112', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP', criadoEm: '2026-01-22T09:10:00' }),
@@ -126,7 +124,7 @@
      As contas nascem aqui só para o protótipo ter histórico; depois disso,
      contratos só criam/consultam/cancelam contas pela financeiro-api.js.
      ====================================================================== */
-  var CAMILA = 'Dra. Camila Ferreira', RAFAEL = 'Dr. Rafael Monteiro', LUCAS = 'Lucas Pereira Antunes';
+  var CAMILA = 'João Marchioro', RAFAEL = 'Ivo Neto', LUCAS = 'Carlos Eduardo';
 
   function somaMeses(iso, n, dia) {
     var p = iso.split('-').map(Number), y = p[0], m = p[1] - 1 + n;
@@ -406,12 +404,12 @@
 
   /* CON-36 a CON-38: descrição, outros envolvidos e etiquetas de alguns casos */
   function extras(id, o) { var x = K.filter(function (c) { return c.id === id; })[0]; if (x) Object.keys(o).forEach(function (k2) { x[k2] = o[k2]; }); }
-  extras(5, { responsaveis: [RAFAEL, 'Dra. Beatriz Santos'], prioridade: 'alta', descricao: 'Trabalhou 4 anos como operadora de produção, com horas extras habituais sem pagamento. Demitida sem justa causa em jan/2026; verbas rescisórias pagas a menor.',
+  extras(5, { responsaveis: [RAFAEL, 'Carlos Eduardo'], prioridade: 'alta', descricao: 'Trabalhou 4 anos como operadora de produção, com horas extras habituais sem pagamento. Demitida sem justa causa em jan/2026; verbas rescisórias pagas a menor.',
     envolvidos: [{ nome: 'Metalúrgica Paulista S/A', qualificacao: 'Parte contrária' }, { nome: 'Roberta Alves (ex-colega)', qualificacao: 'Testemunha' }], etiquetas: ['Audiência jan/2027'] });
   extras(7, { descricao: '25 anos como operador de prensa, exposto a ruído acima do limite. Primeiro o pedido no INSS; se negar, ação na Justiça Federal.',
-    observacoes: 'Cliente tem os PPPs de duas das três empresas. Falta o da Metalúrgica Campinas.', envolvidos: [{ nome: 'INSS', qualificacao: 'Parte contrária' }], etiquetas: ['INSS', 'Indicação do Sindicato'], responsaveis: [CAMILA, 'Dr. Henrique Lima'], prioridade: 'urgente' });
+    observacoes: 'Cliente tem os PPPs de duas das três empresas. Falta o da Metalúrgica Campinas.', envolvidos: [{ nome: 'INSS', qualificacao: 'Parte contrária' }], etiquetas: ['INSS', 'Indicação do Sindicato'], responsaveis: [CAMILA, 'Ivo Neto'], prioridade: 'urgente' });
   extras(8, { envolvidos: [{ nome: 'Paulo Henrique Menezes', qualificacao: 'Cônjuge' }] });
-  extras(9, { responsaveis: [CAMILA, 'Dra. Juliana Prado'], envolvidos: [{ nome: 'Estado do Rio Grande do Sul', qualificacao: 'Parte contrária' }] });
+  extras(9, { responsaveis: [CAMILA, 'Carlos Eduardo'], envolvidos: [{ nome: 'Estado do Rio Grande do Sul', qualificacao: 'Parte contrária' }] });
 
   /* ---------- Processos (PRO-xx): sempre dentro de um caso ---------- */
   function proc(o) {
@@ -430,7 +428,7 @@
     proc({ id: 2, casoId: 7, tipo: 'extrajudicial', titulo: 'Pedido de aposentadoria especial no INSS', clienteQualificacao: 'Requerente', responsavel: CAMILA,
       orgao: 'INSS · Agência Campinas Centro', acao: 'Requerimento administrativo', objeto: 'Aposentadoria especial (25 anos de exposição a ruído).',
       distribuidoEm: '2026-12-01', criadoEm: '2026-12-01T10:00:00', etiquetas: ['INSS'] }),
-    proc({ id: 3, casoId: 7, titulo: 'Ação de aposentadoria especial (se o INSS negar)', clienteQualificacao: 'Autor', responsaveis: [CAMILA, 'Dr. Henrique Lima'], responsavel: CAMILA,
+    proc({ id: 3, casoId: 7, titulo: 'Ação de aposentadoria especial (se o INSS negar)', clienteQualificacao: 'Autor', responsaveis: [CAMILA, 'Ivo Neto'], responsavel: CAMILA,
       envolvidos: [{ nome: 'INSS', qualificacao: 'Réu' }], vara: 'Vara Federal', foro: 'Justiça Federal · Subseção de Campinas', acao: 'Procedimento comum',
       observacoes: 'Ainda não distribuída: aguarda a resposta do pedido administrativo.', criadoEm: '2026-12-01T10:05:00' }),
     proc({ id: 4, casoId: 8, tipo: 'extrajudicial', titulo: 'Escritura de divórcio consensual com partilha', clienteQualificacao: 'Requerente', responsavel: RAFAEL,
@@ -458,7 +456,7 @@
      abertura (e depois de "Restaurar dados de exemplo"). As contas dos casos vêm de "contasReceber" acima. */
   window.NJ_MOCK.financeiroExemplo = function (h) {
     var hoje = h.hoje, ev = [], contas = [], titulos = [], recebimentos = [], recorrencias = [];
-    var CAMILA_ = 'Dra. Camila Ferreira';
+    var CAMILA_ = 'João Marchioro';
     function venc(mes, dia) { return h.diaNoMes(h.somarMeses(h.primeiroDoMes(hoje), mes), dia || 10); }
     function em(data, hora) { return (data > hoje ? hoje : data) + 'T' + (hora || '10:00:00'); }
     function evt(acao, detalhe, escopo, quando) { var e = { id: 'EV-EX' + (ev.length + 1), em: quando, acao: acao, detalhe: detalhe, por: CAMILA_ }; Object.keys(escopo).forEach(function (k) { e[k] = escopo[k]; }); ev.push(e); }

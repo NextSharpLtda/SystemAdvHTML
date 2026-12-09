@@ -1118,3 +1118,28 @@ button.nj-linha:hover { background: var(--nj-hover); }
 
 /* CLI-13: aviso (âmbar) que não bloqueia, ex.: dígito verificador do CPF/CNPJ */
 .nj-field-warn { font-size: 12px; color: var(--nj-warning-solid); }
+
+/* FIN-43: Valores de clientes — calendário do mês */
+.nj-vc-barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 24px 0 12px; }
+.nj-vc-mes { font-size: 18px; font-weight: 600; margin: 0 4px; min-width: 190px; text-align: center; }
+.nj-vc-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--nj-text-secondary); }
+.nj-vc-pt { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: -6px; }
+.nj-vc-pt.is-info { background: var(--nj-info); } .nj-vc-pt.is-warning { background: var(--nj-warning-solid); }
+.nj-vc-pt.is-success { background: var(--nj-success); } .nj-vc-pt.is-danger { background: var(--nj-danger); }
+.nj-vc-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--nj-border); border-radius: 10px; overflow: hidden; background: var(--nj-canvas); }
+.nj-vc-sem { padding: 8px; font-size: 12px; font-weight: 600; color: var(--nj-text-secondary); text-align: center; background: var(--nj-subtle); border-bottom: 1px solid var(--nj-border); }
+.nj-vc-dia { min-height: 92px; padding: 6px; border-right: 1px solid var(--nj-border); border-bottom: 1px solid var(--nj-border); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nj-vc-dia:nth-child(7n) { border-right: 0; }
+.nj-vc-dia.is-fora { background: var(--nj-subtle); }
+.nj-vc-dia.tem-itens { cursor: pointer; }
+.nj-vc-dia.tem-itens:hover { background: var(--nj-hover); }
+.nj-vc-dia.is-sel { box-shadow: inset 0 0 0 2px var(--nj-primary); }
+.nj-vc-num { font-size: 12px; color: var(--nj-text-secondary); }
+.nj-vc-dia.is-hoje .nj-vc-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--nj-primary); color: #fff; font-weight: 600; }
+.nj-vc-item { display: block; font-size: 11px; line-height: 1.3; padding: 2px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid; }
+.nj-vc-item.is-info { background: var(--nj-info-bg); border-color: var(--nj-info); }
+.nj-vc-item.is-warning { background: var(--nj-warning-bg); border-color: var(--nj-warning-solid); }
+.nj-vc-item.is-success { background: var(--nj-success-bg); border-color: var(--nj-success); }
+.nj-vc-item.is-danger { background: var(--nj-danger-bg); border-color: var(--nj-danger); }
+.nj-vc-mais { font-size: 11px; color: var(--nj-text-secondary); padding-left: 6px; }
+@media (max-width: 719.98px) { .nj-vc-dia { min-height: 64px; } .nj-vc-item b { display: none; } }

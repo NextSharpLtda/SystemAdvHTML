@@ -399,7 +399,7 @@ O arquivo do contrato assinado não pode ser excluído (nem a pasta que o conté
 - [x] Data da assinatura: campo opcional com a data real (08/12/2026).
 - [x] Recorrente: o caso só manda os dados e o Financeiro gera as cobranças (CON-08, 08/12/2026).
 - [x] Envio ao financeiro **não** exige contrato (08/12/2026).
-- [ ] Valor do cliente vai ao financeiro como valor de terceiros?
+- [x] Valor do cliente vai ao financeiro como valor de terceiros e é acompanhado em Financeiro › Valores de clientes (FIN-43, 09/12/2026).
 - [ ] Os itens marcados com **[validar]** acima.
 
 ### CON-44 — Cadastro de nova área jurídica no caso
