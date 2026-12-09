@@ -67,6 +67,11 @@ do escritório e **não faz cálculo automático** (não divide honorários nem 
   histórico, abrir o caso.
 - **Totais (somas simples do que foi registrado):** Em caixa a repassar (todos os meses), Previsto no mês, Entrou no mês, Repassado no mês.
   Abaixo da lista do mês, os valores **ainda a repassar de outros meses**.
+- **Só visualização fora desta tela (09/12/2026):** em Contas a receber (listas, gaveta da conta e do título) e na aba do caso, o valor do
+  cliente aparece **só para consulta** — sem registrar recebimento, editar, desconto, adicionar título, alterar modalidade, cancelar ou
+  estornar. A gaveta mostra o aviso "Valor do cliente: só visualização" com o atalho **Abrir Valores de clientes** e lista os repasses.
+  Entrada, repasse, desfazer repasse e **estornar entrada** ficam só no ⋮ da linha em Valores de clientes. Corrigir o lançamento em si
+  (valores, parcelas, cancelar) continua no caso (Honorários e financeiro › Cancelar lançamento).
 - **Travas para não desencontrar:** não dá para estornar a entrada nem cancelar o valor se já houver repasse registrado — desfaça o repasse antes.
 - Tudo fica na auditoria do título ("Repasse ao cliente registrado/desfeito"). Futuro: conferir entradas e repasses pelo extrato
   bancário (Open Finance).

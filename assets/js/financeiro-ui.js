@@ -587,6 +587,14 @@
       '<button class="nj-icon-btn" type="button" data-g-fechar aria-label="Fechar" data-tip="Fechar"><span class="material-icons">close</span></button></div>';
   }
   function botao(texto, attrs, icone, tipo) { return '<button class="nj-btn ' + (tipo || 'nj-btn--secondary') + '" type="button" ' + attrs + '>' + (icone ? '<span class="material-icons">' + icone + '</span>' : '') + texto + '</button>'; }
+  /* FIN-43 (09/12/2026): valor do cliente ("terceiros") é só VISUALIZAÇÃO aqui; entrada e repasse são feitos em Valores de clientes */
+  function deTerceiros(c) { return !!c && c.tipoValor === 'terceiros'; }
+  function avisoTerceiros() {
+    var naPropria = /valores-clientes\.html/.test(location.pathname);
+    return '<div class="nj-strip nj-strip--info" data-regra="FIN-43" style="margin:0 0 12px"><span class="material-icons">visibility</span><div style="flex:1">' +
+      '<b>Valor do cliente: só visualização.</b> Para registrar quando o dinheiro entrou ou foi repassado, use ' + (naPropria ? 'o menu ⋮ da linha em <b>Valores de clientes</b>.' :
+      '<b>Financeiro › Valores de clientes</b>.<div class="nj-section-actions" style="margin-top:8px">' + botao('Abrir Valores de clientes', 'data-g-valores', 'event_available', 'nj-btn--secondary nj-btn--sm') + '</div>') + '</div></div>';
+  }
   function desenharGaveta() {
     var topo = gaveta.pilha[gaveta.pilha.length - 1]; if (!topo) return;
     var html = topo.tipo === 'conta' ? gavetaConta(topo.id) : topo.tipo === 'titulo' ? gavetaTitulo(topo.id) : gavetaRecorrencia(topo.id);
@@ -595,15 +603,15 @@
   }
   function gavetaConta(id) {
     var c = Q.conta(id); if (!c) return '';
-    var L = lexDaConta(c), cancelada = Q.contaCancelada(c), ts = Q.titulosDa(c), sit = Q.situacaoConta(c);
-    var corpo = gaveta.aba === 'auditoria' ? linhaTempo('conta', id) :
+    var L = lexDaConta(c), cancelada = Q.contaCancelada(c), ts = Q.titulosDa(c), sit = Q.situacaoConta(c), terc = deTerceiros(c);
+    var corpo = gaveta.aba === 'auditoria' ? linhaTempo('conta', id) : (terc ? avisoTerceiros() : '') +
       '<div class="nj-row" style="margin-bottom:12px">' + chip(sit) + (c.tipoValor === 'terceiros' ? '<span class="nj-chip" data-tip="Não entra como receita do escritório.">Valor de terceiros</span>' : '') +
         (c.recorrenciaId ? '<span class="nj-chip"><span class="material-icons" style="font-size:14px">autorenew</span>Recorrente</span>' : '') + '</div>' +
       '<div class="nj-metricas" data-regra="FIN-13">' + metrica('Total ativo', din(Q.totalAtivo(c))) + metrica(L.recebido, din(Q.recebidoConta(c)), 'nj-text-success') + metrica('Saldo', din(Q.saldoConta(c))) + '</div>' +
       '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa || '—')) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) + ro('Área jurídica', esc(c.area || '')) +
         (c.origem ? ro('Origem', esc(c.origem.descricao || c.origem.tipo)) : '') + '</div>' +
       '<div class="nj-fin-secao"><span class="nj-form-section">Títulos da conta (' + ts.length + ')</span>' +
-        (cancelada ? '' : botao('Adicionar título', 'data-g-acao="add-titulo"', 'add', 'nj-btn--text')) + '</div>' +
+        (cancelada || terc ? '' : botao('Adicionar título', 'data-g-acao="add-titulo"', 'add', 'nj-btn--text')) + '</div>' +
       '<div class="nj-linhas" data-regra="FIN-12">' + ts.map(function (t) {
         var ult = Q.ultimoRecebimento([t]);
         return '<button class="nj-linha" type="button" data-g-abrir="titulo:' + esc(t.id) + '"><div class="nj-linha-principal"><b>' + (ts.length > 1 ? 'Parcela ' + t.numero + ' · ' : '') + 'Vence ' + dt(t.vencimento) + '</b>' +
@@ -612,17 +620,18 @@
       }).join('') + '</div>' +
       (c.recorrenciaId ? '<div class="nj-fin-secao"><span class="nj-form-section">Origem recorrente</span></div>' + botao('Abrir regra de recorrência', 'data-g-abrir="recorrencia:' + esc(c.recorrenciaId) + '"', 'autorenew') : '') +
       (c.origem && c.origem.tipo === 'Caso' ? '<div class="nj-fin-secao"><span class="nj-form-section">Caso de origem</span></div>' +
-        '<p class="nj-field-help" style="margin:0 0 8px">Lançada pelo caso. Ajustes de parcela podem ser feitos aqui ou na aba Financeiro do caso.</p>' +
+        '<p class="nj-field-help" style="margin:0 0 8px">' + (terc ? 'Lançada pelo caso (Valor do cliente). Correção do lançamento: no caso, em Honorários e financeiro.' : 'Lançada pelo caso. Ajustes de parcela podem ser feitos aqui ou na aba Financeiro do caso.') + '</p>' +
         botao('Abrir o caso', 'data-g-caso="' + esc(c.origem.id) + '"', 'open_in_new') : '');
     return cabecalho('Conta ' + (c.fluxo === 'pagar' ? 'a pagar' : 'a receber'), c.descricao, esc(c.id) + (c.pessoa ? ' · ' + esc(c.pessoa) : '')) +
-      (cancelada ? '' : '<div class="nj-gaveta-acoes">' + botao('Alterar modalidade', 'data-g-acao="modalidade"', 'sell') + '<span class="nj-spacer"></span>' +
+      (cancelada || terc ? '' : '<div class="nj-gaveta-acoes">' + botao('Alterar modalidade', 'data-g-acao="modalidade"', 'sell') + '<span class="nj-spacer"></span>' +
         botao('Cancelar conta', 'data-g-acao="cancelar-conta"', 'block', 'nj-btn--danger') + '</div>') +
       abas([['resumo', 'Resumo']]) + '<div class="nj-gaveta-corpo">' + corpo + '</div>';
   }
   function gavetaTitulo(id) {
     var t = Q.titulo(id); if (!t) return '';
-    var c = Q.conta(t.contaId), L = lexDaConta(c), sd = Q.saldo(t), pgs = Q.recebimentosDo(t).slice().reverse();
-    var corpo = gaveta.aba === 'auditoria' ? linhaTempo('titulo', id) :
+    var c = Q.conta(t.contaId), L = lexDaConta(c), sd = Q.saldo(t), pgs = Q.recebimentosDo(t).slice().reverse(), terc = deTerceiros(c);
+    var reps = (t.repasses || []).slice().reverse();
+    var corpo = gaveta.aba === 'auditoria' ? linhaTempo('titulo', id) : (terc ? avisoTerceiros() : '') +
       '<div class="nj-row" style="margin-bottom:12px">' + chip(Q.situacaoTitulo(t)) + (t.modalidade ? '<span class="nj-chip">' + esc(t.modalidade) + '</span>' : '') +
         (t.recebedor === 'cliente' ? '<span class="nj-chip">Recebedor: cliente</span>' : '') + '</div>' +
       '<div class="nj-metricas">' + metrica('Valor do título', din(t.valor)) + metrica(L.recebido, din(Q.recebido(t)), 'nj-text-success') + metrica('Saldo', din(sd), sd > 0 && t.vencimento < F.hoje() ? 'nj-text-danger' : '') + '</div>' +
@@ -633,10 +642,16 @@
         return '<div class="nj-linha' + (pg.estorno ? ' is-estornada' : '') + '"><div><div class="nj-linha-principal"><b>' + din(pg.valor) + '</b> em ' + dt(pg.data) + (pg.forma ? ' · ' + esc(pg.forma) : '') + '</div>' +
           '<div class="nj-cell-sub">' + esc(pg.id) + (pg.por ? ' · lançado por ' + esc(pg.por) + ' em ' + NJ.fmt.dataHora(pg.em) : '') + '</div>' +
           (pg.estorno ? '<div class="nj-cell-sub">Estornado em ' + dt(pg.estorno.data) + (pg.estorno.por ? ' por ' + esc(pg.estorno.por) : '') + ' · ' + esc(pg.estorno.motivo) + '</div>' : '') + '</div>' +
-          '<div class="nj-linha-dir">' + (pg.estorno ? '<span class="nj-chip">Estornado</span>' : (t.cancelado ? '' : botao('Estornar', 'data-g-estornar="' + esc(pg.id) + '"', 'undo', 'nj-btn--text'))) + '</div></div>';
+          '<div class="nj-linha-dir">' + (pg.estorno ? '<span class="nj-chip">Estornado</span>' : (t.cancelado || terc ? '' : botao('Estornar', 'data-g-estornar="' + esc(pg.id) + '"', 'undo', 'nj-btn--text'))) + '</div></div>';
       }).join('') + '</div>' : '<p class="nj-field-help">Nenhum ' + L.palavra.toLowerCase() + ' registrado.</p>') +
-      '<p class="nj-field-help" style="margin-top:16px">No MVP, o ' + L.palavra.toLowerCase() + ' é limitado ao saldo do título. Excedentes, créditos e devoluções ficam fora do escopo inicial.</p>';
-    var acoes = t.cancelado ? '' : '<div class="nj-gaveta-acoes">' + (sd > 0 ? botao(L.registrar, 'data-g-acao="receber"', 'payments', 'nj-btn--primary') : '') +
+      (terc && t.recebedor !== 'cliente' ? '<div class="nj-fin-secao"><span class="nj-form-section">Repasses ao cliente</span></div>' + (reps.length ? '<div class="nj-linhas">' + reps.map(function (r) {
+          return '<div class="nj-linha' + (r.desfeito ? ' is-estornada' : '') + '"><div><div class="nj-linha-principal"><b>' + din(r.valor) + '</b> em ' + dt(r.data) + (r.forma ? ' · ' + esc(r.forma) : '') + '</div>' +
+            '<div class="nj-cell-sub">' + esc(r.id) + (r.obs ? ' · ' + esc(r.obs) : '') + (r.por ? ' · lançado por ' + esc(r.por) : '') + '</div>' +
+            (r.desfeito ? '<div class="nj-cell-sub">Desfeito · ' + esc(r.desfeito.motivo) + '</div>' : '') + '</div>' +
+            '<div class="nj-linha-dir">' + (r.desfeito ? '<span class="nj-chip">Desfeito</span>' : '') + '</div></div>';
+        }).join('') + '</div>' : '<p class="nj-field-help">Nenhum repasse registrado.</p>') : '') +
+      (terc ? '' : '<p class="nj-field-help" style="margin-top:16px">No MVP, o ' + L.palavra.toLowerCase() + ' é limitado ao saldo do título. Excedentes, créditos e devoluções ficam fora do escopo inicial.</p>');
+    var acoes = t.cancelado || terc ? '' : '<div class="nj-gaveta-acoes">' + (sd > 0 ? botao(L.registrar, 'data-g-acao="receber"', 'payments', 'nj-btn--primary') : '') +
       botao('Editar', 'data-g-acao="editar"', 'edit') + botao('Desconto', 'data-g-acao="desconto"', 'percent') + '<span class="nj-spacer"></span>' +
       botao('Cancelar título', 'data-g-acao="cancelar-titulo"', 'block', 'nj-btn--danger') + '</div>';
     var n = Q.titulosDa(c).length;
@@ -684,10 +699,12 @@
     var ab = e.target.closest('[data-g-abrir]');
     if (ab) { e.preventDefault(); var p = ab.getAttribute('data-g-abrir').split(':'); abrirGaveta(p[0], p[1]); return; }
     var caso = e.target.closest('[data-g-caso]'); if (caso) { NJ.abrirAba('paginas/contrato.html?id=' + caso.getAttribute('data-g-caso') + '&aba=financeiro'); return; }
+    if (e.target.closest('[data-g-valores]')) { NJ.abrirAba('paginas/valores-clientes.html'); return; }
     var est = e.target.closest('[data-g-estornar]'); if (est) { estornar(Q.recebimento(est.getAttribute('data-g-estornar'))); return; }
     var ant = e.target.closest('[data-g-antecipar]'); if (ant) { antecipar(Q.recorrencia(topo.id), ant.getAttribute('data-g-antecipar')); return; }
     var a = e.target.closest('[data-g-acao]'); if (!a) return;
     var acaoNome = a.getAttribute('data-g-acao');
+    if (topo.tipo !== 'recorrencia' && deTerceiros(Q.conta(topo.tipo === 'conta' ? topo.id : (Q.titulo(topo.id) || {}).contaId))) return;   /* FIN-43: só visualização */
     if (topo.tipo === 'conta') {
       var c = Q.conta(topo.id);
       if (acaoNome === 'add-titulo') adicionarTitulo(c);
@@ -750,6 +767,11 @@
     var t = Q.titulo(tituloId); if (!t) return;
     var L = lexDoTitulo(t), itens = [];
     function feito(p) { p.then(function (r) { if (r && aoAlterar) aoAlterar(r); }); }
+    if (deTerceiros(Q.conta(t.contaId))) {                                       /* FIN-43: valor do cliente — só visualização */
+      itens.push({ icone: 'receipt_long', texto: 'Ver detalhes e histórico', acao: function () { abrirGaveta('titulo', t.id, { nova: true }); } });
+      if (!/valores-clientes\.html/.test(location.pathname)) itens.push({ icone: 'event_available', texto: 'Registrar entrada ou repasse em Valores de clientes', acao: function () { NJ.abrirAba('paginas/valores-clientes.html'); } });
+      NJ.abrirMenu(ancora, itens); return;
+    }
     if (!t.cancelado && Q.saldo(t) > 0) itens.push({ icone: 'payments', texto: L.registrar, acao: function () { feito(registrarRecebimento(t)); } });
     if (!t.cancelado) itens.push({ icone: 'edit', texto: 'Editar valor ou vencimento', acao: function () { feito(editarTitulo(t)); } },
       { icone: 'percent', texto: 'Aplicar desconto', acao: function () { feito(aplicarDesconto(t)); } });
