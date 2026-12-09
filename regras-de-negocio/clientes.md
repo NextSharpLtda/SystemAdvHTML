@@ -87,6 +87,10 @@ Mudar a pesquisa ou a situação volta para a página 1.
 - Trocar o tipo **mantém o documento digitado** (só muda o rótulo e a máscara do campo; se a quantidade de dígitos não servir, a validação avisa ao salvar). Ao voltar para PF, limpa nome fantasia e Simples (08/12/2026).
 
 ### CLI-13 — Campos obrigatórios e validações
+> **Só o nome é obrigatório (decisão final de 09/12/2026):** para cadastrar ou editar um cliente basta o **nome** (ou razão
+> social). O **CPF/CNPJ é opcional**; se for preenchido, precisa ter 11 (CPF) ou 14 (CNPJ) dígitos. O cadastro rápido no caso
+> (CON-30) e no processo (PRO-07) cria o cliente só com o nome. (Na mesma data o CPF chegou a ser obrigatório e foi retirado.)
+>
 > **Dígitos verificadores (08/12/2026):** com o CPF (11) ou CNPJ (14) completo, o sistema confere os dois últimos dígitos. Se não
 > conferirem, aparece em âmbar logo abaixo do campo: "CPF inválido: os dígitos verificadores não conferem. Confira os números (o
 > cadastro pode ser salvo assim mesmo)." **Não bloqueia**: ao salvar, só mostra um lembrete. Números com todos os dígitos iguais
@@ -232,6 +236,27 @@ Dados gerais | Documentos de identificação | Arquivos | Contratos | Processos.
 - Enquanto monta, o botão mostra "Preparando..." e fica desativado.
 - **Só no protótipo:** arquivos dos dados de exemplo não têm conteúdo. Os PDFs de exemplo entram como um PDF fictício; os outros ficam de fora e são listados num "LEIA-ME".
 - No sistema real o servidor monta o .zip: `GET /api/casos/{id}/arquivos/zip` e `GET /api/clientes/{id}/arquivos/zip`.
+
+### CLI-28 — CPF/CNPJ junto do nome nos seletores de cliente (09/12/2026)
+- **Padrão daqui para frente:** todo campo que escolhe um cliente mostra o **nome junto com o CPF (PF) ou CNPJ (PJ)**, para
+  diferenciar pessoas com o mesmo nome. Formato: "Maria da Silva · CPF 529.982.247-25" (sem documento: "CPF não informado").
+- Onde já vale:
+  - **Caso** (campo Cliente): cada opção mostra o CPF/CNPJ e o telefone; inativos também mostram o documento. Depois de
+    escolhido, o CPF/CNPJ aparece numa etiqueta dentro do campo.
+  - **Processo** (escolher caso e "criar caso junto"): a lista de casos e o caso escolhido mostram o CPF/CNPJ do cliente; a lista
+    de clientes do caso junto segue o mesmo padrão do caso.
+  - **Financeiro** (Devedor/Credor em Nova conta e Nova recorrência): usa o **mesmo seletor do caso** (lista própria do sistema,
+    não a sugestão nativa do navegador): nome em cima, CPF/CNPJ e telefone embaixo, e no fim "Usar "texto" como devedor" para
+    quem não é cliente (parte contrária, fornecedor). Ao salvar, a conta é ligada ao cliente escolhido e o devedor fica gravado
+    só com o nome. Se a pessoa digitar só um nome que
+    pertence a **mais de um cliente ativo**, o sistema pede: "Há 2 clientes com o nome "X". Escolha na lista pelo CPF/CNPJ."
+  - **Conta e recorrência criadas dentro do caso:** o campo fixo Cliente mostra o nome e o CPF/CNPJ.
+- **CPF/CNPJ só para visualização:** depois de escolher o cliente, o documento aparece numa etiqueta **dentro do campo**, à
+  direita, e não faz parte do texto: apagar mexe só no nome. Ao digitar no campo, o cliente deixa de estar escolhido e a etiqueta
+  some (vale no caso e no financeiro).
+- **Padrão visual único:** todo seletor de cliente/pessoa segue o modelo do campo Cliente do caso (ícone de busca, lista com
+  nome e linha de apoio, setas/Enter/Esc). Não usar a lista nativa do navegador (datalist).
+- O aviso de "possível cliente já cadastrado" (CLI) continua mostrando o documento **parcialmente oculto**, como antes.
 
 ### CLI-20 — Arquivos do cliente
 - Pastas e arquivos do cliente, com a trilha de pastas ("Arquivos › Pessoais › Comprovantes"). Clicar numa pasta entra nela.

@@ -78,7 +78,12 @@
       var form = fundo.querySelector('form');
       var ctx = { form: form, fechar: fim, erro: mostrarErro, ler: function () { return lerCampos(form); } };
       function fim(v) { fundo.remove(); document.removeEventListener('keydown', tecla, true); resolve(v === undefined ? null : v); }
-      function tecla(e) { if (e.key === 'Escape' && fundo.parentNode && fundo === ultimoDialogo()) { e.stopPropagation(); fim(null); } }
+      function tecla(e) {
+        if (e.key !== 'Escape' || !fundo.parentNode || fundo !== ultimoDialogo()) return;
+        var aberta = form.querySelector('[data-combo-lista]:not(.nj-hidden)');
+        if (aberta) { e.stopPropagation(); aberta.classList.add('nj-hidden'); return; }   /* Esc fecha primeiro a lista do combo */
+        e.stopPropagation(); fim(null);
+      }
       document.addEventListener('keydown', tecla, true);
       function mostrarErro(texto) {
         var g = form.querySelector('.js-erro');
@@ -92,6 +97,7 @@
       });
       form.addEventListener('change', function (e) {
         if (e.target.name === 'area') { var na = form.querySelector('[data-nova-area]'); if (na) { na.classList.toggle('nj-hidden', e.target.value !== NOVA_AREA); if (e.target.value === NOVA_AREA) { var ia = na.querySelector('input'); if (ia) setTimeout(function () { ia.focus(); }, 0); } } }
+        if (e.target.name === 'natureza') { var nn = form.querySelector('[data-nova-natureza]'); if (nn) { nn.classList.toggle('nj-hidden', e.target.value !== NOVO_TIPO); if (e.target.value === NOVO_TIPO) { var it = nn.querySelector('input'); if (it) setTimeout(function () { it.focus(); }, 0); } } }
         if (e.target.name === 'modalidade') { var n = form.querySelector('[data-nova-modalidade]'); if (n) n.classList.toggle('nj-hidden', e.target.value !== NOVA_MODALIDADE); }
         if (op.aoMudar) op.aoMudar(e, ctx);
       });
@@ -109,6 +115,8 @@
         if (r === false) return;
         fim(r || true);
       });
+      ligarCombosPessoa(form);
+      Array.prototype.forEach.call(form.querySelectorAll('.nj-input-wrap.has-doc'), ajustarDoc);
       if (op.aoMontar) op.aoMontar(ctx);
       var primeiro = form.querySelector('.nj-modal-body input:not([type=checkbox]):not([readonly]), .nj-modal-body select, .nj-modal-body textarea');
       if (primeiro) setTimeout(function () { primeiro.focus(); }, 30);
@@ -168,19 +176,155 @@
     try { return window.NJClientes ? NJClientes.carregar() : (NJ.store.get('clientes', null) || (window.NJ_MOCK && NJ_MOCK.clientes) || []); } catch (e) { return []; }
   }
   function nomeCli(c) { return window.NJClientes && NJClientes.nomeProprio ? NJClientes.nomeProprio(c.nome) : c.nome; }
-  function campoPessoa(fluxo, valor) {
-    var L = Q.lex(fluxo), id = 'dl-pessoa-' + Math.random().toString(36).slice(2, 6), nomes = {};
-    if (fluxo === 'receber') clientes().filter(function (c) { return c.status !== 'inativo'; }).forEach(function (c) { nomes[nomeCli(c)] = true; });
-    Q.contas(fluxo).forEach(function (c) { if (c.pessoa) nomes[c.pessoa] = true; });
-    return campo(L.pessoa, '<input class="nj-input" name="pessoa" list="' + id + '" value="' + esc(valor || '') + '" autocomplete="off" maxlength="150" placeholder="' + (fluxo === 'receber' ? 'Cliente ou outro pagador' : 'Fornecedor ou credor') + '">' +
-      '<datalist id="' + id + '">' + Object.keys(nomes).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>',
-      fluxo === 'receber' ? { ajuda: 'Escolha um cliente da lista ou digite o nome de outro pagador.' } : { opcional: true });
+  function rotuloCli(c) { return window.NJClientes && NJClientes.nomeComDoc ? NJClientes.nomeComDoc(c) : nomeCli(c); }
+  /* ---------- Combo de pessoa (Devedor / Credor) — mesmo padrão visual dos seletores do caso (09/12/2026) ----------
+     Lista própria (não o datalist do navegador): clientes com CPF/CNPJ embaixo do nome (CLI-28) e quem já apareceu em
+     outras contas. Ao escolher um cliente, o CPF/CNPJ aparece DENTRO do campo só para visualização; apagar mexe só no nome. */
+  function docCli(c) { return window.NJClientes && NJClientes.docRotulo ? NJClientes.docRotulo(c) : ''; }
+  function comboPessoa(nome, fluxo, valor, clienteId, op) {
+    op = op || {};
+    var cli = clienteId ? clientes().filter(function (c) { return c.id === clienteId; })[0] : null, doc = cli ? docCli(cli) : '';
+    var dica = op.placeholder || (fluxo === 'pagar' ? 'Fornecedor ou credor' : 'Digite o nome, CPF/CNPJ ou telefone');
+    return campo(op.rotulo, '<div class="nj-combo" data-combo-pessoa="' + fluxo + '" data-combo-nome="' + nome + '" data-combo-rotulo="' + esc(String(op.rotulo || '').toLowerCase()) + '">' +
+      '<div class="nj-input-wrap has-start' + (doc ? ' has-doc' : '') + '"><span class="material-icons">' + (op.icone || 'person_search') + '</span>' +
+        '<input class="nj-input" name="' + nome + '" data-combo-in autocomplete="off" maxlength="150" placeholder="' + dica + '" value="' + esc(cli ? nomeCli(cli) : (valor || '')) + '" role="combobox" aria-autocomplete="list">' +
+        '<span class="nj-combo-doc' + (doc ? '' : ' nj-hidden') + '" data-combo-doc data-tip="CPF/CNPJ do cadastro do cliente. Só para conferir.">' + esc(doc) + '</span></div>' +
+      '<input type="hidden" name="' + nome + 'Id" value="' + (cli ? cli.id : (op.id || '')) + '">' +
+      '<div class="nj-combo-list nj-hidden" role="listbox" data-combo-lista></div></div>', op);
   }
-  function clienteIdDe(fluxo, nome) {
-    if (fluxo !== 'receber') return null;
-    var n = String(nome || '').trim().toLocaleLowerCase('pt-BR');
-    var c = clientes().filter(function (x) { return nomeCli(x).toLocaleLowerCase('pt-BR') === n || String(x.nome).toLocaleLowerCase('pt-BR') === n; })[0];
-    return c ? c.id : null;
+  /* Caso e processo (09/12/2026): o caso filtra os processos; escolher um processo traz o caso (e o cliente) dele */
+  var SEM_VINCULO = { cancelado: true, nao_fechado: true };
+  function valorDe(form, nome) { var el = form && form.querySelector('[name="' + nome + '"]'); return el ? el.value : ''; }
+  function casoRotulo(k) { return 'Caso ' + k.numero + ' · ' + (window.NJContratos ? NJContratos.nomeCliente(k) : ''); }
+  function processoRotulo(p) { var n = window.NJProcessos ? NJProcessos.rotuloNumero(p) : ''; return (n ? n + ' · ' : '') + p.titulo; }
+  function opcoesVinculo(fonte, q, form) {
+    var K = window.NJContratos, P = window.NJProcessos, n = String(q || '').trim().toLocaleLowerCase('pt-BR'), dig = String(q || '').replace(/\D/g, '');
+    if (!K) return [];
+    var cliId = Number(valorDe(form, 'clienteId')) || null, casoId = Number(valorDe(form, 'casoId')) || null;
+    function bate(txt) { return !n || String(txt).toLocaleLowerCase('pt-BR').indexOf(n) >= 0 || (dig.length >= 3 && String(txt).replace(/\D/g, '').indexOf(dig) >= 0); }
+    function docDoCaso(k) { var c = k.clienteId ? clientes().filter(function (x) { return x.id === k.clienteId; })[0] : null; return c ? docCli(c) : ''; }
+    var casos = K.carregar().filter(function (k) { return !SEM_VINCULO[k.situacao] && (!cliId || k.clienteId === cliId); });
+    if (fonte === 'casos') return casos.filter(function (k) { return bate(casoRotulo(k) + ' ' + k.titulo + ' ' + docDoCaso(k)); }).sort(function (a, b) { return String(b.numero).localeCompare(String(a.numero)); })
+      .slice(0, 40).map(function (k) { return { id: k.id, nome: casoRotulo(k), doc: '', sub: [docDoCaso(k), k.titulo, (K.SITUACOES[k.situacao] || {}).rotulo].filter(Boolean).join(' · ') }; });
+    if (!P) return [];
+    var ids = {}; casos.forEach(function (k) { ids[k.id] = k; });
+    return P.carregar().filter(function (p) { return ids[p.casoId] && (!casoId || p.casoId === casoId); })
+      .filter(function (p) { var k = ids[p.casoId]; return bate(processoRotulo(p) + ' ' + casoRotulo(k) + ' ' + docDoCaso(k)); })
+      .slice(0, 60).map(function (p) { var k = ids[p.casoId]; return { id: p.id, nome: processoRotulo(p), doc: '', sub: [casoRotulo(k), docDoCaso(k), (P.SITUACOES[p.situacao] || {}).rotulo].filter(Boolean).join(' · ') }; });
+  }
+  function opcoesPessoa(fluxo, q, form) {
+    if (fluxo === 'casos' || fluxo === 'processos') return opcoesVinculo(fluxo, q, form);
+    var C = window.NJClientes, termo = String(q || '').trim(), n = termo.toLocaleLowerCase('pt-BR'), out = [], vistos = {};
+    if (fluxo === 'receber' || fluxo === 'clientes') {
+      var lista = clientes().filter(function (c) { return c.status !== 'inativo' && (C && C.combina ? C.combina(c, termo) : nomeCli(c).toLocaleLowerCase('pt-BR').indexOf(n) >= 0); });
+      (C && C.ordenar ? C.ordenar(lista) : lista).forEach(function (c) {
+        var fone = C && C.telefonePrincipal ? C.telefonePrincipal(c) : '';
+        out.push({ id: c.id, nome: nomeCli(c), doc: docCli(c), sub: docCli(c) + (fone ? ' · ' + fone : '') });
+      });
+      clientes().forEach(function (c) { vistos[nomeCli(c).toLocaleLowerCase('pt-BR')] = true; });
+    }
+    if (fluxo === 'clientes') return out.slice(0, 40);
+    var outros = {};
+    Q.contas(fluxo).forEach(function (c) {
+      var k = String(c.pessoa || '').toLocaleLowerCase('pt-BR');
+      if (c.pessoa && !vistos[k] && !outros[k] && (!n || k.indexOf(n) >= 0)) outros[k] = c.pessoa;
+    });
+    Object.keys(outros).sort().forEach(function (k) { out.push({ id: '', nome: outros[k], doc: '', sub: fluxo === 'receber' ? 'Não é cliente · já usado em outras contas' : 'Já usado em outras contas' }); });
+    return out.slice(0, 40);
+  }
+  function desenharComboPessoa(combo, abrir) {
+    var input = combo.querySelector('[data-combo-in]'), caixa = combo.querySelector('[data-combo-lista]');
+    var fonte = combo.getAttribute('data-combo-pessoa'), livre = fonte === 'receber' || fonte === 'pagar';
+    var q = input.value.trim(), ops = opcoesPessoa(fonte, q, combo.closest('form')), rot = combo.getAttribute('data-combo-rotulo') || 'devedor';
+    var igual = ops.some(function (o) { return o.nome.toLocaleLowerCase('pt-BR') === q.toLocaleLowerCase('pt-BR'); });
+    var vazio = { clientes: 'Nenhum cliente ativo encontrado.', casos: 'Nenhum caso encontrado' + (valorDe(combo.closest('form'), 'clienteId') ? ' para este cliente.' : '.'), processos: 'Nenhum processo encontrado' + (valorDe(combo.closest('form'), 'casoId') ? ' neste caso.' : '.') }[fonte];
+    var usar = livre && q.length >= 2 && !igual
+      ? '<button type="button" class="nj-combo-item nj-combo-novo' + (ops.length ? '' : ' is-active') + '" data-combo-opcao data-id="" data-nome="' + esc(q) + '" data-doc="" role="option"><span class="material-icons">edit</span>' +
+        '<span><span>Usar "<b>' + esc(q) + '</b>" como ' + esc(rot) + '</span><small>Não precisa ser cliente cadastrado (ex.: parte contrária, fornecedor).</small></span></button>' : '';
+    caixa.innerHTML = ops.map(function (o, i) {
+      return '<button type="button" class="nj-combo-item' + (i === 0 ? ' is-active' : '') + '" data-combo-opcao data-id="' + (o.id || '') + '" data-nome="' + esc(o.nome) + '" data-doc="' + esc(o.doc) + '" role="option">' + esc(o.nome) +
+        (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</button>';
+    }).join('') + usar + (!ops.length && !usar ? '<div class="nj-combo-empty">' + (vazio || 'Digite o nome para buscar.') + '</div>' : '');
+    if (abrir !== false) caixa.classList.remove('nj-hidden');
+  }
+  /* Espaço do nome = campo menos a etiqueta do CPF/CNPJ (a etiqueta muda de largura entre CPF e CNPJ) */
+  function ajustarDoc(wrap) {
+    var t = wrap.querySelector('.nj-combo-doc'), i = wrap.querySelector('.nj-input');
+    i.style.paddingRight = wrap.classList.contains('has-doc') && t && t.offsetWidth ? (t.offsetWidth + 16) + 'px' : '';
+  }
+  function escolherPessoa(combo, item) {
+    var input = combo.querySelector('[data-combo-in]'), tag = combo.querySelector('[data-combo-doc]'), doc = item.getAttribute('data-doc') || '';
+    input.value = item.getAttribute('data-nome');
+    combo.querySelector('input[type=hidden]').value = item.getAttribute('data-id') || '';
+    tag.textContent = doc; tag.classList.toggle('nj-hidden', !doc); combo.querySelector('.nj-input-wrap').classList.toggle('has-doc', !!doc); ajustarDoc(combo.querySelector('.nj-input-wrap'));
+    combo.querySelector('[data-combo-lista]').classList.add('nj-hidden');
+    combo.dispatchEvent(new CustomEvent('nj-combo-escolha', { bubbles: true, detail: { fonte: combo.getAttribute('data-combo-pessoa'), nome: combo.getAttribute('data-combo-nome'), id: Number(item.getAttribute('data-id')) || null } }));
+  }
+  /* Preenche um combo pelo código (ex.: escolher o processo traz o caso e o cliente) */
+  function definirCombo(form, nome, id, texto, doc) {
+    var combo = form.querySelector('[data-combo-nome="' + nome + '"]'); if (!combo) return;
+    combo.querySelector('[data-combo-in]').value = texto || '';
+    combo.querySelector('input[type=hidden]').value = id || '';
+    var tag = combo.querySelector('[data-combo-doc]'), w = combo.querySelector('.nj-input-wrap');
+    tag.textContent = doc || ''; tag.classList.toggle('nj-hidden', !doc); w.classList.toggle('has-doc', !!doc); ajustarDoc(w);
+  }
+  function soltarPessoa(combo) {   /* digitou no campo: deixa de ser o cliente escolhido; o CPF some junto */
+    var tinha = combo.querySelector('input[type=hidden]').value;
+    combo.querySelector('input[type=hidden]').value = '';
+    if (tinha) combo.dispatchEvent(new CustomEvent('nj-combo-solta', { bubbles: true, detail: { fonte: combo.getAttribute('data-combo-pessoa'), nome: combo.getAttribute('data-combo-nome') } }));
+    combo.querySelector('[data-combo-doc]').classList.add('nj-hidden'); combo.querySelector('.nj-input-wrap').classList.remove('has-doc'); ajustarDoc(combo.querySelector('.nj-input-wrap'));
+  }
+  function fecharCombosPessoa(raiz, exceto) {
+    Array.prototype.forEach.call(raiz.querySelectorAll('[data-combo-lista]'), function (l) { if (!exceto || !exceto.contains(l)) l.classList.add('nj-hidden'); });
+  }
+  function ligarCombosPessoa(form) {
+    form.addEventListener('input', function (e) { var cb = e.target.closest('[data-combo-pessoa]'); if (cb && e.target.hasAttribute('data-combo-in')) { soltarPessoa(cb); desenharComboPessoa(cb); } });
+    form.addEventListener('focusin', function (e) { var cb = e.target.closest('[data-combo-pessoa]'); fecharCombosPessoa(form, cb); });
+    form.addEventListener('mousedown', function (e) { var it = e.target.closest('[data-combo-opcao]'); if (it) { e.preventDefault(); escolherPessoa(it.closest('[data-combo-pessoa]'), it); } });
+    form.addEventListener('click', function (e) {
+      var cb = e.target.closest('[data-combo-pessoa]');
+      if (!cb) { fecharCombosPessoa(form); return; }
+      if (e.target.hasAttribute('data-combo-in') && cb.querySelector('[data-combo-lista]').classList.contains('nj-hidden')) desenharComboPessoa(cb);
+    });
+    form.addEventListener('keydown', function (e) {
+      if (!e.target.hasAttribute || !e.target.hasAttribute('data-combo-in')) return;
+      var cb = e.target.closest('[data-combo-pessoa]'), caixa = cb.querySelector('[data-combo-lista]');
+      if (e.key === 'Tab') { caixa.classList.add('nj-hidden'); return; }
+      if (caixa.classList.contains('nj-hidden')) { if (e.key === 'ArrowDown') { e.preventDefault(); desenharComboPessoa(cb); } return; }
+      var itens = Array.prototype.slice.call(caixa.querySelectorAll('[data-combo-opcao]'));
+      var i = itens.findIndex(function (x) { return x.classList.contains('is-active'); });
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); if (!itens.length) return;
+        if (i >= 0) itens[i].classList.remove('is-active');
+        i = e.key === 'ArrowDown' ? Math.min(itens.length - 1, i + 1) : Math.max(0, i - 1);
+        itens[i].classList.add('is-active'); itens[i].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') { e.preventDefault(); if (i >= 0) escolherPessoa(cb, itens[i]); else caixa.classList.add('nj-hidden'); }
+    });
+  }
+  /* Lê o combo: cliente escolhido vem pelo id; nome digitado procura cliente com o mesmo nome (homônimo pede escolher pelo CPF) */
+  function pessoaDoCombo(fluxo, v, nome) {
+    var id = Number(v[nome + 'Id']) || null;
+    if (id && fluxo === 'receber') { var c = clientes().filter(function (x) { return x.id === id; })[0]; if (c) return { ok: true, pessoa: nomeCli(c), clienteId: c.id }; }
+    return pessoaLida(fluxo, v[nome]);
+  }
+  /* Lê o campo Devedor/Credor: "Nome · CPF ..." escolhido na lista liga ao cliente pelo documento; nome com homônimo pede a escolha pelo CPF */
+  function pessoaLida(fluxo, texto) {
+    var t = String(texto || '').trim();
+    if (fluxo !== 'receber') return { ok: true, pessoa: t, clienteId: null };
+    var m = t.match(/^(.*?)\s+·\s+(CPF|CNPJ)\s+(.+)$/);
+    if (m) {
+      var dig = String(m[3]).replace(/\D/g, '');
+      var porDoc = clientes().filter(function (x) { return dig && String(x.documento || '').replace(/\D/g, '') === dig; })[0];
+      if (porDoc) return { ok: true, pessoa: nomeCli(porDoc), clienteId: porDoc.id };
+      var nomeSo = m[1].trim().toLocaleLowerCase('pt-BR');
+      var semDoc = clientes().filter(function (x) { return !x.documento && nomeCli(x).toLocaleLowerCase('pt-BR') === nomeSo; });
+      if (semDoc.length === 1) return { ok: true, pessoa: nomeCli(semDoc[0]), clienteId: semDoc[0].id };
+      t = m[1].trim();
+    }
+    var n = t.toLocaleLowerCase('pt-BR');
+    var iguais = clientes().filter(function (x) { return x.status !== 'inativo' && (nomeCli(x).toLocaleLowerCase('pt-BR') === n || String(x.nome).toLocaleLowerCase('pt-BR') === n); });
+    if (iguais.length > 1) return { ok: false, erro: 'Há ' + iguais.length + ' clientes com o nome "' + t + '". Escolha na lista pelo CPF/CNPJ.' };
+    return { ok: true, pessoa: iguais.length ? nomeCli(iguais[0]) : t, clienteId: iguais.length ? iguais[0].id : null };
   }
 
   /* ---------- Depois de cada ação concluída ---------- */
@@ -208,8 +352,107 @@
         campo(i ? '' : 'Vencimento', data('pvenc' + i, l.vencimento)) + '</div>';
     }).join('') + '</div>';
   }
-  function novaConta(fluxo) {
-    var L = Q.lex(fluxo), linhas = Q.gerarParcelas(0, 1, F.hoje());
+  /* PRÉVIA 09/12/2026: lançar direto no caso — cliente e caso fixos, com o tipo de lançamento (natureza) */
+  var NATUREZAS_CASO = ['Honorário contratual', 'Honorário de êxito', 'Honorário sucumbencial', 'Valor destinado ao cliente', 'Reembolso de despesas', 'Outros'];
+  /* 09/12/2026: o escritório cadastra os próprios tipos de lançamento ("Cadastrar novo tipo…"), como na área jurídica.
+     Ficam salvos e aparecem nas próximas contas; contam no grupo "Outros" para relatórios. */
+  var NOVO_TIPO = '__novo_tipo__';
+  function chaveTipo(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function tiposLancamento() {
+    var extras = []; try { extras = NJ.store.get('financeiro.tiposLancamento', []) || []; } catch (e) { extras = []; }
+    return NATUREZAS_CASO.slice(0, -1).concat(extras, ['Outros']);
+  }
+  function cadastrarTipo(nome) {
+    nome = String(nome || '').trim().replace(/\s+/g, ' ');
+    if (!nome) return '';
+    var igual = tiposLancamento().filter(function (t) { return chaveTipo(t) === chaveTipo(nome); })[0];
+    if (igual) return igual;
+    var extras = NJ.store.get('financeiro.tiposLancamento', []) || [];
+    extras.push(nome); NJ.store.set('financeiro.tiposLancamento', extras);
+    return nome;
+  }
+  function tipoLido(v) {
+    if (v.natureza !== NOVO_TIPO) return { ok: true, valor: v.natureza };
+    var n = String(v.naturezaNova || '').trim();
+    return n ? { ok: true, valor: cadastrarTipo(n) } : { ok: false, erro: 'Informe o nome do novo tipo de lançamento.' };
+  }
+  function camposTipo(natureza, comRecebedor) {
+    return campo('Tipo de lançamento', selecao('natureza', tiposLancamento().map(function (n) { return [n, n]; }).concat([[NOVO_TIPO, 'Cadastrar novo tipo…']]), natureza || 'Honorário contratual')) +
+      campo('Novo tipo de lançamento', texto('naturezaNova', '', 'maxlength="60" placeholder="Ex.: Consultoria avulsa"'), { classe: 'nj-hidden', attrs: ' data-nova-natureza', ajuda: 'Fica salvo e aparece nas próximas contas.' }) +
+      (comRecebedor ? campo('Recebedor material', selecao('recebedor', [['escritorio', 'Pelo escritório (depois repassa)'], ['cliente', 'Direto ao cliente']], 'escritorio'),
+        { classe: 'nj-hidden', attrs: ' data-recebedor-caso', ajuda: 'Valor do cliente não é receita do escritório; entrada e repasse em Valores de clientes.' }) : '');
+  }
+  function camposDoCaso(caso, comRecebedor) {
+    return campo('Cliente', '<div class="nj-input" style="display:flex;align-items:center;background:var(--nj-subtle)">' + esc(caso.pessoa) + (caso.documento ? '<span class="nj-muted" style="margin-left:6px">· ' + esc(caso.documento) + '</span>' : '') + '</div><input type="hidden" name="pessoa" value="' + esc(caso.pessoa) + '">',
+        { ajuda: 'Caso ' + esc(caso.numero) + '. A conta fica ligada a este caso.' }) +
+      campoPagador(caso) +
+      (comRecebedor && window.NJProcessos && caso.origem ? '<input type="hidden" name="casoId" value="' + esc(caso.origem.id) + '">' +
+        comboPessoa('processo', 'processos', '', null, { rotulo: 'Processo', opcional: true, icone: 'gavel', placeholder: 'Número ou título do processo',
+          ajuda: 'Só os processos deste caso.' }) + '<div class="nj-field" aria-hidden="true"></div>' : '') +
+      camposTipo(caso.natureza, comRecebedor);
+  }
+  /* Conta a receber lançada direto no financeiro (09/12/2026): mesmos campos do caso, mas tudo escolhível.
+     Cliente (quem é o cliente do escritório) ao lado do Devedor (quem paga); Caso filtra os Processos; Processo traz o Caso. */
+  function camposVinculo() {
+    var tem = !!window.NJContratos;
+    return comboPessoa('cliente', 'clientes', '', null, { rotulo: 'Cliente', opcional: true, ajuda: 'Cliente do escritório nesta conta. Obrigatório em "Valor destinado ao cliente".' }) +
+      comboPessoa('pessoa', 'receber', '', null, { rotulo: 'Devedor', obrigatorio: true, ajuda: 'Quem vai pagar. Pode ser o cliente ou outra pessoa, como a parte contrária.' }) +
+      (tem ? comboPessoa('caso', 'casos', '', null, { rotulo: 'Caso', opcional: true, icone: 'cases', placeholder: 'Número do caso, cliente ou título', ajuda: 'Ao escolher o caso, o cliente vem junto e os processos se limitam a ele.' }) +
+        comboPessoa('processo', 'processos', '', null, { rotulo: 'Processo', opcional: true, icone: 'gavel', placeholder: 'Número ou título do processo', ajuda: 'Ao escolher o processo, o caso e o cliente vêm junto.' }) : '') +
+      camposTipo('Honorário contratual', true);
+  }
+  /* Amarra cliente → caso → processo dentro do formulário */
+  function ligarVinculos(form) {
+    var K = window.NJContratos, P = window.NJProcessos;
+    function cli(id) { return clientes().filter(function (c) { return c.id === id; })[0] || null; }
+    function poeCliente(id) {
+      var c = cli(id); if (!c) return;
+      definirCombo(form, 'cliente', c.id, nomeCli(c), docCli(c));
+      if (!valorDe(form, 'pessoa').trim()) definirCombo(form, 'pessoa', c.id, nomeCli(c), docCli(c));
+    }
+    function poeCaso(k) {
+      definirCombo(form, 'caso', k.id, casoRotulo(k), '');
+      if (k.clienteId) poeCliente(k.clienteId);
+      var ar = form.querySelector('[name=area]'); if (ar && !ar.value && k.area && Array.prototype.some.call(ar.options, function (o) { return o.value === k.area; })) ar.value = k.area;
+      var pid = Number(valorDe(form, 'processoId')); if (pid && P && (P.obter(pid) || {}).casoId !== k.id) definirCombo(form, 'processo', '', '', '');
+    }
+    form.addEventListener('nj-combo-escolha', function (e) {
+      var d = e.detail;
+      if (d.nome === 'cliente' && d.id) {
+        if (!valorDe(form, 'pessoa').trim()) { var c = cli(d.id); if (c) definirCombo(form, 'pessoa', c.id, nomeCli(c), docCli(c)); }
+        var kid = Number(valorDe(form, 'casoId')); if (kid && K && (K.obter(kid) || {}).clienteId !== d.id) { definirCombo(form, 'caso', '', '', ''); definirCombo(form, 'processo', '', '', ''); }
+      }
+      if (d.nome === 'caso' && d.id && K) { var k = K.obter(d.id); if (k) poeCaso(k); }
+      if (d.nome === 'processo' && d.id && P && K && form.querySelector('[data-combo-nome=caso]')) { var p = P.obter(d.id), k2 = p && K.obter(p.casoId); if (k2) poeCaso(k2); }
+    });
+    form.addEventListener('nj-combo-solta', function (e) {
+      if (e.detail.nome === 'cliente') { definirCombo(form, 'caso', '', '', ''); definirCombo(form, 'processo', '', '', ''); }
+      if (e.detail.nome === 'caso') definirCombo(form, 'processo', '', '', '');
+    });
+  }
+  /* Lê caso/processo escolhidos: texto digitado sem escolher na lista não vale */
+  function vinculoLido(v) {
+    if (String(v.caso || '').trim() && !Number(v.casoId)) return { ok: false, erro: 'Escolha o caso na lista ou deixe o campo em branco.' };
+    if (String(v.processo || '').trim() && !Number(v.processoId)) return { ok: false, erro: 'Escolha o processo na lista ou deixe o campo em branco.' };
+    var K = window.NJContratos, P = window.NJProcessos, k = Number(v.casoId) && K ? K.obter(Number(v.casoId)) : null, p = Number(v.processoId) && P ? P.obter(Number(v.processoId)) : null;
+    return { ok: true, caso: k, processo: p };
+  }
+  function comProcesso(origem, p) {
+    if (!origem || !p) return origem;
+    var o = JSON.parse(JSON.stringify(origem)); o.processoId = p.id; o.processo = processoRotulo(p); return o;
+  }
+  /* 09/12/2026: "Devedor" (antes "Quem vai pagar") ao lado do cliente do caso — padrão é o próprio cliente; pode ser outra pessoa
+     (parte contrária na sucumbência, empresa que paga pelo cliente, outro cliente...). Clientes aparecem com CPF/CNPJ (CLI-28). */
+  function campoPagador(caso) {
+    return comboPessoa('pagador', 'receber', caso.pessoa, caso.clienteId, { rotulo: 'Devedor', obrigatorio: true,
+      ajuda: 'Vem com o cliente do caso. Troque se outra pessoa for pagar, como a parte contrária.' });
+  }
+  function pagadorLido(v) {
+    if (!String(v.pagador || '').trim()) return { ok: false, erro: 'Informe o devedor.' };
+    return pessoaDoCombo('receber', v, 'pagador');
+  }
+  function novaConta(fluxo, caso) {
+    var L = Q.lex(fluxo), linhas = Q.gerarParcelas(0, 1, F.hoje()), descMexida = false;
     function total() { return linhas.reduce(function (a, l) { return a + centavos(l.valor); }, 0) / 100; }
     function regerar(ctx) {
       var v = ctx.ler();
@@ -217,12 +460,14 @@
       ctx.form.querySelector('#fin-parcelas').innerHTML = linhasParcelas(linhas);
       ctx.form.querySelector('#fin-total').textContent = din(total());
     }
-    return dialogo({ rotulo: 'Nova conta', titulo: 'Nova conta ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), largo: true, botao: 'Criar conta',
-      subtitulo: 'Informe os dados da ' + L.obrigacao + ' e componha os títulos.',
-      corpo: '<div class="nj-form-grid" data-regra="FIN-15">' + (fluxo === 'pagar'
-            ? campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + campoPessoa(fluxo, '')
-            : campoPessoa(fluxo, '') + campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"'))) +
-          campoModalidade(fluxo, '') + campoArea('') + '</div>' +
+    return dialogo({ rotulo: caso ? 'Caso ' + caso.numero : 'Nova conta', titulo: 'Nova conta ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), largo: true, botao: 'Criar conta',
+      subtitulo: caso ? 'Lançamento deste caso: aparece aqui e em Contas a receber.' : 'Informe os dados da ' + L.obrigacao + ' e componha os títulos.',
+      corpo: '<div class="nj-form-grid" data-regra="FIN-15">' + (caso
+            ? camposDoCaso(caso, true) + campoArea(caso.area || '') + campo('Descrição da ' + L.obrigacao, texto('descricao', caso.natureza || 'Honorário contratual', 'maxlength="150"'))
+            : fluxo === 'pagar'
+            ? campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + comboPessoa('pessoa', fluxo, '', null, fluxo === 'receber' ? { rotulo: L.pessoa, ajuda: 'Escolha um cliente da lista ou use o nome de outro pagador.' } : { rotulo: L.pessoa, opcional: true })
+            : camposVinculo() + campo('Descrição da ' + L.obrigacao, texto('descricao', 'Honorário contratual', 'maxlength="150"'))) +
+          (caso ? '' : campoModalidade(fluxo, '') + campoArea('')) + '</div>' +   /* no caso, a área vem antes da descrição (09/12/2026) */
         '<div class="nj-form-section" style="margin-top:20px">Parcelamento</div>' +
         '<div class="nj-form-grid nj-form-grid--3">' + campo('Valor a parcelar', inputMoeda('f-total', null, 'total')) +
           campo('Quantidade de parcelas', '<input class="nj-input" type="number" name="qtd" min="1" max="120" value="1">') +
@@ -230,22 +475,43 @@
         '<p class="nj-field-help" style="margin:8px 0 0">As parcelas são recalculadas ao alterar estes campos; os centavos que sobram vão na primeira. Depois, ajuste cada uma se precisar.</p>' +
         '<div class="nj-fin-total-linha"><span class="nj-form-section" style="border:0;margin:0;padding:0">Títulos da conta</span><span>Total da conta · <b id="fin-total">' + din(0) + '</b></span></div>' +
         '<div id="fin-parcelas">' + linhasParcelas([]) + '</div>',
+      aoMontar: function (ctx) { ligarVinculos(ctx.form); },
       aoDigitar: function (e, ctx) {
+        if (e.target.name === 'descricao') descMexida = true;
+        if (e.target.name === 'naturezaNova' && !descMexida) { var dd = ctx.form.querySelector('[name=descricao]'); if (dd) dd.value = e.target.value; }
         if (['total', 'qtd', 'primeiro'].indexOf(e.target.name) >= 0) regerar(ctx);
         else if (/^pvalor\d+$/.test(e.target.name)) { linhas[Number(e.target.name.slice(6))].valor = lerMoeda(e.target.value) || 0; ctx.form.querySelector('#fin-total').textContent = din(total()); }
       },
       aoMudar: function (e, ctx) {
+        if (e.target.name === 'natureza') {
+          var rc = ctx.form.querySelector('[data-recebedor-caso]'); if (rc) rc.classList.toggle('nj-hidden', e.target.value !== 'Valor destinado ao cliente');
+          var d = ctx.form.querySelector('[name=descricao]'); if (d && !descMexida) d.value = e.target.value === 'Outros' || e.target.value === NOVO_TIPO ? '' : e.target.value;
+        }
         if (e.target.name === 'primeiro') regerar(ctx);
         if (/^pvenc\d+$/.test(e.target.name)) linhas[Number(e.target.name.slice(5))].vencimento = e.target.value;
       },
       enviar: function (v) {
-        var m = modalidadeLida(v); if (!m.ok) return m;
+        var m = caso ? { ok: true, valor: '' } : modalidadeLida(v); if (!m.ok) return m;
         var ar = areaLida(v); if (!ar.ok) return ar;
         if (!linhas.length) return { ok: false, erro: 'Confira o valor a parcelar, a quantidade e o primeiro vencimento.' };
         var parcelas = linhas.map(function (l, i) { return { valor: v['pvalor' + i], vencimento: v['pvenc' + i] }; });
-        return F.criarConta({ fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, modalidade: m.valor, area: ar.valor, parcelas: parcelas });
+        var receber = fluxo === 'receber';
+        var tp = receber ? tipoLido(v) : { ok: true, valor: '' }; if (!tp.ok) return tp;
+        var vi = receber ? vinculoLido(v) : { ok: true }; if (!vi.ok) return vi;
+        var pg = caso ? pagadorLido(v) : { ok: true }; if (!pg.ok) return pg;
+        if (caso) return F.criarConta({ fluxo: 'receber', pessoa: pg.pessoa, clienteId: caso.clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
+          origem: comProcesso(caso.origem, vi.processo), area: ar.valor, parcelas: parcelas });
+        if (receber && !String(v.pessoa || '').trim()) return { ok: false, erro: 'Informe o devedor.' };
+        var pe = pessoaDoCombo(fluxo, v, 'pessoa'); if (!pe.ok) return pe;
+        if (!receber) return F.criarConta({ fluxo: fluxo, pessoa: pe.pessoa, clienteId: pe.clienteId, descricao: v.descricao, modalidade: m.valor, area: ar.valor, parcelas: parcelas });
+        if (String(v.cliente || '').trim() && !Number(v.clienteId)) return { ok: false, erro: 'Escolha o cliente na lista ou deixe o campo em branco.' };
+        var clienteId = Number(v.clienteId) || pe.clienteId || null;
+        if (tp.valor === 'Valor destinado ao cliente' && !Number(v.clienteId)) return { ok: false, erro: 'Escolha o cliente que vai receber o valor.' };
+        var origem = vi.caso && window.NJContratos ? comProcesso(NJContratos.origem(vi.caso), vi.processo) : null;
+        return F.criarConta({ fluxo: 'receber', pessoa: pe.pessoa, clienteId: clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
+          modalidade: m.valor, origem: origem, area: ar.valor, parcelas: parcelas });
       }
-    }).then(function (r) { if (!r) return; concluido('Conta criada.'); abrirGaveta('conta', r.conta.id); });
+    }).then(function (r) { if (!r) return; concluido('Conta criada' + (caso ? ' no caso ' + caso.numero + ': ' + r.conta.descricao.split(' · ')[0] : '') + '.'); if (!caso) abrirGaveta('conta', r.conta.id); return r; });
   }
   function adicionarTitulo(c) {
     return dialogo({ rotulo: 'Conta', titulo: 'Adicionar título', subtitulo: c.descricao, pequeno: true, botao: 'Adicionar título',
@@ -400,16 +666,18 @@
     return faixa('warning', 'Existem <b>' + lista.length + '</b> conta(s) ativa(s) já gerada(s) com vencimento após ' + dt(corte) + ' (inclusive antecipações). Elas <b>não serão canceladas automaticamente</b> e podem ser revisadas uma a uma:' +
       '<div class="nj-row" style="margin-top:8px">' + lista.map(function (c) { return '<button class="nj-btn nj-btn--secondary nj-btn--sm" type="button" data-fin-abrir="conta:' + esc(c.id) + '">' + esc(c.id) + ' · ' + dt(Q.dataOcorrencia(c, r) || c.vencimentoManual) + '</button>'; }).join('') + '</div>');
   }
-  function novaRecorrencia(fluxo) {
+  function novaRecorrencia(fluxo, caso) {
     var L = Q.lex(fluxo);
     function rascunho(ctx) { var v = ctx.ler(); return { fluxo: fluxo, primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia }; }
     return dialogo({ rotulo: 'Recorrências', titulo: 'Nova recorrência ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), subtitulo: L.regraLead, largo: true, botao: 'Salvar regra',
-      corpo: '<div class="nj-form-grid" data-regra="FIN-23 FIN-24">' + (fluxo === 'pagar'
-            ? campo('Descrição', texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + campoPessoa(fluxo, '')
-            : campoPessoa(fluxo, '') + campo('Descrição', texto('descricao', '', 'maxlength="150"'))) +
+      corpo: '<div class="nj-form-grid" data-regra="FIN-23 FIN-24">' + (caso
+            ? camposDoCaso({ pessoa: caso.pessoa, documento: caso.documento, clienteId: caso.clienteId, numero: caso.numero, natureza: 'Honorário contratual' }, false) + campo('Descrição', texto('descricao', 'Honorário contratual mensal', 'maxlength="150"'))
+            : fluxo === 'pagar'
+            ? campo('Descrição', texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + comboPessoa('pessoa', fluxo, '', null, fluxo === 'receber' ? { rotulo: L.pessoa, ajuda: 'Escolha um cliente da lista ou use o nome de outro pagador.' } : { rotulo: L.pessoa, opcional: true })
+            : comboPessoa('pessoa', fluxo, '', null, fluxo === 'receber' ? { rotulo: L.pessoa, ajuda: 'Escolha um cliente da lista ou use o nome de outro pagador.' } : { rotulo: L.pessoa, opcional: true }) + campo('Descrição', texto('descricao', '', 'maxlength="150"'))) +
           campo('Valor padrão', moeda('valor', null)) + campo('Primeiro vencimento', data('primeiroVencimento', F.hoje()), { ajuda: 'É a data-base. Pode ser no passado.' }) +
           campo('Periodicidade', selecao('periodicidade', F.PERIODICIDADES, 'Mensal')) + campo('Término de vigência', data('terminoVigencia', ''), { opcional: true }) +
-          campoModalidade(fluxo, '') + campoArea('') + campo('Próxima revisão', data('proximaRevisao', ''), { opcional: true }) + '</div>' +
+          (caso ? '' : campoModalidade(fluxo, '')) + campoArea(caso ? caso.area || '' : '') + campo('Próxima revisão', data('proximaRevisao', ''), { opcional: true }) + '</div>' +
         '<div id="fin-retro">' + avisoMesVigente({ fluxo: fluxo, primeiroVencimento: F.hoje(), periodicidade: 'Mensal' }) + '</div>',
       aoMudar: function (e, ctx) {
         var box = ctx.form.querySelector('#fin-retro');
@@ -419,8 +687,12 @@
       enviar: function (v, ctx) {
         var m = modalidadeLida(v); if (!m.ok) return m;
         var ar = areaLida(v); if (!ar.ok) return ar;
-        return F.criarRecorrencia({ area: ar.valor, fluxo: fluxo, pessoa: v.pessoa, clienteId: clienteIdDe(fluxo, v.pessoa), descricao: v.descricao, valor: v.valor,
-          primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia, modalidade: m.valor,
+        var tp = caso ? tipoLido(v) : { ok: true, valor: '' }; if (!tp.ok) return tp;
+        var pe = caso ? pagadorLido(v) : pessoaDoCombo(fluxo, v, 'pessoa'); if (pe.ok === false) return pe;
+        if (caso) pe = { pessoa: pe.pessoa, clienteId: caso.clienteId };
+        return F.criarRecorrencia({ area: ar.valor, fluxo: fluxo, pessoa: pe.pessoa, clienteId: pe.clienteId, descricao: v.descricao, valor: v.valor,
+          origem: caso ? caso.origem : null, natureza: tp.valor,
+          primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia, modalidade: caso ? (m.valor || ({ 'Honorário contratual': 'Assessoria mensal' }[tp.valor] || '')) : m.valor,
           proximaRevisao: v.proximaRevisao, retroativas: lerRetro(ctx.form.querySelector('#fin-retro')) });
       }
     }).then(function (r) {
@@ -429,7 +701,8 @@
       if (r.geradas) partes.push(r.geradas + ' retroativa(s)');
       if (r.geradasNoMes && r.geradasNoMes.length) partes.push('a de ' + r.geradasNoMes.map(dt).join(', ') + ' deste mês');
       concluido('Recorrência salva' + (partes.length ? '. Contas geradas: ' + partes.join(' e ') + '.' : '.'));
-      abrirGaveta('recorrencia', r.recorrencia.id, { aba: r.geradasNoMes && r.geradasNoMes.length ? 'geradas' : 'resumo' });
+      if (!caso) abrirGaveta('recorrencia', r.recorrencia.id, { aba: r.geradasNoMes && r.geradasNoMes.length ? 'geradas' : 'resumo' });
+      return r;
     });
   }
   function editarRecorrencia(r) {
@@ -622,10 +895,21 @@
       (c.origem && c.origem.tipo === 'Caso' ? '<div class="nj-fin-secao"><span class="nj-form-section">Caso de origem</span></div>' +
         '<p class="nj-field-help" style="margin:0 0 8px">' + (terc ? 'Lançada pelo caso (Valor do cliente). Correção do lançamento: no caso, em Honorários e financeiro.' : 'Lançada pelo caso. Ajustes de parcela podem ser feitos aqui ou na aba Financeiro do caso.') + '</p>' +
         botao('Abrir o caso', 'data-g-caso="' + esc(c.origem.id) + '"', 'open_in_new') : '');
-    return cabecalho('Conta ' + (c.fluxo === 'pagar' ? 'a pagar' : 'a receber'), c.descricao, esc(c.id) + (c.pessoa ? ' · ' + esc(c.pessoa) : '')) +
+    return cabecalho('Conta ' + (c.fluxo === 'pagar' ? 'a pagar' : 'a receber'), c.descricao, pessoaCab(c, esc(c.id))) +
       (cancelada || terc ? '' : '<div class="nj-gaveta-acoes">' + botao('Alterar modalidade', 'data-g-acao="modalidade"', 'sell') + '<span class="nj-spacer"></span>' +
         botao('Cancelar conta', 'data-g-acao="cancelar-conta"', 'block', 'nj-btn--danger') + '</div>') +
       abas([['resumo', 'Resumo']]) + '<div class="nj-gaveta-corpo">' + corpo + '</div>';
+  }
+  /* Cabeçalho da gaveta (09/12/2026): devedor/credor em destaque, com CPF/CNPJ quando é cliente; cliente do escritório
+     aparece embaixo se for outra pessoa; o código fica discreto por último */
+  function pessoaCab(o, idTxt) {
+    var L = Q.lex(o.fluxo), cli = o.clienteId ? clientes().filter(function (x) { return x.id === o.clienteId; })[0] : null;
+    var mesmo = cli && nomeCli(cli).toLocaleLowerCase('pt-BR') === String(o.pessoa || '').toLocaleLowerCase('pt-BR');
+    return (o.pessoa ? '<div class="nj-gaveta-pessoa"><span class="material-icons">' + (o.fluxo === 'pagar' ? 'storefront' : 'person') + '</span>' +
+        '<span class="nj-gaveta-pessoa-rot">' + esc(L.pessoa) + '</span><b>' + esc(o.pessoa) + '</b>' + (mesmo && docCli(cli) ? '<span class="nj-combo-doc nj-gaveta-doc">' + esc(docCli(cli)) + '</span>' : '') + '</div>' : '') +
+      (cli && !mesmo ? '<div class="nj-gaveta-pessoa is-sec"><span class="material-icons">badge</span><span class="nj-gaveta-pessoa-rot">Cliente</span><span>' + esc(nomeCli(cli)) + '</span>' +
+        (docCli(cli) ? '<span class="nj-combo-doc nj-gaveta-doc">' + esc(docCli(cli)) + '</span>' : '') + '</div>' : '') +
+      '<div class="nj-gaveta-id">' + idTxt + '</div>';
   }
   function gavetaTitulo(id) {
     var t = Q.titulo(id); if (!t) return '';
@@ -655,7 +939,7 @@
       botao('Editar', 'data-g-acao="editar"', 'edit') + botao('Desconto', 'data-g-acao="desconto"', 'percent') + '<span class="nj-spacer"></span>' +
       botao('Cancelar título', 'data-g-acao="cancelar-titulo"', 'block', 'nj-btn--danger') + '</div>';
     var n = Q.titulosDa(c).length;
-    return cabecalho(L.tituloCab, (n > 1 ? 'Parcela ' + t.numero + '/' + n : 'Título') + ' · ' + din(t.valor), esc(t.id) + ' · ' + esc(c.pessoa) + ' · ' + esc(c.descricao)) +
+    return cabecalho(L.tituloCab, (n > 1 ? 'Parcela ' + t.numero + '/' + n : 'Título') + ' · ' + din(t.valor), pessoaCab(c, esc(t.id) + ' · ' + esc(c.descricao))) +
       acoes + abas([['resumo', 'Resumo']]) + '<div class="nj-gaveta-corpo">' + corpo + '</div>';
   }
   function gavetaRecorrencia(id) {
@@ -684,7 +968,7 @@
       '<details class="nj-fin-saiba"><summary>Informações adicionais</summary><p>Início da geração automática: ' + dt(r.inicioAutomatico) +
         '. Ocorrências anteriores a esta data que não foram escolhidas no cadastro não voltam a aparecer. Cadastrada em ' + dt(r.criadaEm) + '.</p></details>' +
       '<p class="nj-field-help" style="margin-top:12px" data-regra="FIN-39">As contas do mês corrente já são geradas (no cadastro e no dia 1 de cada mês). Os meses seguintes aparecem como previsão na Projeção e podem ser antecipados.</p>';
-    return cabecalho('Regra de recorrência ' + (r.fluxo === 'pagar' ? 'a pagar' : 'a receber'), r.descricao, esc(r.id) + (r.pessoa ? ' · ' + esc(r.pessoa) : '')) +
+    return cabecalho('Regra de recorrência ' + (r.fluxo === 'pagar' ? 'a pagar' : 'a receber'), r.descricao, pessoaCab(r, esc(r.id))) +
       '<div class="nj-gaveta-acoes" style="flex-direction:column;align-items:stretch;gap:12px"><div class="nj-row">' + chipRecorrencia(r) + '</div>' +
         '<div class="nj-metricas" style="margin:0">' + metrica('Valor padrão', din(r.valor)) + metrica('Periodicidade', esc(r.periodicidade)) + metrica('Geradas', String(geradas.length)) + '</div>' +
         '<div class="nj-row">' + botao('Editar regra', 'data-g-acao="editar-rec"', 'edit') + botao('Alterar vencimento', 'data-g-acao="vencimento-rec"', 'event') +

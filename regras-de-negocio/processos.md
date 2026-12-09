@@ -53,7 +53,7 @@ Iguais aos do caso (CON-37, CON-38), em listas próprias do processo. O cliente 
 - **Cliente novo na hora (09/12/2026, igual ao caso — CON-30):** ao digitar, a lista mostra os clientes **ativos** para escolher, os
   **inativos** com o selo vermelho "Inativo" e "Abrir cadastro" (não podem ser escolhidos) e, se o nome não existir, **"Cadastrar
   'Nome' como novo cliente"**. Mesmo sem clicar, um nome digitado com 3+ letras vira cliente novo ao salvar. Ao salvar, o cliente é
-  cadastrado só com o nome, o caso é aberto e o processo é cadastrado nele. Nome igual a um cliente ativo → usa esse cliente; igual a um
+  cadastrado só com o nome (CLI-13), o caso é aberto e o processo é cadastrado nele. Nome igual a um cliente ativo → usa esse cliente; igual a um
   inativo → pede para reativá-lo; nome parecido → pergunta antes de cadastrar, para não duplicar.
 
 ### PRO-08 — Tipo: judicial ou extrajudicial

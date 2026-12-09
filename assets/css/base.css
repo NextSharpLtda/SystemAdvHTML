@@ -629,6 +629,12 @@ button.nj-photo:hover { box-shadow: 0 0 0 3px var(--nj-active-bg); }
 .nj-combo-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 12px; cursor: pointer; font-size: 14px; color: var(--nj-text); }
 .nj-combo-item:hover, .nj-combo-item.is-active { background: var(--nj-hover); }
 .nj-combo-item small { display: block; font-size: 12px; color: var(--nj-text-secondary); }
+/* CPF/CNPJ dentro do campo de cliente: só visualização (CLI-28, 09/12/2026) */
+.nj-combo-doc { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 1; color: var(--nj-text-secondary);
+  background: var(--nj-subtle, #f1f3f5); border: 1px solid var(--nj-border); border-radius: 999px; padding: 3px 7px; white-space: nowrap; user-select: none; pointer-events: auto; }
+.nj-input-wrap.has-end .nj-combo-doc { right: 42px; }
+.nj-input-wrap.has-doc .nj-input { padding-right: 170px; }
+.nj-input-wrap.has-doc.has-end .nj-input { padding-right: 206px; }
 .nj-combo-empty { padding: 10px 12px; font-size: 13px; color: var(--nj-text-secondary); }
 
 /* =========================================================================
@@ -996,6 +1002,15 @@ body.has-dev-drawer .nj-dev-fab { right: calc(min(560px, 100vw) + 16px); }
 .nj-gaveta-rotulo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--nj-text-secondary); }
 .nj-gaveta-titulo { font-size: 18px; font-weight: 600; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
 .nj-gaveta-sub { font-size: 12px; color: var(--nj-text-secondary); margin-top: 4px; overflow-wrap: anywhere; }
+/* Devedor/credor em destaque no cabeçalho da gaveta (09/12/2026) */
+.nj-gaveta-pessoa { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 14px; color: var(--nj-text); }
+.nj-gaveta-pessoa > .material-icons { font-size: 18px; color: var(--nj-primary); }
+.nj-gaveta-pessoa b { font-weight: 600; }
+.nj-gaveta-pessoa-rot { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--nj-text-secondary); }
+.nj-gaveta-pessoa.is-sec { margin-top: 4px; font-size: 13px; }
+.nj-gaveta-pessoa.is-sec > .material-icons { font-size: 16px; color: var(--nj-text-secondary); }
+.nj-gaveta-doc { position: static; transform: none; }
+.nj-gaveta-id { font-size: 11px; color: var(--nj-text-secondary); margin-top: 6px; }
 .nj-gaveta-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--nj-border); }
 .nj-gaveta-acoes .nj-spacer, .nj-row .nj-spacer { flex: 1; }
 .nj-gaveta-abas { padding: 0 12px; margin-bottom: 0; flex: none; }

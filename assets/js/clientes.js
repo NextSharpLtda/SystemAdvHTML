@@ -93,6 +93,13 @@
     if (!c.documento) return '';
     return c.tipo === 'PJ' ? NJ.fmt.cnpj(c.documento) : NJ.fmt.cpf(c.documento);
   }
+  /* Padrão dos seletores (09/12/2026): nome sempre acompanhado do CPF/CNPJ, para diferenciar homônimos */
+  function docRotulo(c) {
+    if (!c) return '';
+    var d = documentoFmt(c);
+    return (c.tipo === 'PJ' ? 'CNPJ ' : 'CPF ') + (d || 'não informado');
+  }
+  function nomeComDoc(c) { return c ? nomeProprio(c.nome) + ' · ' + docRotulo(c) : ''; }
   function telefonePrincipal(c) {
     if (c.celular) return NJ.fmt.telefone(c.celular);
     if (c.telefone) return NJ.fmt.telefone(c.telefone);
@@ -261,7 +268,7 @@
     if (!String(c.nome).trim()) e.nome = c.tipo === 'PJ' ? 'Informe a razão social.' : 'Informe o nome completo.';
     else if (String(c.nome).trim().length < 3) e.nome = 'O nome deve ter pelo menos 3 letras.';
     var doc = NJ.fmt.digitos(c.documento);
-    if (doc) {
+    if (doc) {                                      /* CPF/CNPJ opcional (09/12/2026); se preenchido, confere a quantidade */
       if (c.tipo === 'PJ' && doc.length !== 14) e.documento = 'O CNPJ deve conter exatamente 14 dígitos.';
       if (c.tipo !== 'PJ' && doc.length !== 11) e.documento = 'O CPF deve conter exatamente 11 dígitos.';
     }
@@ -291,15 +298,21 @@
     return e;
   }
 
+  /* Cliente já cadastrado com o mesmo CPF/CNPJ (só dígitos) */
+  function porDocumento(doc, lista) {
+    var d = NJ.fmt.digitos(doc);
+    return (lista || carregar()).filter(function (c) { return d && NJ.fmt.digitos(c.documento) === d; })[0] || null;
+  }
+
   window.NJClientes = {
     carregar: carregar, gravar: gravar, obter: obter, salvar: salvar, vazio: vazio, copia: copia, agoraISO: agoraISO,
     normalizar: normalizar, nomeProprio: nomeProprio,
     PADROES: PADROES, mascarar: mascarar, maxDigitos: maxDigitos,
-    documentoFmt: documentoFmt, telefonePrincipal: telefonePrincipal, tipoRotulo: tipoRotulo,
+    documentoFmt: documentoFmt, docRotulo: docRotulo, nomeComDoc: nomeComDoc, telefonePrincipal: telefonePrincipal, tipoRotulo: tipoRotulo,
     combina: combina, ordenar: ordenar,
     semelhantes: semelhantes, ocultarDoc: ocultarDoc, ocultarFone: ocultarFone, ocultarEmail: ocultarEmail,
     consultarCep: consultarCep, UFS: UFS, validar: validar,
-    consultarCnpj: consultarCnpj, situacaoComProblema: situacaoComProblema, documentoValido: documentoValido, avisoDocumento: avisoDocumento,
+    consultarCnpj: consultarCnpj, situacaoComProblema: situacaoComProblema, documentoValido: documentoValido, avisoDocumento: avisoDocumento, porDocumento: porDocumento,
     /* utilidades de arquivo ficam em arquivos.js (NJArquivos) */
   };
 })();

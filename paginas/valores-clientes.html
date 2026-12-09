@@ -43,6 +43,9 @@
 
     function somarMes(m, n) { var a = Number(m.slice(0, 4)), b = Number(m.slice(5, 7)) - 1 + n; a += Math.floor(b / 12); b = ((b % 12) + 12) % 12; return a + '-' + String(b + 1).padStart(2, '0'); }
     function soma(lista, fn) { return lista.reduce(function (a, x) { return a + Math.round(fn(x) * 100); }, 0) / 100; }
+    /* 09/12/2026: o valor é do CLIENTE do caso; quem paga (v.pessoa) pode ser outra pessoa, como a parte contrária */
+    function clienteDe(v) { var c = v.clienteId && window.NJClientes ? NJClientes.obter(v.clienteId) : null; return c ? NJClientes.nomeProprio(c.nome) : (v.pessoa || ''); }
+    function pagadorSub(v) { var n = clienteDe(v); return v.pessoa && v.pessoa !== n ? 'Pago por ' + v.pessoa + ' · ' : ''; }
     function casoRotulo(v) { return v.origem ? String(v.origem.descricao || ('Caso ' + v.origem.id)).split(' · ')[0] : ''; }
     var TOM = { 'Previsto': 'info', 'A repassar': 'warning', 'Repassado': 'success', 'Recebido pelo cliente': 'success' };
     function chip(v) {
@@ -94,7 +97,7 @@
         html += '<div class="nj-vc-dia' + (iso === hoje ? ' is-hoje' : '') + (iso === dia ? ' is-sel' : '') + (itens.length ? ' tem-itens' : '') + '"' + (itens.length ? ' data-dia="' + iso + '" role="button" tabindex="0"' : '') + '>' +
           '<span class="nj-vc-num">' + d + '</span>' +
           itens.slice(0, 3).map(function (v) {
-            return '<span class="nj-vc-item is-' + tomCal(v) + '" data-tip="' + esc(v.pessoa + ' · ' + casoRotulo(v) + ' · ' + v.situacao) + '"><b>' + din(v.valor) + '</b> ' + esc(String(v.pessoa || '').split(' ')[0]) + '</span>';
+            return '<span class="nj-vc-item is-' + tomCal(v) + '" data-tip="' + esc(clienteDe(v) + ' · ' + casoRotulo(v) + ' · ' + v.situacao) + '"><b>' + din(v.valor) + '</b> ' + esc(String(clienteDe(v)).split(' ')[0]) + '</span>';
           }).join('') + (itens.length > 3 ? '<span class="nj-vc-mais">+' + (itens.length - 3) + '</span>' : '') + '</div>';
       }
       return html + '</div>';
@@ -108,7 +111,7 @@
           var rep = v.direto ? '<span class="nj-muted">Não se aplica</span>' : reps.length ? reps.map(function (r) { return dt(r.data) + ' · ' + din(r.valor); }).join('<br>') : '<span class="nj-muted">—</span>';
           var parc = v.totalParcelas > 1 ? ' · parcela ' + v.numero + '/' + v.totalParcelas : '';
           return '<tr><td data-label="Data prevista">' + dt(v.data) + '</td>' +
-            '<td data-label="Cliente / Caso"><div><span class="nj-cell-main">' + esc(v.pessoa || '—') + '</span><div class="nj-cell-sub">' +
+            '<td data-label="Cliente / Caso"><div><span class="nj-cell-main">' + esc(clienteDe(v) || '—') + '</span><div class="nj-cell-sub">' + esc(pagadorSub(v)) +
               (v.origem ? '<a href="#" data-abrir-caso="' + esc(v.origem.id) + '">' + esc(casoRotulo(v)) + '</a>' : '') + parc + '</div></div></td>' +
             '<td data-label="Valor" class="nj-num"><b>' + din(v.valor) + '</b></td>' +
             '<td data-label="Como recebe">' + (v.direto ? 'Direto ao cliente' : 'Pelo escritório') + '</td>' +
@@ -130,7 +133,7 @@
       NJ.abrirMenu(botao, itens);
     }
     function repasse(v) {
-      FU.formulario({ titulo: 'Registrar repasse ao cliente', subtitulo: v.pessoa + (v.origem ? ' · ' + casoRotulo(v) : ''), botao: 'Registrar repasse',
+      FU.formulario({ titulo: 'Registrar repasse ao cliente', subtitulo: clienteDe(v) + (v.origem ? ' · ' + casoRotulo(v) : ''), botao: 'Registrar repasse',
         antes: '<p class="nj-field-help" style="margin:0 0 12px">Em caixa deste valor: <b>' + din(v.emCaixa) + '</b>. Registre o que foi passado ao cliente (pode ser parte).</p>',
         campos: [
           { id: 'rvalor', rotulo: 'Valor repassado', html: FU.inputMoeda('rvalor', v.emCaixa) },
