@@ -321,7 +321,7 @@
     return b;
   }
   function comRecebedor(lista, r) { return lista.map(function (x) { x.recebedor = r; return x; }); }
-  var NATUREZAS = { contratual: 'Honorário contratual', exito: 'Honorário contratual de êxito', sucumbencia: 'Honorário sucumbencial', cliente: 'Valor destinado ao cliente' };
+  var NATUREZAS = { contratual: 'Honorário contratual', exito: 'Honorário de êxito', sucumbencia: 'Honorário sucumbencial', cliente: 'Valor destinado ao cliente' };
   var CURTOS = { contratual: 'Contratual', exito: 'Êxito', sucumbencia: 'Sucumbência', cliente: 'Valor do cliente' };
   /* baixas: { numeroParcela: [valor, data, forma] } */
   function lancarGrupo(contrato, gid, lote, em, por, baixas) {
@@ -358,7 +358,7 @@
       { em: '2025-08-13T10:00:00', por: RAFAEL, texto: 'Contrato assinado anexado. Situação: Aguardando contrato → Contratado.' },
       { em: '2025-08-13T10:05:00', por: RAFAEL, texto: 'Honorário contratual enviado ao financeiro: 1 parcela(s), total R$ 2.000,00.' },
       { em: '2025-08-15T09:00:00', por: RAFAEL, texto: 'Atendimento iniciado. Situação: Contratado → Em andamento.' },
-      { em: '2026-10-21T11:00:00', por: RAFAEL, texto: 'Honorário contratual de êxito enviado ao financeiro: 3 parcela(s), total R$ 3.000,00.' },
+      { em: '2026-10-21T11:00:00', por: RAFAEL, texto: 'Honorário de êxito enviado ao financeiro: 3 parcela(s), total R$ 3.000,00.' },
       { em: '2026-10-21T11:01:00', por: RAFAEL, texto: 'Honorário sucumbencial enviado ao financeiro: 1 parcela(s), total R$ 1.000,00.' },
       { em: '2026-10-21T11:02:00', por: RAFAEL, texto: 'Valor destinado ao cliente enviado ao financeiro: 5 parcela(s), total R$ 7.000,00.' }
     ] });

@@ -41,7 +41,7 @@
   };
   /* Natureza do lançamento do caso → modalidade do título */
   var MODALIDADE_DA_NATUREZA = {
-    'Honorário contratual': 'Honorários', 'Honorário contratual de êxito': 'Honorários de êxito',
+    'Honorário contratual': 'Honorários', 'Honorário de êxito': 'Honorários de êxito', 'Honorário contratual de êxito': 'Honorários de êxito',
     'Honorário sucumbencial': 'Honorários de sucumbência', 'Valor destinado ao cliente': 'Valor do cliente (repasse)',
     'Reembolso de despesas': 'Reembolso de despesas'
   };
@@ -132,12 +132,22 @@
     NJ.store.set(CHAVE, s);
     return s;
   }
+  /* 09/12/2026: "Honorário contratual de êxito" passou a se chamar "Honorário de êxito" — renomeia o que já estava gravado */
+  function renomearNaturezas(s) {
+    var mudou = false, ANT = 'Honorário contratual de êxito', NOVO = 'Honorário de êxito';
+    s.contas.forEach(function (c) {
+      if (c.natureza === ANT) { c.natureza = NOVO; mudou = true; }
+      if (c.descricao && c.descricao.indexOf(ANT) >= 0) { c.descricao = c.descricao.split(ANT).join(NOVO); mudou = true; }
+    });
+    return mudou;
+  }
   var conciliadoEm = '';
   function ler() {
     var bruto = lerBruto();
     if (bruto !== null && bruto === cache.bruto && cache.estado && conciliadoEm === hoje()) return cache.estado;
     var s = null; try { s = bruto ? JSON.parse(bruto) : null; } catch (e) { s = null; }
     if (!valido(s)) { s = inicial(); bruto = lerBruto(); }
+    if (renomearNaturezas(s)) { NJ.store.set(CHAVE, s); bruto = lerBruto(); }
     cache = { bruto: bruto, estado: s };
     /* FIN-39: uma vez por dia (por tela aberta), faz o papel da rotina do servidor e gera as ocorrências do mês corrente que faltam */
     if (conciliadoEm !== hoje()) {

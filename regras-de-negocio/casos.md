@@ -246,7 +246,7 @@ financeiro da conclusão do sistema antigo):
 | # | Lançamento | Natureza (selo) | Recebedor padrão | Vai ao financeiro como |
 |---|---|---|---|---|
 | 1 | Honorário contratual | Honorário contratual | Escritório | receita |
-| 2 | Honorário contratual de êxito | Honorário contratual de êxito | Escritório | receita |
+| 2 | Honorário de êxito | Honorário de êxito | Escritório | receita |
 | 3 | Honorário sucumbencial | Honorário sucumbencial | Escritório | receita |
 | 4 | Valor destinado ao cliente | Valor destinado ao cliente | Cliente | **valor de terceiros** (CON-26) |
 

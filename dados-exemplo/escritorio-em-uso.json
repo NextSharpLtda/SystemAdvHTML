@@ -1127,7 +1127,7 @@
           {
             "em": "2026-12-09T02:37:04",
             "por": "João Marchioro",
-            "texto": "Honorário contratual de êxito enviado ao financeiro: 1 parcela(s), total R$ 10.500,00."
+            "texto": "Honorário de êxito enviado ao financeiro: 1 parcela(s), total R$ 10.500,00."
           },
           {
             "em": "2026-12-09T02:37:04",
@@ -2482,7 +2482,7 @@
           {
             "em": "2026-12-09T02:37:04",
             "por": "João Marchioro",
-            "texto": "Honorário contratual de êxito enviado ao financeiro: 1 parcela(s), total R$ 5.400,00."
+            "texto": "Honorário de êxito enviado ao financeiro: 1 parcela(s), total R$ 5.400,00."
           },
           {
             "em": "2026-12-09T02:37:04",
@@ -4880,7 +4880,7 @@
         {
           "id": "CT-19TXCZ",
           "fluxo": "receber",
-          "descricao": "Honorário contratual de êxito · Caso 0003",
+          "descricao": "Honorário de êxito · Caso 0003",
           "pessoa": "Carla Souza Martins",
           "clienteId": 3,
           "criadaEm": "2026-12-09",
@@ -4894,11 +4894,11 @@
             "descricao": "Caso 0003 · Carla Souza Martins · Êxito",
             "grupo": "exito"
           },
-          "natureza": "Honorário contratual de êxito",
+          "natureza": "Honorário de êxito",
           "tipoValor": "receita",
           "area": "Cível",
           "chaveIdempotencia": "caso:3:exito:envio:1",
-          "solicitacaoOriginal": "{\"chaveIdempotencia\":\"caso:3:exito:envio:1\",\"origem\":{\"tipo\":\"Caso\",\"id\":3,\"descricao\":\"Caso 0003 · Carla Souza Martins · Êxito\",\"grupo\":\"exito\"},\"clienteId\":3,\"modalidadeSugerida\":\"Cível\",\"natureza\":\"Honorário contratual de êxito\",\"tipoValor\":\"receita\",\"parcelas\":[{\"numero\":1,\"valor\":10500,\"vencimento\":\"2026-12-04\",\"recebedor\":\"escritorio\"}]}"
+          "solicitacaoOriginal": "{\"chaveIdempotencia\":\"caso:3:exito:envio:1\",\"origem\":{\"tipo\":\"Caso\",\"id\":3,\"descricao\":\"Caso 0003 · Carla Souza Martins · Êxito\",\"grupo\":\"exito\"},\"clienteId\":3,\"modalidadeSugerida\":\"Cível\",\"natureza\":\"Honorário de êxito\",\"tipoValor\":\"receita\",\"parcelas\":[{\"numero\":1,\"valor\":10500,\"vencimento\":\"2026-12-04\",\"recebedor\":\"escritorio\"}]}"
         },
         {
           "id": "CT-1MANLD",
@@ -5106,7 +5106,7 @@
         {
           "id": "CT-6U6DEY",
           "fluxo": "receber",
-          "descricao": "Honorário contratual de êxito · Caso 0011",
+          "descricao": "Honorário de êxito · Caso 0011",
           "pessoa": "Isabela Rodrigues Lima",
           "clienteId": 9,
           "criadaEm": "2026-12-09",
@@ -5120,11 +5120,11 @@
             "descricao": "Caso 0011 · Isabela Rodrigues Lima · Êxito",
             "grupo": "exito"
           },
-          "natureza": "Honorário contratual de êxito",
+          "natureza": "Honorário de êxito",
           "tipoValor": "receita",
           "area": "Previdenciário",
           "chaveIdempotencia": "caso:11:exito:envio:1",
-          "solicitacaoOriginal": "{\"chaveIdempotencia\":\"caso:11:exito:envio:1\",\"origem\":{\"tipo\":\"Caso\",\"id\":11,\"descricao\":\"Caso 0011 · Isabela Rodrigues Lima · Êxito\",\"grupo\":\"exito\"},\"clienteId\":9,\"modalidadeSugerida\":\"Previdenciário\",\"natureza\":\"Honorário contratual de êxito\",\"tipoValor\":\"receita\",\"parcelas\":[{\"numero\":1,\"valor\":5400,\"vencimento\":\"2027-01-20\",\"recebedor\":\"escritorio\"}]}"
+          "solicitacaoOriginal": "{\"chaveIdempotencia\":\"caso:11:exito:envio:1\",\"origem\":{\"tipo\":\"Caso\",\"id\":11,\"descricao\":\"Caso 0011 · Isabela Rodrigues Lima · Êxito\",\"grupo\":\"exito\"},\"clienteId\":9,\"modalidadeSugerida\":\"Previdenciário\",\"natureza\":\"Honorário de êxito\",\"tipoValor\":\"receita\",\"parcelas\":[{\"numero\":1,\"valor\":5400,\"vencimento\":\"2027-01-20\",\"recebedor\":\"escritorio\"}]}"
         },
         {
           "id": "CT-5BK5SI",
