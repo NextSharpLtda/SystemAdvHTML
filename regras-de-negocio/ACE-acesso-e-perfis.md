@@ -37,6 +37,10 @@ Quem não tem acesso a todos os módulos vê no Painel a faixa de atenção:
 "**PERFIL RESTRITO** — Utilize o menu lateral para acessar somente as áreas disponibilizadas para o seu perfil de acesso."
 
 ## Pendências para validar
+- **(08/12/2026) Permissões por função — definir no fim, módulo a módulo.** Decidido não detalhar agora. Quando o sistema estiver
+  completo, montar a matriz por módulo e função principal, incluindo as funções novas: lançar/excluir despesa do caso (CON-45),
+  cadastrar área jurídica (FIN-41/CON-44), registrar recebimento/pagamento, cancelar e estornar, recorrências e concluir/reabrir caso.
+  Até lá vale a ACE-04 atual (financeiro inteiro para quem tem o módulo Financeiro).
 - [ ] Advogado acessa o Financeiro inteiro ou só o dos próprios contratos?
 - [ ] Estagiário acessa CRM / Leads?
 - [ ] Existe algum perfil além destes três (ex.: Secretária/Recepção)?

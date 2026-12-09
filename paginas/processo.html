@@ -104,15 +104,17 @@
         : '<p class="nj-page-subtitle">' + (k ? 'Caso <a href="contrato.html?id=' + k.id + '">' + esc(k.numero) + '</a> · ' + esc(K.nomeCliente(k)) : '—') + '</p>' +
           '<div class="nj-record-meta">' + P.chip(proc.situacao) + '<span class="nj-chip">' + esc(P.TIPOS[proc.tipo]) + '</span>' +
           (P.rotuloNumero(proc) ? '<span class="nj-chip">' + esc(P.rotuloNumero(proc)) + '</span>' : '') +
-          (semContrato && proc.situacao === 'ativo' ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O processo pode seguir normalmente; registre o contrato no caso quando o cliente fechar.">Caso sem contrato</span>' : '') + '</div>';
+          (semContrato && P.emAndamento(proc) ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O processo pode seguir normalmente; registre o contrato no caso quando o cliente fechar.">Caso sem contrato</span>' : '') + '</div>';
       var acoes;
       if (modo === 'edicao') {
         acoes = '<button class="nj-btn nj-btn--secondary" type="button" id="btn-cancelar"><span class="material-icons">close</span>Cancelar</button>' +
                 '<button class="nj-btn nj-btn--primary" type="button" id="btn-salvar"><span class="material-icons">save</span>Salvar</button>';
       } else {
         acoes = '<a class="nj-btn nj-btn--secondary" href="' + voltarHref() + '"><span class="material-icons">arrow_back</span>Voltar para o caso</a>' +
-          (proc.situacao === 'ativo' ? '<button class="nj-btn nj-btn--primary" type="button" id="btn-editar"><span class="material-icons">edit</span>Editar</button>' : '') +
-          '<button class="nj-icon-btn" type="button" id="btn-mais" aria-label="Mais ações" data-tip="Mais ações"><span class="material-icons">more_vert</span></button>';
+          (P.emAndamento(proc) ? '<button class="nj-btn nj-btn--primary" type="button" id="btn-editar"><span class="material-icons">edit</span>Editar</button>' : '') +
+          /* PRO-09 (09/12/2026): botão com nome, em vez dos 3 pontinhos, para suspender / marcar em recurso / arquivar */
+          '<button class="nj-btn nj-btn--secondary" type="button" id="btn-mais"' + (proc.situacao === 'arquivado' ? '' : ' aria-haspopup="menu"') + ' data-regra="PRO-09"><span class="material-icons">' + (proc.situacao === 'arquivado' ? 'unarchive' : 'swap_horiz') + '</span>' +
+            (proc.situacao === 'arquivado' ? 'Reativar processo</button>' : 'Mudar situação<span class="material-icons" style="margin:0 -4px 0 0">arrow_drop_down</span></button>');
       }
       $('topo').innerHTML = '<div class="nj-record-header"><div class="nj-record-id"><div class="nj-photo"><span class="material-icons">gavel</span></div>' +
         '<div class="nj-record-title"><h1 class="nj-page-title">' + esc(titulo) + '</h1>' + linha + '</div></div>' +
@@ -121,9 +123,14 @@
       if ($('btn-cancelar')) $('btn-cancelar').onclick = cancelarEdicao;
       if ($('btn-salvar')) $('btn-salvar').onclick = salvar;
       if ($('btn-mais')) $('btn-mais').onclick = function () {
-        var itens = proc.situacao === 'ativo'
-          ? [{ icone: 'inventory_2', texto: 'Arquivar processo', acao: arquivar }]
-          : [{ icone: 'unarchive', texto: 'Reativar processo', acao: reativar }];
+        var st = proc.situacao, itens = [];
+        if (st === 'arquivado') { reativar(); return; }
+        else {
+          if (st !== 'ativo') itens.push({ icone: 'play_arrow', texto: st === 'suspenso' ? 'Retomar andamento' : 'Recurso julgado: voltar a Ativo', acao: function () { mudarSituacao('ativo'); } });
+          if (st !== 'suspenso') itens.push({ icone: 'pause', texto: 'Suspender processo', acao: function () { mudarSituacao('suspenso'); } });
+          if (st !== 'em_recurso') itens.push({ icone: 'gavel', texto: 'Marcar como em recurso', acao: function () { mudarSituacao('em_recurso'); } });
+          itens.push({ icone: 'inventory_2', texto: 'Arquivar processo', acao: arquivar });
+        }
         NJ.abrirMenu(this, itens);
       };
     }
@@ -204,7 +211,8 @@
           '<span class="nj-strip-title">Um caso novo será criado junto</span> Com o mesmo título e responsável deste processo. Dá para completar o caso depois.' +
           '<div class="nj-field" data-field="casoCliente" style="margin-top:12px' + (erros.casoCliente ? '' : '') + '">' +
             '<label class="nj-label" for="p-cliente">Cliente do caso</label>' +
-            (cli ? '<div class="nj-vinculo" style="background:var(--nj-surface)"><span class="material-icons">person</span><div class="nj-vinculo-texto"><span>' + esc(C.nomeProprio(cli.nome)) + '</span></div>' +
+            (cli || casoJunto.nomeNovo ? '<div class="nj-vinculo" style="background:var(--nj-surface)"><span class="material-icons">' + (cli ? 'person' : 'person_add') + '</span><div class="nj-vinculo-texto"><span>' +
+                esc(C.nomeProprio(cli ? cli.nome : casoJunto.nomeNovo)) + '</span>' + (cli ? '' : '<small>Cliente novo: será cadastrado só com o nome ao salvar.</small>') + '</div>' +
                 '<button class="nj-btn nj-btn--text" type="button" id="trocar-cliente"><span class="material-icons">swap_horiz</span>Trocar</button></div>'
               : '<div class="nj-combo"><div class="nj-input-wrap has-start"><span class="material-icons">person_search</span>' +
                 '<input class="nj-input" id="p-cliente" data-combo="cliente" autocomplete="off" placeholder="Digite o nome, CPF/CNPJ ou telefone" value="' + esc(combo.textoCliente) + '"></div>' +
@@ -232,14 +240,26 @@
         (novo ? '<button type="button" class="nj-combo-item nj-combo-novo" data-caso-junto role="option"><span class="material-icons">add_circle</span>' +
           '<span><span>Criar um caso novo junto com este processo</span><small>Para quando o cliente chegou já com o processo e ainda não há caso.</small></span></button>' : '');
     }
+    /* PRO-07 (09/12/2026): como no caso (CON-30) — ativos para escolher, inativos só para ver, e quem não existe é cadastrado ao salvar */
     function listarClientes(q) {
-      var lista = C.ordenar(C.carregar().filter(function (c) { return c.status === 'ativo' && C.combina(c, q); })).slice(0, 8);
+      var todos = C.ordenar(C.carregar().filter(function (c) { return C.combina(c, q); }));
+      var lista = todos.filter(function (c) { return c.status === 'ativo'; }).slice(0, 8);
+      var inativos = todos.filter(function (c) { return c.status !== 'ativo'; }).slice(0, Math.max(2, 8 - lista.length));
       var caixa = $('lista-cliente'); if (!caixa) return;
       combo.aberto = 'cliente'; caixa.classList.remove('nj-hidden');
+      var nome = String(q || '').trim();
+      var igual = todos.some(function (c) { return C.normalizar(c.nome) === C.normalizar(nome); });
+      var novoItem = nome.length >= 3 && !igual
+        ? '<button type="button" class="nj-combo-item nj-combo-novo' + (lista.length ? '' : ' is-active') + '" data-cliente-novo role="option"><span class="material-icons">person_add</span>' +
+          '<span><span>Cadastrar "<b>' + esc(nome) + '</b>" como novo cliente</span><small>Só com o nome, junto com o caso. O restante do cadastro pode ser completado depois.</small></span></button>' : '';
       caixa.innerHTML = lista.map(function (c, i) {
         return '<button type="button" class="nj-combo-item' + (i === 0 ? ' is-active' : '') + '" data-escolher-cliente="' + c.id + '" role="option">' + esc(C.nomeProprio(c.nome)) +
           '<small>' + esc(C.tipoRotulo(c.tipo) + (C.documentoFmt(c) ? ' · ' + C.documentoFmt(c) : '')) + '</small></button>';
-      }).join('') || '<div class="nj-combo-empty">Nenhum cliente ativo encontrado. Cadastre o cliente em Clientes primeiro.</div>';
+      }).join('') + inativos.map(function (c) {
+        return '<div class="nj-combo-inativo" role="option" aria-disabled="true"><div><span>' + esc(C.nomeProprio(c.nome)) + '</span> <span class="nj-chip nj-chip--danger">Inativo</span>' +
+          '<small>Já cadastrado, mas inativo: reative o cliente para usar.</small></div>' +
+          '<button type="button" class="nj-btn nj-btn--text" data-abrir-inativo="' + c.id + '"><span class="material-icons">open_in_new</span>Abrir cadastro</button></div>';
+      }).join('') + novoItem + (!lista.length && !inativos.length && !novoItem ? '<div class="nj-combo-empty">Digite o nome do cliente.</div>' : '');
     }
     function fecharCombos() { ['lista-caso', 'lista-cliente'].forEach(function (id) { var c = $(id); if (c) c.classList.add('nj-hidden'); }); combo.aberto = null; }
     function escolherCaso(id) {
@@ -286,19 +306,19 @@
             }).join('') + '</div>', { ajuda: judicial ? 'Tramita na Justiça.' : 'INSS, cartório, Procon, órgão público...' }) +
           campo('titulo', 'Título', texto('titulo', p.titulo, 'maxlength="200" placeholder="Ex.: Ação de aposentadoria especial"'), { span: 'nj-span-2' }) +
           campo('acao', judicial ? 'Ação' : 'Procedimento', texto('acao', p.acao, 'maxlength="200" placeholder="' + (judicial ? 'Ex.: Procedimento comum, Reclamação trabalhista' : 'Ex.: Requerimento administrativo') + '"'), { span: 'nj-span-2', opcional: true }) +
-          campo('responsaveis', 'Responsáveis', CP.multiEditor('p-responsaveis', p.responsaveis, K.responsaveis(), { placeholder: 'Escolha um ou mais advogados' }), { span: 'nj-span-full', regra: 'CON-40',
+          campo('responsaveis', 'Responsáveis', CP.multiEditor('p-responsaveis', p.responsaveis, K.responsaveis(), { placeholder: 'Escolha uma ou mais pessoas' , todos: true}), { span: 'nj-span-full', regra: 'CON-40',
             ajuda: 'Vêm do caso; dá para tirar ou incluir alguém só neste processo.' }) +
           campo('distribuidoEm', judicial ? 'Distribuído em' : 'Protocolado em', '<input class="nj-input" type="date" id="p-distribuidoEm" data-p="distribuidoEm" value="' + esc(p.distribuidoEm || '') + '">', { opcional: true }) +
           (judicial
             ? campo('instancia', 'Instância', select('instancia', p.instancia, P.INSTANCIAS)) +
-              campo('numeroProcesso', 'Número (CNJ)', texto('numeroProcesso', P.mascaraCnj(p.numeroProcesso), 'inputmode="numeric" data-cnj placeholder="0000000-00.0000.0.00.0000"'), { span: 'nj-span-2', opcional: true, regra: 'PRO-06',
+              campo('numeroProcesso', 'Número (CNJ)', texto('numeroProcesso', P.mascaraCnj(p.numeroProcesso), 'inputmode="numeric" data-cnj placeholder="0000000-00.0000.0.00.0000"') + avisoNumeroHtml(p), { span: 'nj-span-2', opcional: true, regra: 'PRO-06',
                 ajuda: 'Pode ficar em branco até o processo ser distribuído.' }) +
               campo('juizoNumero', 'Juízo (nº)', texto('juizoNumero', p.juizoNumero, 'maxlength="10" placeholder="Ex.: 45ª"'), { opcional: true }) +
               campo('vara', 'Vara', texto('vara', p.vara, 'maxlength="120" placeholder="Ex.: Vara do Trabalho"'), { opcional: true }) +
               campo('foro', 'Foro', texto('foro', p.foro, 'maxlength="160" placeholder="Ex.: Foro Central de São Paulo"'), { opcional: true }) +
               campo('link', 'Link no tribunal', texto('link', p.link, 'maxlength="500" placeholder="https://"'), { span: 'nj-span-full', opcional: true })
             : campo('orgao', 'Órgão ou local', texto('orgao', p.orgao, 'maxlength="160" placeholder="Ex.: INSS · Agência Campinas Centro"'), { span: 'nj-span-2', opcional: true }) +
-              campo('numeroProcesso', 'Nº do protocolo', texto('numeroProcesso', p.numeroProcesso, 'maxlength="60"'), { opcional: true })) +
+              campo('numeroProcesso', 'Nº do protocolo', texto('numeroProcesso', p.numeroProcesso, 'maxlength="60"') + avisoNumeroHtml(p), { opcional: true })) +
           campo('objeto', 'Objeto', area('objeto', p.objeto, 'O que se pede neste processo'), { span: 'nj-span-full', opcional: true }) +
           campo('valorCausa', 'Valor da causa', moeda('valorCausa', p.valorCausa), { opcional: true }) +
           (judicial ? campo('valorCondenacao', 'Valor da condenação', moeda('valorCondenacao', p.valorCondenacao), { opcional: true }) : '') +
@@ -340,8 +360,10 @@
       var t;
       if ((t = e.target.closest('[data-escolher-caso]'))) { escolherCaso(t.getAttribute('data-escolher-caso')); return; }
       if (e.target.closest('[data-caso-junto]')) { casoJunto = { clienteId: null }; fecharCombos(); limparErro('casoId'); desenharDados(); var ci = $('p-cliente'); if (ci) ci.focus(); return; }
-      if ((t = e.target.closest('[data-escolher-cliente]'))) { casoJunto.clienteId = Number(t.getAttribute('data-escolher-cliente')); delete erros.casoCliente; fecharCombos(); desenharDados(); return; }
-      if (e.target.closest('#trocar-cliente')) { casoJunto.clienteId = null; desenharDados(); $('p-cliente').focus(); return; }
+      if ((t = e.target.closest('[data-escolher-cliente]'))) { casoJunto.clienteId = Number(t.getAttribute('data-escolher-cliente')); casoJunto.nomeNovo = ''; delete erros.casoCliente; fecharCombos(); desenharDados(); return; }
+      if (e.target.closest('[data-cliente-novo]')) { casoJunto.nomeNovo = String(combo.textoCliente || '').trim(); delete erros.casoCliente; fecharCombos(); desenharDados(); return; }
+      if ((t = e.target.closest('[data-abrir-inativo]'))) { fecharCombos(); NJ.abrirAba('paginas/cliente.html?id=' + t.getAttribute('data-abrir-inativo')); return; }
+      if (e.target.closest('#trocar-cliente')) { casoJunto.clienteId = null; casoJunto.nomeNovo = ''; desenharDados(); $('p-cliente').focus(); return; }
       if (e.target.closest('#desistir-junto')) { casoJunto = null; desenharDados(); $('p-casoId').focus(); return; }
       if (e.target.closest('#trocar-caso')) { rascunho.casoId = null; desenharDados(); $('p-casoId').focus(); return; }
       if ((t = e.target.closest('[data-tipo]'))) { rascunho.tipo = t.getAttribute('data-tipo'); desenharDados(); return; }
@@ -354,12 +376,23 @@
     CP.ligarEtiquetas(pd, function () { return modo === 'edicao' ? rascunho.etiquetas : null; }, desenharDados);
     CP.ligarMulti(pd, 'p-responsaveis', function () { return modo === 'edicao' ? rascunho.responsaveis : null; }, desenharDados, function () { limparErro('responsaveis'); });
 
+    /* PRO-06 (08/12/2026): número já usado em outro processo → aviso âmbar, sem bloquear */
+    function avisoNumeroHtml(p) {
+      var outros = P.mesmoNumero(p.numeroProcesso, p.tipo, novo ? null : proc.id);
+      if (!outros.length) return '<div id="aviso-num-dup"></div>';
+      return '<div id="aviso-num-dup"><div class="nj-strip nj-strip--warning" style="margin:6px 0 0;padding:8px 12px"><span class="material-icons">content_copy</span><div>' +
+        'Este número já está em ' + (outros.length === 1 ? 'outro processo' : outros.length + ' processos') + ': ' + outros.map(function (o) {
+          var k = P.caso(o);
+          return '<a href="processo.html?id=' + o.id + '" target="_blank">' + esc(o.titulo || 'Processo') + '</a>' + (k ? ' (caso ' + esc(k.numero) + ' · ' + esc(K.nomeCliente(k)) + ')' : '');
+        }).join(', ') + '. Confira; dá para salvar assim mesmo.</div></div></div>';
+    }
     function aoEditar(e) {
       var el = e.target.closest('[data-p]'); if (!el || modo !== 'edicao') return;
       var id = el.getAttribute('data-p'), v = el.value;
       if (el.hasAttribute('data-moeda')) { el.value = K.mascaraMoeda(v); v = K.lerMoeda(el.value); }
       if (el.hasAttribute('data-cnj')) { el.value = P.mascaraCnj(v); v = P.soDigitos(el.value); }
       rascunho[id] = v; limparErro(id);
+      if (id === 'numeroProcesso') { var av = $('aviso-num-dup'); if (av) av.outerHTML = avisoNumeroHtml(rascunho); }
     }
 
     /* ---------------- Histórico ---------------- */
@@ -369,6 +402,64 @@
         '<ul class="nj-timeline">' + h.map(function (x) {
           return '<li><div class="nj-timeline-meta"><b>' + esc(x.por) + '</b> · ' + NJ.fmt.dataHora(x.em) + '</div><div class="nj-timeline-text">' + esc(x.texto) + '</div></li>';
         }).join('') + '</ul>';
+    }
+
+    /* Cria o cliente só com o nome, ou reaproveita um ativo com o mesmo nome (igual à CON-30 do caso). Promise<{id, criado}|null> */
+    function resolverClienteNovo(nome) {
+      var lista = C.carregar(), n = C.normalizar(nome);
+      var iguais = lista.filter(function (c) { return C.normalizar(c.nome) === n; });
+      var ativo = iguais.filter(function (c) { return c.status === 'ativo'; })[0];
+      if (ativo) { NJ.toast('Já existe o cliente "' + C.nomeProprio(ativo.nome) + '": o caso foi ligado a ele.', 'info'); return Promise.resolve({ id: ativo.id, criado: false }); }
+      if (iguais.length) {
+        casoJunto.nomeNovo = '';
+        erros.casoCliente = 'Já existe um cliente inativo com esse nome. Reative-o na tela de clientes para abrir o caso.';
+        desenharDados(); NJ.toast('Corrija os campos destacados antes de salvar.', 'error');
+        return Promise.resolve(null);
+      }
+      var criar = function () {
+        var c = C.vazio(); c.nome = nome;
+        var salvo = C.salvar(c);
+        if (!salvo) { NJ.toast('Não foi possível cadastrar o cliente neste navegador.', 'error'); return null; }
+        return { id: salvo.id, criado: true };
+      };
+      var parecidos = C.semelhantes({ nome: nome }, lista).filter(function (a) { return a.cliente.status === 'ativo'; });
+      if (!parecidos.length) return Promise.resolve(criar());
+      return NJ.confirmar({ titulo: 'Cadastrar novo cliente?', botao: 'Cadastrar "' + nome + '"', cancelar: 'Voltar e escolher',
+        texto: 'Já existe cliente com nome parecido: ' + parecidos.map(function (a) { return C.nomeProprio(a.cliente.nome); }).join(', ') +
+          '. Se for a mesma pessoa, volte e escolha na lista para não duplicar o cadastro.' })
+        .then(function (ok) { return ok ? criar() : null; });
+    }
+
+    /* ---------------- Situações em andamento: Ativo, Suspenso e Em recurso (PRO-09, 09/12/2026) ---------------- */
+    function mudarSituacao(nova) {
+      var judicial = proc.tipo === 'judicial';
+      var txt = {
+        suspenso: { titulo: 'Suspender o processo?', botao: 'Suspender', ph: 'Ex.: aguardando julgamento de outro processo; acordo em negociação',
+          antes: 'O processo fica <b>parado por um tempo</b> (por ordem do juiz ou acordo entre as partes). Continua em andamento e pode ser editado; quando voltar a correr, use "Retomar andamento".' },
+        em_recurso: { titulo: 'Marcar como em recurso?', botao: 'Marcar em recurso', ph: 'Ex.: apelação do réu; recurso ordinário',
+          antes: 'Houve decisão e uma das partes <b>recorreu</b>: o processo está no tribunal. Continua em andamento e pode ser editado.' },
+        ativo: { titulo: proc.situacao === 'suspenso' ? 'Retomar o andamento?' : 'Recurso julgado?', botao: proc.situacao === 'suspenso' ? 'Retomar' : 'Voltar a Ativo', ph: 'Ex.: suspensão encerrada; recurso julgado',
+          antes: 'O processo volta para <b>Ativo</b>.' }
+      }[nova];
+      var inst = nova === 'em_recurso' && judicial
+        ? '<div class="nj-field" style="margin-top:16px"><label class="nj-label" for="dlg-inst">Instância do recurso</label><select class="nj-select" id="dlg-inst">' +
+            P.INSTANCIAS.filter(function (x) { return x !== '1º grau'; }).map(function (x) { return '<option' + (x === proc.instancia ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' : '';
+      var instEscolhida = inst ? (proc.instancia && proc.instancia !== '1º grau' ? proc.instancia : '2º grau') : '';
+      function guardar(e) { if (e.target && e.target.id === 'dlg-inst') instEscolhida = e.target.value; }
+      document.addEventListener('change', guardar, true);
+      A.dialogo({ titulo: txt.titulo, rotulo: 'Motivo (opcional)', botao: txt.botao,
+        antes: '<p style="margin:0 0 16px">' + txt.antes + '</p>',
+        controle: '<input class="nj-input" id="dlg-in" maxlength="300" placeholder="' + txt.ph + '">' + inst, validar: function () {} })
+        .then(function (motivo) {
+          document.removeEventListener('change', guardar, true);
+          if (motivo == null) return;
+          recarregar();
+          var antes = proc.situacao; proc.situacao = nova;
+          var extra = '';
+          if (instEscolhida && instEscolhida !== proc.instancia) { extra = ' Instância: ' + (proc.instancia || '—') + ' → ' + instEscolhida + '.'; proc.instancia = instEscolhida; }
+          P.registrar(proc, 'Situação: ' + P.SITUACOES[antes].rotulo + ' → ' + P.SITUACOES[nova].rotulo + '.' + (motivo.trim() ? ' Motivo: ' + motivo.trim() + '.' : '') + extra);
+          if (P.salvar(proc)) { anotarNoCaso('Processo "' + proc.titulo + '": ' + P.SITUACOES[nova].rotulo.toLowerCase() + '.'); desenharTudo(); NJ.toast('Processo ' + P.SITUACOES[nova].rotulo.toLowerCase() + '.', 'success'); }
+        });
     }
 
     /* ---------------- Arquivar / reativar (PRO-09) ---------------- */
@@ -410,12 +501,24 @@
       else { rascunho.orgao = ''; if (!rascunho.instancia) rascunho.instancia = '1º grau'; }
       var r = Object.assign({}, rascunho, { casoId: casoJunto ? -1 : rascunho.casoId });
       erros = P.validar(r);
-      if (casoJunto && !casoJunto.clienteId) erros.casoCliente = 'Escolha o cliente do caso novo.';
+      if (casoJunto && !casoJunto.clienteId && !casoJunto.nomeNovo) {
+        var dig = String(combo.textoCliente || '').trim();
+        if (dig.length >= 3) casoJunto.nomeNovo = dig;
+        else erros.casoCliente = dig ? 'Digite o nome do cliente (pelo menos 3 letras) ou escolha um da lista.' : 'Escolha o cliente do caso novo ou digite o nome de um cliente novo.';
+      }
       var primeiro = Object.keys(erros)[0];
       if (primeiro) {
         aba = 'dados'; desenharAbas(); desenharDados();
         NJ.toast('Corrija os campos destacados antes de salvar.', 'error');
         var el = $('p-' + (primeiro === 'casoCliente' ? 'cliente' : primeiro)); if (el) el.focus();
+        return;
+      }
+      if (casoJunto && !casoJunto.clienteId && casoJunto.nomeNovo) {       /* PRO-07: cadastra o cliente novo antes do caso */
+        resolverClienteNovo(casoJunto.nomeNovo).then(function (r) {
+          if (!r) return;
+          casoJunto.clienteId = r.id; casoJunto.clienteCriado = r.criado ? casoJunto.nomeNovo : ''; casoJunto.nomeNovo = '';
+          salvar();
+        });
         return;
       }
       var b = $('btn-salvar'); b.classList.add('is-loading'); b.innerHTML = 'Salvando...'; $('btn-cancelar').disabled = true;
@@ -424,7 +527,7 @@
         if (casoJunto) {                                                  /* PRO-07: cria o caso primeiro */
           var k = K.vazio(casoJunto.clienteId);
           k.titulo = rascunho.titulo; k.responsaveis = rascunho.responsaveis.slice();
-          K.registrar(k, 'Caso criado junto com o processo "' + rascunho.titulo + '".');
+          K.registrar(k, 'Caso criado junto com o processo "' + rascunho.titulo + '".' + (casoJunto.clienteCriado ? ' Cliente "' + C.nomeProprio(casoJunto.clienteCriado) + '" cadastrado na hora, só com o nome.' : ''));
           casoCriado = K.salvar(k);
           if (!casoCriado) { desenharTopo(); NJ.toast('Não foi possível criar o caso neste navegador.', 'error'); return; }
           rascunho.casoId = casoCriado.id;
@@ -441,10 +544,12 @@
         var salvo = P.salvar(final);
         if (!salvo) { desenharTopo(); NJ.toast('Não foi possível salvar neste navegador.', 'error'); return; }
         if (novo) { proc = salvo; anotarNoCaso('Processo adicionado: ' + salvo.titulo + '.'); }
+        var clienteNovoAvisar = casoJunto && casoJunto.clienteCriado;
         var eraNovo = novo; novo = false; proc = salvo;
         history.replaceState(null, '', '?id=' + salvo.id);
         sairEdicao();
         NJ.toast(eraNovo ? (casoCriado ? 'Processo cadastrado e caso ' + casoCriado.numero + ' criado.' : 'Processo cadastrado no caso ' + P.caso(salvo).numero + '.') : 'Alterações salvas.', 'success');
+        if (clienteNovoAvisar) NJ.toast('Cliente "' + C.nomeProprio(clienteNovoAvisar) + '" cadastrado só com o nome. Complete o cadastro dele quando puder.', 'info');
       }, 500);
     }
     function cancelarEdicao() {

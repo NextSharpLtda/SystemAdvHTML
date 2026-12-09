@@ -52,16 +52,12 @@ recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
 
 ---
 
-### FIN-42 — Despesas do caso no financeiro (definida em 08/12/2026)
-- Despesa registrada no caso (CON-45) **paga pelo escritório** vira, na hora, uma **conta a pagar já paga**: um título com vencimento
-  na data do gasto e o pagamento registrado nessa mesma data (com a forma, se informada). Natureza "Despesa do caso", modalidade
-  "Despesas de processo", credor = "Pago a" (ou a categoria), área jurídica do caso. Aparece em Contas a pagar com a coluna **Caso**.
-- Despesa **paga pelo cliente** não gera nada no financeiro (só registro no caso).
+### FIN-42 — Despesas do caso no financeiro (definida em 08/12/2026, simplificada no mesmo dia)
+- Despesa lançada no caso (CON-45) vira, na hora, uma **conta a pagar já paga**: um título com vencimento na data do gasto e o
+  pagamento registrado nessa mesma data. Natureza "Despesa do caso", modalidade "Despesas de processo", credor "Despesa do caso",
+  área jurídica do caso. Aparece em Contas a pagar com a coluna **Caso** (e o agrupamento por caso, FIN-40).
 - Excluir a despesa no caso cancela a conta a pagar e estorna o pagamento, com o motivo.
-- **Cobrar reembolso** soma as despesas reembolsáveis ainda não cobradas numa **única conta a receber** do cliente, natureza
-  "Reembolso de despesas" (modalidade de mesmo nome), com o vencimento escolhido. Ela segue as regras normais de Contas a receber
-  (recebimento, desconto, cancelamento). Se for **cancelada**, as despesas voltam a "A reembolsar" no caso.
-- A coluna **Caso** passa a existir também em Contas a pagar (com o agrupamento por caso, FIN-40).
+- **Sem reembolso automático por enquanto:** a cobrança ao cliente, quando houver, é lançada direto em Contas a receber.
 
 ### FIN-41 — Área jurídica no lançamento (definida em 08/12/2026)
 - **Nova conta** e **Nova recorrência**, a receber e a pagar, têm o campo **Área jurídica** (opcional), com as mesmas opções do caso:
@@ -86,8 +82,10 @@ recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
 
 ### FIN-15 — Nova conta com gerador de parcelas (PAR-02 a PAR-06, PEN-02, A05)
 - Campos: **devedor/credor** (sugere os clientes ativos; dá para digitar outro pagador), **descrição**, **modalidade** (opcional).
+- **A pagar (08/12/2026):** a **descrição** vem primeiro e é a única obrigatória (marcada com **\***); o **credor** fica à direita e
+  é **opcional** (vazio aparece como "—" nas listas). Vale também para a nova recorrência a pagar. A receber continua exigindo o devedor.
 - Gerador: **valor a parcelar**, **quantidade** (1 a 120) e **primeiro vencimento**. As parcelas são recalculadas na hora;
-  os centavos que sobram vão nas primeiras (R$ 100 em 3 = 33,34 + 33,33 + 33,33); os vencimentos andam mês a mês
+  os centavos que sobram vão **todos na primeira parcela** (R$ 100 em 3 = 33,34 + 33,33 + 33,33; R$ 100,01 em 3 = 33,35 + 33,33 + 33,33 — mesma convenção do caso, 08/12/2026); os vencimentos andam mês a mês
   mantendo o dia (31/01 → 28/02 → 31/03).
 - Antes de salvar, cada parcela pode ter valor e vencimento ajustados; o **total da conta** acompanha.
 - O total do gerador é só parâmetro: depois de salvar, o gerador some e cada título é administrado sozinho.
@@ -219,9 +217,13 @@ início da última reprogramação e "Informações adicionais"), **Contas gerad
 - É a aba inicial de Contas a receber / a pagar. Abre no **mês atual**; períodos: mês, semana, ano ou **personalizado** (de/até).
 - Três indicadores, cada um com detalhamento clicável (abre a gaveta do título ou da recorrência):
   - **Recebido líquido** (Pago líquido): recebimentos pela data efetiva, menos estornos na data do estorno;
-  - **A receber** (A pagar): saldo dos títulos com vencimento no período (de hoje em diante) + ocorrências previstas de
-    recorrências ativas ainda não geradas (selo "Previsto"), a partir do início da geração automática, **sem dupla contagem**;
-  - **Vencidos**: saldo em aberto já vencido, com vencimento até o fim do período.
+  - **A vencer** (nos dois fluxos; antes "A receber"/"A pagar"): saldo dos títulos com vencimento no período **de hoje em diante**
+    + ocorrências previstas de recorrências ativas ainda não geradas (selo "Previsto"), a partir do início da geração automática,
+    **sem dupla contagem**. **Não inclui os vencidos** — o mesmo título nunca aparece nos dois cards;
+  - **Vencidos**: saldo em aberto já vencido (vencimento antes de hoje), até o fim do período, inclusive atrasados de meses anteriores.
+- **(08/12/2026)** Cada card tem um ícone **(i)** que explica, ao passar o mouse ou focar, como a soma é feita. Abaixo dos cards,
+  a linha **"Em aberto no período" = A vencer + Vencidos** (também com o (i), mostrando as duas parcelas da soma): tudo o que ainda
+  falta receber (pagar) até o fim do período.
 - Contas futuras **não são criadas** só para a previsão. Filtros por cliente e modalidade ficam para um relatório próprio.
 
 ### FIN-38 — Valor de terceiros fora da projeção (CON-26)
@@ -316,7 +318,7 @@ feito por este arquivo, pelas etiquetas **Mostrar anotações** (`regras.js`), p
 
 ## Pendências
 - [ ] Valor de terceiros (parte do cliente): como fica o repasse ao cliente?
-- [ ] Caso mensalista (CON-08): o caso ainda envia 12 parcelas; o combinado é mandar só a recorrência — agora dá para usar `criarRecorrencia` com origem.
+- [x] Caso mensalista (CON-08): o caso manda só os dados da recorrência e o Financeiro gera as cobranças (08/12/2026).
 - [ ] Recebimentos em lote e reclassificação de modalidade (sistema antigo).
 - [ ] Relatório por cliente e modalidade (saiu da projeção — PEN-04).
 - [ ] Rotina do servidor de geração mensal e reconciliação (FIN-25) e contratos técnicos (banco, API, worker).

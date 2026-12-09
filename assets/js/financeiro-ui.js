@@ -120,7 +120,7 @@
   function campo(rotulo, controle, op) {
     op = op || {};
     return '<div class="nj-field' + (op.largo ? ' nj-span-full' : '') + (op.classe ? ' ' + op.classe : '') + '"' + (op.attrs || '') + '>' +
-      (rotulo ? '<label class="nj-label">' + rotulo + (op.opcional ? ' <span class="nj-label-opt">(opcional)</span>' : '') + '</label>' : '') + controle +
+      (rotulo ? '<label class="nj-label">' + rotulo + (op.obrigatorio ? ' <span class="nj-label-req" aria-hidden="true">*</span>' : '') + (op.opcional ? ' <span class="nj-label-opt">(opcional)</span>' : '') + '</label>' : '') + controle +
       (op.ajuda ? '<span class="nj-field-help">' + op.ajuda + '</span>' : '') + '</div>';
   }
   function texto(nome, valor, attrs) { return '<input class="nj-input" name="' + nome + '" value="' + esc(valor == null ? '' : valor) + '" autocomplete="off" ' + (attrs || '') + '>'; }
@@ -174,7 +174,7 @@
     Q.contas(fluxo).forEach(function (c) { if (c.pessoa) nomes[c.pessoa] = true; });
     return campo(L.pessoa, '<input class="nj-input" name="pessoa" list="' + id + '" value="' + esc(valor || '') + '" autocomplete="off" maxlength="150" placeholder="' + (fluxo === 'receber' ? 'Cliente ou outro pagador' : 'Fornecedor ou credor') + '">' +
       '<datalist id="' + id + '">' + Object.keys(nomes).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>',
-      { ajuda: fluxo === 'receber' ? 'Escolha um cliente da lista ou digite o nome de outro pagador.' : '' });
+      fluxo === 'receber' ? { ajuda: 'Escolha um cliente da lista ou digite o nome de outro pagador.' } : { opcional: true });
   }
   function clienteIdDe(fluxo, nome) {
     if (fluxo !== 'receber') return null;
@@ -219,13 +219,15 @@
     }
     return dialogo({ rotulo: 'Nova conta', titulo: 'Nova conta ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), largo: true, botao: 'Criar conta',
       subtitulo: 'Informe os dados da ' + L.obrigacao + ' e componha os títulos.',
-      corpo: '<div class="nj-form-grid" data-regra="FIN-15">' + campoPessoa(fluxo, '') +
-          campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"')) + campoModalidade(fluxo, '') + campoArea('') + '</div>' +
+      corpo: '<div class="nj-form-grid" data-regra="FIN-15">' + (fluxo === 'pagar'
+            ? campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + campoPessoa(fluxo, '')
+            : campoPessoa(fluxo, '') + campo('Descrição da ' + L.obrigacao, texto('descricao', '', 'maxlength="150"'))) +
+          campoModalidade(fluxo, '') + campoArea('') + '</div>' +
         '<div class="nj-form-section" style="margin-top:20px">Parcelamento</div>' +
         '<div class="nj-form-grid nj-form-grid--3">' + campo('Valor a parcelar', inputMoeda('f-total', null, 'total')) +
           campo('Quantidade de parcelas', '<input class="nj-input" type="number" name="qtd" min="1" max="120" value="1">') +
           campo('Primeiro vencimento', data('primeiro', F.hoje())) + '</div>' +
-        '<p class="nj-field-help" style="margin:8px 0 0">As parcelas são recalculadas ao alterar estes campos; os centavos que sobram vão nas primeiras. Depois, ajuste cada uma se precisar.</p>' +
+        '<p class="nj-field-help" style="margin:8px 0 0">As parcelas são recalculadas ao alterar estes campos; os centavos que sobram vão na primeira. Depois, ajuste cada uma se precisar.</p>' +
         '<div class="nj-fin-total-linha"><span class="nj-form-section" style="border:0;margin:0;padding:0">Títulos da conta</span><span>Total da conta · <b id="fin-total">' + din(0) + '</b></span></div>' +
         '<div id="fin-parcelas">' + linhasParcelas([]) + '</div>',
       aoDigitar: function (e, ctx) {
@@ -402,7 +404,9 @@
     var L = Q.lex(fluxo);
     function rascunho(ctx) { var v = ctx.ler(); return { fluxo: fluxo, primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia }; }
     return dialogo({ rotulo: 'Recorrências', titulo: 'Nova recorrência ' + (fluxo === 'pagar' ? 'a pagar' : 'a receber'), subtitulo: L.regraLead, largo: true, botao: 'Salvar regra',
-      corpo: '<div class="nj-form-grid" data-regra="FIN-23 FIN-24">' + campoPessoa(fluxo, '') + campo('Descrição', texto('descricao', '', 'maxlength="150"')) +
+      corpo: '<div class="nj-form-grid" data-regra="FIN-23 FIN-24">' + (fluxo === 'pagar'
+            ? campo('Descrição', texto('descricao', '', 'maxlength="150"'), { obrigatorio: true }) + campoPessoa(fluxo, '')
+            : campoPessoa(fluxo, '') + campo('Descrição', texto('descricao', '', 'maxlength="150"'))) +
           campo('Valor padrão', moeda('valor', null)) + campo('Primeiro vencimento', data('primeiroVencimento', F.hoje()), { ajuda: 'É a data-base. Pode ser no passado.' }) +
           campo('Periodicidade', selecao('periodicidade', F.PERIODICIDADES, 'Mensal')) + campo('Término de vigência', data('terminoVigencia', ''), { opcional: true }) +
           campoModalidade(fluxo, '') + campoArea('') + campo('Próxima revisão', data('proximaRevisao', ''), { opcional: true }) + '</div>' +
@@ -430,8 +434,8 @@
   }
   function editarRecorrencia(r) {
     var L = Q.lex(r.fluxo);
-    return dialogo({ rotulo: 'Recorrências', titulo: 'Editar regra de recorrência', subtitulo: r.descricao + ' · ' + r.pessoa, largo: true, botao: 'Salvar regra',
-      corpo: faixa('info', L.pessoa + ' (' + esc(r.pessoa) + ') e primeiro vencimento (' + dt(r.primeiroVencimento) + ') não mudam. As alterações valem só para as ocorrências ainda não geradas; contas já geradas não são reescritas.') +
+    return dialogo({ rotulo: 'Recorrências', titulo: 'Editar regra de recorrência', subtitulo: r.descricao + (r.pessoa ? ' · ' + r.pessoa : ''), largo: true, botao: 'Salvar regra',
+      corpo: faixa('info', L.pessoa + ' (' + esc(r.pessoa || 'não informado') + ') e primeiro vencimento (' + dt(r.primeiroVencimento) + ') não mudam. As alterações valem só para as ocorrências ainda não geradas; contas já geradas não são reescritas.') +
         '<div class="nj-form-grid" data-regra="FIN-28">' + campo('Descrição', texto('descricao', r.descricao, 'maxlength="150"')) + campo('Valor padrão', moeda('valor', r.valor)) +
           campo('Periodicidade', '<div class="nj-fin-campo-acao"><input class="nj-input" value="' + esc(r.periodicidade) + '" readonly data-per-atual><button class="nj-btn nj-btn--secondary" type="button" data-alterar-per>Alterar</button></div>', { attrs: ' data-regra="FIN-30"' }) +
           campo('Término de vigência', data('terminoVigencia', r.terminoVigencia), { opcional: true }) + campoModalidade(r.fluxo, r.modalidade) + campoArea(r.area || '') +
@@ -596,7 +600,7 @@
       '<div class="nj-row" style="margin-bottom:12px">' + chip(sit) + (c.tipoValor === 'terceiros' ? '<span class="nj-chip" data-tip="Não entra como receita do escritório.">Valor de terceiros</span>' : '') +
         (c.recorrenciaId ? '<span class="nj-chip"><span class="material-icons" style="font-size:14px">autorenew</span>Recorrente</span>' : '') + '</div>' +
       '<div class="nj-metricas" data-regra="FIN-13">' + metrica('Total ativo', din(Q.totalAtivo(c))) + metrica(L.recebido, din(Q.recebidoConta(c)), 'nj-text-success') + metrica('Saldo', din(Q.saldoConta(c))) + '</div>' +
-      '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa)) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) + ro('Área jurídica', esc(c.area || '')) +
+      '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa || '—')) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) + ro('Área jurídica', esc(c.area || '')) +
         (c.origem ? ro('Origem', esc(c.origem.descricao || c.origem.tipo)) : '') + '</div>' +
       '<div class="nj-fin-secao"><span class="nj-form-section">Títulos da conta (' + ts.length + ')</span>' +
         (cancelada ? '' : botao('Adicionar título', 'data-g-acao="add-titulo"', 'add', 'nj-btn--text')) + '</div>' +
@@ -610,7 +614,7 @@
       (c.origem && c.origem.tipo === 'Caso' ? '<div class="nj-fin-secao"><span class="nj-form-section">Caso de origem</span></div>' +
         '<p class="nj-field-help" style="margin:0 0 8px">Lançada pelo caso. Ajustes de parcela podem ser feitos aqui ou na aba Financeiro do caso.</p>' +
         botao('Abrir o caso', 'data-g-caso="' + esc(c.origem.id) + '"', 'open_in_new') : '');
-    return cabecalho('Conta ' + (c.fluxo === 'pagar' ? 'a pagar' : 'a receber'), c.descricao, esc(c.id) + ' · ' + esc(c.pessoa)) +
+    return cabecalho('Conta ' + (c.fluxo === 'pagar' ? 'a pagar' : 'a receber'), c.descricao, esc(c.id) + (c.pessoa ? ' · ' + esc(c.pessoa) : '')) +
       (cancelada ? '' : '<div class="nj-gaveta-acoes">' + botao('Alterar modalidade', 'data-g-acao="modalidade"', 'sell') + '<span class="nj-spacer"></span>' +
         botao('Cancelar conta', 'data-g-acao="cancelar-conta"', 'block', 'nj-btn--danger') + '</div>') +
       abas([['resumo', 'Resumo']]) + '<div class="nj-gaveta-corpo">' + corpo + '</div>';
@@ -665,7 +669,7 @@
       '<details class="nj-fin-saiba"><summary>Informações adicionais</summary><p>Início da geração automática: ' + dt(r.inicioAutomatico) +
         '. Ocorrências anteriores a esta data que não foram escolhidas no cadastro não voltam a aparecer. Cadastrada em ' + dt(r.criadaEm) + '.</p></details>' +
       '<p class="nj-field-help" style="margin-top:12px" data-regra="FIN-39">As contas do mês corrente já são geradas (no cadastro e no dia 1 de cada mês). Os meses seguintes aparecem como previsão na Projeção e podem ser antecipados.</p>';
-    return cabecalho('Regra de recorrência ' + (r.fluxo === 'pagar' ? 'a pagar' : 'a receber'), r.descricao, esc(r.id) + ' · ' + esc(r.pessoa)) +
+    return cabecalho('Regra de recorrência ' + (r.fluxo === 'pagar' ? 'a pagar' : 'a receber'), r.descricao, esc(r.id) + (r.pessoa ? ' · ' + esc(r.pessoa) : '')) +
       '<div class="nj-gaveta-acoes" style="flex-direction:column;align-items:stretch;gap:12px"><div class="nj-row">' + chipRecorrencia(r) + '</div>' +
         '<div class="nj-metricas" style="margin:0">' + metrica('Valor padrão', din(r.valor)) + metrica('Periodicidade', esc(r.periodicidade)) + metrica('Geradas', String(geradas.length)) + '</div>' +
         '<div class="nj-row">' + botao('Editar regra', 'data-g-acao="editar-rec"', 'edit') + botao('Alterar vencimento', 'data-g-acao="vencimento-rec"', 'event') +

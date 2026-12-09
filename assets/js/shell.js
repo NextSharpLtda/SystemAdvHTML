@@ -692,7 +692,9 @@
     abas = { lista: (salvas && Array.isArray(salvas.lista) ? salvas.lista : []).filter(function (a) { return a && a.url; }), ativa: salvas ? salvas.ativa : null };
     abas.lista.forEach(function (a) { a.sujo = false; });
     window.addEventListener('message', aoReceber);
+    ligarArrastarAbas();
     barra.addEventListener('click', function (e) {
+      if (acabouDeArrastar) { acabouDeArrastar = false; return; }
       var fechar = e.target.closest('[data-fechar]');
       if (fechar) { e.stopPropagation(); fecharAba(fechar.getAttribute('data-fechar')); return; }
       var t = e.target.closest('[data-aba]'); if (t) ativar(t.getAttribute('data-aba'));
@@ -703,6 +705,9 @@
     barra.addEventListener('keydown', function (e) {
       var t = e.target.closest('[data-aba]'); if (!t) return;
       if (e.key === 'Delete') fecharAba(t.getAttribute('data-aba'));
+      if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.ctrlKey && e.shiftKey) {     /* Ctrl+Shift+← → move a aba */
+        e.preventDefault(); moverAba(t.getAttribute('data-aba'), e.key === 'ArrowRight' ? 1 : -1); return;
+      }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         var i = abas.lista.findIndex(function (a) { return a.id === t.getAttribute('data-aba'); });
         var prox = abas.lista[i + (e.key === 'ArrowRight' ? 1 : -1)];
@@ -714,6 +719,58 @@
     if (pedido) { history.replaceState(null, '', location.pathname); abrirUrl(pedido, { reaproveitar: true }); }
     else if (abas.lista.length) ativar(abas.lista.some(function (a) { return a.id === abas.ativa; }) ? abas.ativa : abas.lista[0].id);
     else desenharAbas();
+  }
+  /* Arrastar a aba para a esquerda/direita para mudar a ordem, como no navegador (GER-07) */
+  var acabouDeArrastar = false;
+  function ligarArrastarAbas() {
+    var arr = null;                                  /* { el, id, inicioX, pega, movendo } */
+    barra.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('[data-fechar]')) return;
+      var t = e.target.closest('.nj-aba'); if (!t) return;
+      arr = { el: t, id: t.getAttribute('data-aba'), inicioX: e.clientX, pega: e.clientX - t.getBoundingClientRect().left, movendo: false, ponteiro: e.pointerId };
+    });
+    barra.addEventListener('pointermove', function (e) {
+      if (!arr || e.pointerId !== arr.ponteiro) return;
+      if (!arr.movendo) {
+        if (Math.abs(e.clientX - arr.inicioX) < 6) return;
+        arr.movendo = true;
+        try { barra.setPointerCapture(arr.ponteiro); } catch (er) { /* ignora */ }
+        arr.el.classList.add('is-arrastando'); barra.classList.add('is-arrastando');
+        document.documentElement.classList.add('nj-arrastando-aba');
+      }
+      /* troca de lugar quando o ponteiro passa do meio da aba vizinha */
+      var irmas = Array.prototype.filter.call(barra.querySelectorAll('.nj-aba'), function (x) { return x !== arr.el; });
+      var antes = null;
+      for (var i = 0; i < irmas.length; i++) { var r = irmas[i].getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) { antes = irmas[i]; break; } }
+      if (antes !== arr.el.nextElementSibling || (!antes && arr.el !== barra.lastElementChild)) barra.insertBefore(arr.el, antes);
+      /* a aba acompanha o ponteiro */
+      arr.el.style.transform = '';
+      var natural = arr.el.getBoundingClientRect().left;
+      var b = barra.getBoundingClientRect();
+      var x = Math.max(b.left - natural, Math.min(b.right - arr.el.offsetWidth - natural, e.clientX - arr.pega - natural));
+      arr.el.style.transform = 'translateX(' + x + 'px)';
+    });
+    function soltar(e) {
+      if (!arr || (e && e.pointerId !== arr.ponteiro)) return;
+      var a = arr; arr = null;
+      if (!a.movendo) return;
+      acabouDeArrastar = true; setTimeout(function () { acabouDeArrastar = false; }, 0);
+      a.el.style.transform = ''; a.el.classList.remove('is-arrastando'); barra.classList.remove('is-arrastando');
+      document.documentElement.classList.remove('nj-arrastando-aba');
+      var ordem = Array.prototype.map.call(barra.querySelectorAll('.nj-aba'), function (x) { return x.getAttribute('data-aba'); });
+      abas.lista.sort(function (p, q) { return ordem.indexOf(p.id) - ordem.indexOf(q.id); });
+      ativar(a.id);                                   /* como no navegador: a aba arrastada fica selecionada */
+    }
+    barra.addEventListener('pointerup', soltar);
+    barra.addEventListener('pointercancel', soltar);
+    barra.addEventListener('lostpointercapture', soltar);
+  }
+  function moverAba(id, passo) {
+    var i = abas.lista.findIndex(function (a) { return a.id === id; }), j = i + passo;
+    if (i < 0 || j < 0 || j >= abas.lista.length) return;
+    var a = abas.lista.splice(i, 1)[0]; abas.lista.splice(j, 0, a);
+    gravarAbas(); desenharAbas();
+    var b = barra.querySelector('[data-aba="' + id + '"]'); if (b) b.focus();
   }
   function novaId() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function abrirModulo(it) {

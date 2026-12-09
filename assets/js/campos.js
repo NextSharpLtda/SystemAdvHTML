@@ -132,6 +132,8 @@
         (sel.length ? '' : '<span class="nj-multi-ph">' + esc(op.placeholder || 'Selecione') + '</span>') +
         '<span class="material-icons nj-multi-seta">' + (aberto ? 'arrow_drop_up' : 'arrow_drop_down') + '</span></div>' +
       '<div class="nj-combo-list' + (aberto ? '' : ' nj-hidden') + '" role="listbox" aria-multiselectable="true">' +
+        (op.todos && opcoes.length > 1 ? '<label class="nj-combo-item nj-multi-op nj-multi-todos"><input type="checkbox" data-multi-op data-multi-todos value="__todos__"' +
+          (opcoes.every(function (o) { return sel.indexOf(o) >= 0; }) ? ' checked' : '') + '> <b>Todos</b></label>' : '') +
         opcoes.map(function (o) {
           return '<label class="nj-combo-item nj-multi-op"><input type="checkbox" data-multi-op value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? ' checked' : '') + '> ' + esc(o) + '</label>';
         }).join('') + '</div></div>';
@@ -153,6 +155,13 @@
     raiz.addEventListener('change', function (e) {
       var cb = e.target.closest('[data-multi-op]'); if (!cb || !dono(cb)) return;
       var l = obter(); if (!l) return;
+      if (cb.hasAttribute('data-multi-todos')) {                  /* "Todos": marca ou desmarca todas as opções de uma vez */
+        var vals = Array.prototype.map.call(dono(cb).querySelectorAll('[data-multi-op]:not([data-multi-todos])'), function (x) { return x.value; });
+        l.length = 0; if (cb.checked) vals.forEach(function (v) { l.push(v); });
+        redesenhar(); if (aoMudar) aoMudar();
+        var t = document.querySelector('[data-multi="' + id + '"] [data-multi-todos]'); if (t) t.focus();
+        return;
+      }
       var i = l.indexOf(cb.value);
       if (cb.checked && i < 0) l.push(cb.value); else if (!cb.checked && i >= 0) l.splice(i, 1);
       redesenhar(); if (aoMudar) aoMudar();

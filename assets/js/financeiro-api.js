@@ -468,14 +468,15 @@
     var c = Math.round(Number(total) * 100), n = Number(qtd);
     if (!dataValida(primeiro) || !Number.isSafeInteger(c) || !Number.isInteger(n) || n < 1 || n > 120 || c < n) return [];
     var base = Math.floor(c / n), resto = c - base * n, lista = [];
-    for (var i = 0; i < n; i++) lista.push({ valor: (base + (i < resto ? 1 : 0)) / 100, vencimento: somarMeses(primeiro, i) });
+    for (var i = 0; i < n; i++) lista.push({ valor: (base + (i === 0 ? resto : 0)) / 100, vencimento: somarMeses(primeiro, i) });   /* sobra de centavos na 1ª parcela (08/12/2026) */
     return lista;
   }
   var criarConta = acao(function (d) {
     d = d || {};
     var fluxo = d.fluxo === 'pagar' ? 'pagar' : 'receber', L = lex(fluxo);
     var pessoa = String(d.pessoa || '').trim(), descricao = String(d.descricao || '').trim();
-    exigir(pessoa && descricao, 'Informe ' + L.pessoa.toLowerCase() + ' e descrição.');
+    exigir(descricao, 'Informe a descrição.');
+    exigir(pessoa || fluxo === 'pagar', L.pessoaPede);                       /* a pagar: credor opcional (FIN-15, 08/12/2026) */
     var parcelas = (d.parcelas || []).map(function (p) { return { valor: valorValido(p.valor), vencimento: p.vencimento }; });
     exigir(parcelas.length >= 1 && parcelas.length <= 120, 'Confira o valor a parcelar, a quantidade e o primeiro vencimento.');
     exigir(parcelas.every(function (p) { return p.valor > 0 && dataValida(p.vencimento); }), 'Informe valor positivo e vencimento válido em cada parcela.');
@@ -645,7 +646,7 @@
     d = d || {};
     var fluxo = d.fluxo === 'pagar' ? 'pagar' : 'receber', L = lex(fluxo);
     var base = validarRegra(d, null), pessoa = String(d.pessoa || '').trim();
-    exigir(pessoa, L.pessoaPede);
+    exigir(pessoa || fluxo === 'pagar', L.pessoaPede);                       /* a pagar: credor opcional (08/12/2026) */
     var opcoes = retroativas(d), escolhidas = [];
     (d.retroativas || []).forEach(function (x) {
       var it = opcoes.filter(function (o) { return o.venc === x.venc; })[0];

@@ -35,8 +35,20 @@ O sistema abre numa **área de trabalho**: menu lateral à esquerda e, na barra 
 - **Fechar aba:** "×" na aba, clique com o botão do meio ou tecla Delete na aba selecionada. Com alterações não salvas, pergunta
   antes ("Fechar sem salvar" / "Continuar editando").
 - Setas ← → trocam de aba quando a barra de abas está selecionada.
+- **Reordenar (08/12/2026):** clique e **arraste a aba** para a esquerda ou a direita; ela troca de lugar com as vizinhas ao passar
+  do meio delas, como no navegador. Ao soltar, a aba arrastada fica selecionada e a nova ordem é gravada. Pelo teclado:
+  **Ctrl + Shift + ← →** na aba selecionada. (Toque/celular: por enquanto não arrasta, para não atrapalhar a rolagem da barra.)
 - No máximo **12 abas** abertas ("Você já tem 12 abas abertas. Feche uma para abrir outra.").
-- As abas abertas (e qual está ativa) ficam lembradas ao recarregar; o que não foi salvo se perde, como num navegador.
+- **Abas lembradas (08/12/2026):** ao sair do sistema, fechar o navegador ou recarregar, na próxima entrada **as mesmas abas voltam
+  abertas, na mesma ordem, com a mesma aba ativa** e cada uma na tela em que estava (ex.: o caso 0005 na aba Despesas).
+  O que foi digitado e não salvo se perde, como num navegador. Só a aba ativa carrega na hora; as outras carregam ao clicar.
+  - Cada aba guardada tem: `id` (identificador da aba), `url` (tela e parâmetros), `titulo`, `pagina` (módulo do menu) e
+    `ordem` (posição na barra); o conjunto guarda `ativa` = id da aba selecionada.
+  - Protótipo: guardado neste navegador (`nextjuri.abas`). **Sistema real:** guardar **por usuário** no servidor
+    (tabela de abas do usuário: id, usuarioId, url, titulo, pagina, ordem, ativa, atualizadaEm), atualizado a cada abrir/fechar/
+    trocar/reordenar, para que as abas voltem também em outro computador.
+  - Ao voltar, aba de tela que o perfil não pode mais acessar ou de registro que não existe mais abre com o aviso da própria tela
+    (acesso restrito / não encontrado), e pode ser fechada normalmente.
 - Sem nenhuma aba: mensagem com atalhos para os módulos que o perfil pode usar (e o aviso de perfil restrito, ACE-05).
 - O menu lateral destaca o módulo da aba ativa e pode ser recolhido (GER-02) para sobrar mais espaço.
 - **< 960 px:** as abas descem para uma linha própria, logo abaixo da barra superior.

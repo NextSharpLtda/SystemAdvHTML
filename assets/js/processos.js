@@ -14,7 +14,9 @@
 
   var TIPOS = { judicial: 'Judicial', extrajudicial: 'Extrajudicial' };
   var INSTANCIAS = ['1º grau', '2º grau', 'Tribunais superiores'];
-  var SITUACOES = { ativo: { rotulo: 'Ativo', tom: '' }, arquivado: { rotulo: 'Arquivado', tom: '' } };
+  /* PRO-09 (09/12/2026): Suspenso e Em recurso continuam "em andamento" (editáveis); só Arquivado sai do andamento */
+  var SITUACOES = { ativo: { rotulo: 'Ativo', tom: '' }, suspenso: { rotulo: 'Suspenso', tom: 'warning' }, em_recurso: { rotulo: 'Em recurso', tom: 'info' }, arquivado: { rotulo: 'Arquivado', tom: '' } };
+  function emAndamento(p) { return !!p && p.situacao !== 'arquivado'; }
   /* Qualificação do cliente no processo (PRO-03) */
   var QUALIFICACOES_CLIENTE = ['Autor', 'Réu', 'Requerente', 'Requerido', 'Reclamante', 'Reclamado', 'Exequente', 'Executado', 'Interessado'];
 
@@ -82,6 +84,12 @@
     cortes.forEach(function (c) { if (d.length > c[0]) out += c[2] + d.slice(c[0], c[1]); });
     return out;
   }
+  /* PRO-06 (08/12/2026): outros processos com o mesmo número — só para AVISAR, nunca bloqueia */
+  function mesmoNumero(numero, tipo, exceto) {
+    var chave = function (n, t) { return t === 'judicial' ? soDigitos(n) : String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+    var alvo = chave(numero, tipo); if (!alvo) return [];
+    return carregar().filter(function (p) { return p.id !== exceto && p.tipo === tipo && chave(p.numeroProcesso, p.tipo) === alvo; });
+  }
   function rotuloNumero(p) { return !p.numeroProcesso ? '' : p.tipo === 'judicial' ? mascaraCnj(p.numeroProcesso) : String(p.numeroProcesso); }
   function juizoTexto(p) {
     if (p.tipo === 'extrajudicial') return p.orgao || '';
@@ -104,9 +112,9 @@
   }
 
   window.NJProcessos = {
-    TIPOS: TIPOS, INSTANCIAS: INSTANCIAS, SITUACOES: SITUACOES, QUALIFICACOES_CLIENTE: QUALIFICACOES_CLIENTE, chip: chip,
+    TIPOS: TIPOS, INSTANCIAS: INSTANCIAS, SITUACOES: SITUACOES, emAndamento: emAndamento, QUALIFICACOES_CLIENTE: QUALIFICACOES_CLIENTE, chip: chip,
     carregar: carregar, obter: obter, doCaso: doCaso, salvar: salvar, vazio: vazio, registrar: registrar, copia: copia,
     caso: caso, cliente: cliente, nomeCliente: nomeCliente, contratoDoCaso: contratoDoCaso,
-    soDigitos: soDigitos, mascaraCnj: mascaraCnj, rotuloNumero: rotuloNumero, juizoTexto: juizoTexto, validar: validar
+    soDigitos: soDigitos, mascaraCnj: mascaraCnj, mesmoNumero: mesmoNumero, rotuloNumero: rotuloNumero, juizoTexto: juizoTexto, validar: validar
   };
 })();
