@@ -67,6 +67,16 @@ O painel não altera nenhuma tela: só observa os salvamentos. Ele **não vai pa
 os campos e as regras são o que vale. Fica guardado o registro das últimas 80 operações neste navegador.
 
 ### GER-08 — Zerar ou restaurar os dados do protótipo
+> **Padrão zerado (09/12/2026):** na primeira abertura o protótipo começa **sem dados** (como um escritório novo). Os exemplos entram
+> só pelo menu do perfil: "Restaurar dados de exemplo" (os exemplos embutidos) ou "Carregar exemplo: só clientes / escritório em uso".
+> Usuários de exemplo: **João Marchioro** (Administrador, sócio), **Ivo Neto** (Advogado) e **Carlos Eduardo** (Estagiário).
+> **Pacotes de dados de exemplo (09/12/2026):** no mesmo menu, **"Carregar exemplo: só clientes"** (18 clientes, sem casos nem
+> financeiro) e **"Carregar exemplo: escritório em uso"** (os mesmos clientes com 14 casos em várias situações, 10 processos, honorários
+> enviados e recebidos, mensalistas, despesas, contas e recorrências do escritório e valores de clientes com entrada e repasse).
+> Substituem tudo o que está cadastrado (pede confirmação). Os pacotes ficam em `dados-exemplo/so-clientes.json` e
+> `dados-exemplo/escritorio-em-uso.json` (mesmas chaves do armazenamento: clientes, contratos, processos, financeiro...) e embutidos em
+> `assets/js/dados-exemplo.js` para funcionar sem servidor. Foram gerados usando as próprias funções do sistema; CPFs e CNPJs são
+> fictícios, mas com dígitos verificadores válidos.
 No menu do **perfil** (canto superior direito) há duas opções, só do protótipo:
 - **Restaurar dados de exemplo:** volta os dados fictícios (clientes, casos, processos, contas) e a numeração dos exemplos.
 - **Zerar todos os dados:** deixa o sistema **vazio**, como um escritório novo — apaga clientes, casos, processos, contas do

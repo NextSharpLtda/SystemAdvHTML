@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Valores de clientes · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/financeiro-ui.js"></script>
+</head>
+<!-- Valores de clientes (FIN-43, 09/12/2026): calendário do dinheiro que é do cliente.
+     Mostra quando cai cada "Valor destinado ao cliente" (enviado pelo caso) e quanto; registra a entrada (quando o dinheiro chegou)
+     e o repasse (quando o escritório passou ao cliente). Sem divisão automática: só o registro do que aconteceu. -->
+<body data-page="financeiro-clientes">
+  <main class="nj-main">
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">Valores de clientes</h1>
+        <p class="nj-page-subtitle">Quando cai o dinheiro que é do cliente, quanto, e quando foi repassado. Não é receita do escritório.</p>
+      </div>
+    </div>
+    <div id="conteudo" data-regra="FIN-43"></div>
+  </main>
+  <script>
+  (function () {
+    if (!NJ.pode('financeiro')) return;
+    var F = FinanceiroAPI, Q = F.consulta, FU = NJFinUI, esc = NJ.esc, din = NJ.fmt.dinheiro, dt = NJ.fmt.data;
+    var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    var estado = NJ.store.get('financeiro.valoresClientes', null) || {};
+    var mes = /^\d{4}-\d{2}$/.test(estado.mes || '') ? estado.mes : F.hoje().slice(0, 7);
+    var dia = null;                                   /* dia clicado no calendário (filtra a lista) */
+    var $ = function (id) { return document.getElementById(id); };
+
+    function somarMes(m, n) { var a = Number(m.slice(0, 4)), b = Number(m.slice(5, 7)) - 1 + n; a += Math.floor(b / 12); b = ((b % 12) + 12) % 12; return a + '-' + String(b + 1).padStart(2, '0'); }
+    function soma(lista, fn) { return lista.reduce(function (a, x) { return a + Math.round(fn(x) * 100); }, 0) / 100; }
+    function casoRotulo(v) { return v.origem ? String(v.origem.descricao || ('Caso ' + v.origem.id)).split(' · ')[0] : ''; }
+    var TOM = { 'Previsto': 'info', 'A repassar': 'warning', 'Repassado': 'success', 'Recebido pelo cliente': 'success' };
+    function chip(v) {
+      if (v.atrasado) return '<span class="nj-chip nj-chip--danger" data-tip="A data prevista já passou e a entrada não foi registrada.">Atrasado</span>';
+      return '<span class="nj-chip nj-chip--' + (TOM[v.situacao] || 'info') + '">' + esc(v.situacao) + '</span>';
+    }
+    function tomCal(v) { return v.atrasado ? 'danger' : (TOM[v.situacao] || 'info'); }
+
+    function desenhar() {
+      var todos = Q.valoresClientes();
+      var doMes = todos.filter(function (v) { return v.data.slice(0, 7) === mes; }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+      var noMes = function (d) { return d && d.slice(0, 7) === mes; };
+      var emCaixa = soma(todos, function (v) { return v.emCaixa; });
+      var entrouMes = soma(todos.filter(function (v) { return !v.direto; }), function (v) { return v.entradas.filter(function (e) { return noMes(e.data); }).reduce(function (a, e) { return a + e.valor; }, 0); });
+      var repassadoMes = soma(todos, function (v) { return v.repasses.filter(function (r) { return !r.desfeito && noMes(r.data); }).reduce(function (a, r) { return a + r.valor; }, 0); });
+      var html = '<div class="nj-kpi-grid">' +
+        kpi('Em caixa, a repassar', din(emCaixa), 'Entrou no escritório e ainda não foi repassado (todos os meses)', emCaixa > 0 ? 'nj-text-warning' : '') +
+        kpi('Previsto em ' + MESES[Number(mes.slice(5)) - 1].toLowerCase(), din(soma(doMes, function (v) { return v.valor; })), doMes.length + ' valor(es) com data neste mês', 'nj-text-info') +
+        kpi('Entrou no mês', din(entrouMes), 'Entradas registradas no escritório', entrouMes > 0 ? 'nj-text-success' : '') +
+        kpi('Repassado no mês', din(repassadoMes), 'Repasses registrados aos clientes', repassadoMes > 0 ? 'nj-text-success' : '') + '</div>';
+      html += '<div class="nj-vc-barra"><div class="nj-row" style="gap:4px;align-items:center">' +
+          '<button class="nj-icon-btn" type="button" data-mes="-1" aria-label="Mês anterior" data-tip="Mês anterior"><span class="material-icons">chevron_left</span></button>' +
+          '<h2 class="nj-vc-mes">' + MESES[Number(mes.slice(5)) - 1] + ' de ' + mes.slice(0, 4) + '</h2>' +
+          '<button class="nj-icon-btn" type="button" data-mes="1" aria-label="Próximo mês" data-tip="Próximo mês"><span class="material-icons">chevron_right</span></button>' +
+          (mes !== F.hoje().slice(0, 7) ? '<button class="nj-btn nj-btn--text" type="button" data-mes="hoje">Mês atual</button>' : '') + '</div>' +
+        '<div class="nj-vc-legenda"><span class="nj-vc-pt is-info"></span>Previsto<span class="nj-vc-pt is-warning"></span>A repassar<span class="nj-vc-pt is-success"></span>Repassado / recebido pelo cliente<span class="nj-vc-pt is-danger"></span>Atrasado</div></div>';
+      html += calendario(doMes);
+      var lista = dia ? doMes.filter(function (v) { return v.data === dia; }) : doMes;
+      html += '<div class="nj-row" style="justify-content:space-between;align-items:center;margin:24px 0 8px"><div class="nj-form-section" style="margin:0;border:0;padding:0">' +
+        (dia ? 'Valores de ' + dt(dia) : 'Valores do mês') + '</div>' + (dia ? '<button class="nj-btn nj-btn--text" type="button" data-dia-limpar><span class="material-icons">close</span>Ver o mês inteiro</button>' : '') + '</div>';
+      html += tabela(lista, dia ? 'Nenhum valor nesta data.' : 'Nenhum valor de cliente com data neste mês.');
+      var outros = todos.filter(function (v) { return v.emCaixa > 0 && v.data.slice(0, 7) !== mes; });
+      if (outros.length) html += '<div class="nj-form-section" style="margin:24px 0 8px">Ainda a repassar, de outros meses</div>' + tabela(outros, '');
+      html += '<p class="nj-field-help" style="margin-top:12px">Os valores vêm do caso (Honorários e financeiro › Valor do cliente). "Pelo escritório": o dinheiro cai na conta do escritório e depois é repassado. ' +
+        '"Direto ao cliente": o dinheiro vai para o cliente; aqui só se registra que ele recebeu.</p>';
+      $('conteudo').innerHTML = html;
+    }
+    function kpi(rotulo, valor, legenda, cls) {
+      return '<div class="nj-kpi"><div class="nj-kpi-label">' + rotulo + '</div><div class="nj-kpi-value ' + (cls || '') + '">' + valor + '</div><div class="nj-kpi-caption">' + legenda + '</div></div>';
+    }
+    function calendario(doMes) {
+      var ano = Number(mes.slice(0, 4)), m = Number(mes.slice(5)) - 1;
+      var primeiro = new Date(Date.UTC(ano, m, 1)).getUTCDay(), dias = new Date(Date.UTC(ano, m + 1, 0)).getUTCDate(), hoje = F.hoje();
+      var porDia = {}; doMes.forEach(function (v) { (porDia[v.data] = porDia[v.data] || []).push(v); });
+      var html = '<div class="nj-vc-cal" role="grid" aria-label="Calendário de ' + MESES[m] + '">' + ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(function (d) { return '<div class="nj-vc-sem">' + d + '</div>'; }).join('');
+      for (var i = 0; i < primeiro; i++) html += '<div class="nj-vc-dia is-fora"></div>';
+      for (var d = 1; d <= dias; d++) {
+        var iso = mes + '-' + String(d).padStart(2, '0'), itens = porDia[iso] || [];
+        html += '<div class="nj-vc-dia' + (iso === hoje ? ' is-hoje' : '') + (iso === dia ? ' is-sel' : '') + (itens.length ? ' tem-itens' : '') + '"' + (itens.length ? ' data-dia="' + iso + '" role="button" tabindex="0"' : '') + '>' +
+          '<span class="nj-vc-num">' + d + '</span>' +
+          itens.slice(0, 3).map(function (v) {
+            return '<span class="nj-vc-item is-' + tomCal(v) + '" data-tip="' + esc(v.pessoa + ' · ' + casoRotulo(v) + ' · ' + v.situacao) + '"><b>' + din(v.valor) + '</b> ' + esc(String(v.pessoa || '').split(' ')[0]) + '</span>';
+          }).join('') + (itens.length > 3 ? '<span class="nj-vc-mais">+' + (itens.length - 3) + '</span>' : '') + '</div>';
+      }
+      return html + '</div>';
+    }
+    function tabela(lista, vazio) {
+      if (!lista.length) return vazio ? '<div class="nj-empty" style="padding:24px"><span class="material-icons">event_available</span><p class="nj-empty-text">' + vazio + '</p></div>' : '';
+      return '<div class="nj-table-wrap"><table class="nj-table"><thead><tr><th>Data prevista</th><th>Cliente / Caso</th><th class="nj-num">Valor</th><th>Como recebe</th><th>Entrada</th><th>Repasse</th><th>Situação</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
+        lista.map(function (v) {
+          var ent = v.entradas.length ? v.entradas.map(function (e) { return dt(e.data) + ' · ' + din(e.valor); }).join('<br>') : '<span class="nj-muted">—</span>';
+          var reps = v.repasses.filter(function (r) { return !r.desfeito; });
+          var rep = v.direto ? '<span class="nj-muted">Não se aplica</span>' : reps.length ? reps.map(function (r) { return dt(r.data) + ' · ' + din(r.valor); }).join('<br>') : '<span class="nj-muted">—</span>';
+          var parc = v.totalParcelas > 1 ? ' · parcela ' + v.numero + '/' + v.totalParcelas : '';
+          return '<tr><td data-label="Data prevista">' + dt(v.data) + '</td>' +
+            '<td data-label="Cliente / Caso"><div><span class="nj-cell-main">' + esc(v.pessoa || '—') + '</span><div class="nj-cell-sub">' +
+              (v.origem ? '<a href="#" data-abrir-caso="' + esc(v.origem.id) + '">' + esc(casoRotulo(v)) + '</a>' : '') + parc + '</div></div></td>' +
+            '<td data-label="Valor" class="nj-num"><b>' + din(v.valor) + '</b></td>' +
+            '<td data-label="Como recebe">' + (v.direto ? 'Direto ao cliente' : 'Pelo escritório') + '</td>' +
+            '<td data-label="Entrada">' + ent + '</td><td data-label="Repasse">' + rep + (v.emCaixa > 0 && reps.length ? '<div class="nj-cell-sub">Falta ' + din(v.emCaixa) + '</div>' : '') + '</td>' +
+            '<td data-label="Situação">' + chip(v) + '</td>' +
+            '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn" type="button" data-acoes="' + esc(v.id) + '" aria-label="Ações" data-tip="Registrar entrada ou repasse"><span class="material-icons">more_vert</span></button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    function acoes(botao, id) {
+      var v = Q.valoresClientes().filter(function (x) { return x.id === id; })[0]; if (!v) return;
+      var t = Q.titulo(id), itens = [];
+      if (Q.saldo(t) > 0) itens.push({ icone: 'south_west', texto: v.direto ? 'Registrar que o cliente recebeu' : 'Registrar entrada', acao: function () { FU.registrarRecebimento(t); } });
+      if (!v.direto && v.emCaixa > 0) itens.push({ icone: 'north_east', texto: 'Registrar repasse ao cliente', acao: function () { repasse(v); } });
+      v.repasses.filter(function (r) { return !r.desfeito; }).forEach(function (r) { itens.push({ icone: 'undo', texto: 'Desfazer repasse de ' + dt(r.data) + ' (' + din(r.valor) + ')', acao: function () { desfazer(v, r); } }); });
+      itens.push({ icone: 'receipt_long', texto: 'Ver detalhes e histórico', acao: function () { FU.abrirGaveta('titulo', id); } });
+      if (v.origem) itens.push({ icone: 'open_in_new', texto: 'Abrir o caso', acao: function () { abrirCaso(v.origem.id); } });
+      NJ.abrirMenu(botao, itens);
+    }
+    function repasse(v) {
+      FU.formulario({ titulo: 'Registrar repasse ao cliente', subtitulo: v.pessoa + (v.origem ? ' · ' + casoRotulo(v) : ''), botao: 'Registrar repasse',
+        antes: '<p class="nj-field-help" style="margin:0 0 12px">Em caixa deste valor: <b>' + din(v.emCaixa) + '</b>. Registre o que foi passado ao cliente (pode ser parte).</p>',
+        campos: [
+          { id: 'rvalor', rotulo: 'Valor repassado', html: FU.inputMoeda('rvalor', v.emCaixa) },
+          { id: 'rdata', rotulo: 'Data do repasse', html: '<input class="nj-input" type="date" id="rdata" value="' + F.hoje() + '" max="' + F.hoje() + '">' },
+          { id: 'rforma', rotulo: 'Forma', opcional: true, html: '<select class="nj-select" id="rforma"><option value="">Não informar</option>' + F.FORMAS.map(function (f) { return '<option>' + f + '</option>'; }).join('') + '</select>' },
+          { id: 'robs', rotulo: 'Observação', opcional: true, html: '<input class="nj-input" id="robs" maxlength="200" autocomplete="off" placeholder="Ex.: Pix para a conta do cliente">' }
+        ],
+        validar: function (x) { var e = {}; if (!(x.rvalor > 0)) e.rvalor = 'Informe o valor.'; if (!x.rdata) e.rdata = 'Informe a data.'; return e; },
+        enviar: function (x) { return F.registrarRepasse(v.id, { valor: x.rvalor, data: x.rdata, forma: x.rforma, obs: x.robs }); }
+      }).then(function (r) { if (r) { NJ.toast('Repasse registrado.', 'success'); desenhar(); } });
+    }
+    function desfazer(v, r) {
+      FU.formulario({ titulo: 'Desfazer repasse', subtitulo: dt(r.data) + ' · ' + din(r.valor), botao: 'Desfazer', perigo: true, cancelar: 'Voltar',
+        antes: '<p class="nj-field-help" style="margin:0 0 12px">Use quando o repasse foi registrado errado. Fica no histórico.</p>',
+        campos: [{ id: 'dmotivo', rotulo: 'Motivo', html: '<input class="nj-input" id="dmotivo" maxlength="200" autocomplete="off">' }],
+        validar: function (x) { return x.dmotivo.trim() ? {} : { dmotivo: 'Informe o motivo.' }; },
+        enviar: function (x) { return F.desfazerRepasse(v.id, r.id, x.dmotivo); }
+      }).then(function (ok) { if (ok) { NJ.toast('Repasse desfeito.', 'success'); desenhar(); } });
+    }
+    function abrirCaso(id) { NJ.abrirAba('paginas/contrato.html?id=' + id + '&aba=financeiro'); }
+
+    FU.configurar({ aoAlterar: function () { desenhar(); } });
+    $('conteudo').addEventListener('click', function (e) {
+      var b;
+      if ((b = e.target.closest('[data-mes]'))) { var n = b.getAttribute('data-mes'); mes = n === 'hoje' ? F.hoje().slice(0, 7) : somarMes(mes, Number(n)); dia = null; NJ.store.set('financeiro.valoresClientes', { mes: mes }); desenhar(); return; }
+      if ((b = e.target.closest('[data-dia]'))) { var d = b.getAttribute('data-dia'); dia = dia === d ? null : d; desenhar(); return; }
+      if (e.target.closest('[data-dia-limpar]')) { dia = null; desenhar(); return; }
+      if ((b = e.target.closest('[data-acoes]'))) { acoes(b, b.getAttribute('data-acoes')); return; }
+      if ((b = e.target.closest('[data-abrir-caso]'))) { e.preventDefault(); abrirCaso(b.getAttribute('data-abrir-caso')); }
+    });
+    $('conteudo').addEventListener('keydown', function (e) { var b = e.target.closest('[data-dia]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } });
+    /* Atualiza ao voltar para a aba (algo pode ter sido lançado em outra aba) */
+    window.addEventListener('message', function (e) { var d = e.data; if (d && d.nj && d.tipo === 'mostrada') desenhar(); });
+    desenhar();
+  })();
+  </script>
+</body>
+</html>

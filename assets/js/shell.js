@@ -55,7 +55,8 @@
     { grupo: 'Financeiro', itens: [
       { id: 'financeiro-receber',      rotulo: 'Contas a receber', icone: 'payments',     href: 'paginas/contas-receber.html' },
       { id: 'financeiro-pagar',        rotulo: 'Contas a pagar',   icone: 'receipt_long', href: 'paginas/contas-pagar.html' },
-      { id: 'financeiro-recorrencias', rotulo: 'Recorrências',     icone: 'autorenew',    href: 'paginas/recorrencias.html' }
+      { id: 'financeiro-recorrencias', rotulo: 'Recorrências',     icone: 'autorenew',    href: 'paginas/recorrencias.html' },
+      { id: 'financeiro-clientes',     rotulo: 'Valores de clientes', icone: 'event_available', href: 'paginas/valores-clientes.html' }   /* FIN-43 */
     ]}
   ];
 
@@ -110,6 +111,12 @@
       try { window.localStorage.removeItem(PREFIX + chave); } catch (e) { /* ignora */ }
     }
   };
+  /* GER-08 (09/12/2026): o protótipo começa ZERADO (como um escritório novo). Os exemplos entram pelo menu do perfil
+     ("Restaurar dados de exemplo" ou "Carregar exemplo: …"). "dadosZerados" ausente = primeira abertura. */
+  if (store.get('dadosZerados', null) === null && store.get('clientes', null) === null) {
+    ['clientes', 'contratos', 'processos', 'contasReceber'].forEach(function (k) { store.set(k, []); });
+    store.set('dadosZerados', true);
+  }
 
   /* Perfil "logado" (no protótipo, escolhido pelo seletor de teste) */
   var perfilAtual = store.get('perfil', 'administrador');
@@ -221,7 +228,7 @@
   /* Confirmação (exclusões etc.). Retorna Promise<boolean>. */
   /* Chaves com dados cadastrados (usadas por "Restaurar" e "Zerar") */
   var CHAVES_DADOS = ['clientes', 'clientes.filtros', 'contratos', 'contratos.filtros', 'contasReceber', 'financeiro', 'financeiro.filtros.receber',
-    'financeiro.filtros.pagar', 'financeiro.filtros.recorrencias', 'areas.extras', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
+    'financeiro.filtros.pagar', 'financeiro.filtros.recorrencias', 'financeiro.valoresClientes', 'areas.extras', 'processos', 'processos.filtros', 'dev.registro', 'abas'];
   /* Apaga o conteúdo dos arquivos guardados no navegador (IndexedDB) */
   function limparArquivos(depois) {
     var feito = false; function fim() { if (!feito) { feito = true; depois(); } }
@@ -235,6 +242,24 @@
       };
       req.onerror = fim;
     } catch (e) { fim(); }
+  }
+  function carregarExemplo(qual) {
+    function aplicar() {
+      var pacote = window.NJ_DADOS_EXEMPLO && window.NJ_DADOS_EXEMPLO[qual];
+      if (!pacote) { toast('Não foi possível ler os dados de exemplo.', 'error'); return; }
+      confirmar({ titulo: pacote.nome + '?', texto: pacote.descricao + ' Tudo o que está cadastrado neste protótipo será substituído. Tema, menu e perfil continuam como estão.', botao: 'Carregar', perigo: true })
+        .then(function (ok) {
+          if (!ok) return;
+          CHAVES_DADOS.forEach(store.remove);
+          Object.keys(pacote.chaves).forEach(function (k) { store.set(k, pacote.chaves[k]); });
+          store.remove('dev.registro'); store.set('avisoPerfil', null);
+          limparArquivos(function () { window.location.reload(); });
+        });
+    }
+    if (window.NJ_DADOS_EXEMPLO) return aplicar();
+    var sc = document.createElement('script'); sc.src = ROOT + 'assets/js/dados-exemplo.js';
+    sc.onload = aplicar; sc.onerror = function () { toast('Não foi possível ler os dados de exemplo.', 'error'); };
+    document.head.appendChild(sc);
   }
   function confirmar(op) {
     op = op || {};
@@ -440,11 +465,15 @@
           .then(function (ok) {
             if (!ok) return;
             CHAVES_DADOS.forEach(store.remove);
-            store.remove('dadosZerados');
+            store.set('dadosZerados', false);                   /* false = exemplos embutidos (o padrão agora é zerado) */
             store.set('avisoPerfil', null);
             window.location.reload();
           });
       }});
+      /* GER-08 (09/12/2026): carrega um pacote de dados de exemplo (dados-exemplo/*.json, embutidos em assets/js/dados-exemplo.js) */
+      [['soClientes', 'group', 'Carregar exemplo: só clientes'], ['completo', 'domain', 'Carregar exemplo: escritório em uso']].forEach(function (op) {
+        itens.push({ icone: op[1], texto: op[2], acao: function () { carregarExemplo(op[0]); } });
+      });
       /* GER-08: começa do zero — sistema vazio, como num escritório novo */
       itens.push({ icone: 'delete_forever', texto: 'Zerar todos os dados', perigo: true, acao: function () {
         confirmar({ titulo: 'Zerar todos os dados?', texto: 'Apaga tudo deste protótipo neste navegador: clientes, casos, processos, contas a receber e a pagar, recorrências, arquivos enviados e o registro do painel de dados. ' +

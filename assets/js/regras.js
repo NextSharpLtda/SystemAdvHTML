@@ -132,6 +132,7 @@ window.NJ_REGRAS = {
   'FIN-37': 'No sistema real, contas e registros respeitam o escritório (tenant) e as permissões (SEG-01).',
   'FIN-41': 'Área jurídica na nova conta e na recorrência (a receber e a pagar): mesma lista do caso, com "Cadastrar nova área…".',
   'FIN-42': 'Despesa do caso entra em Contas a pagar já paga pelo escritório (natureza "Despesa do caso", modalidade "Despesas de processo"). Sem reembolso automático.',
+  'FIN-43': 'Valores de clientes: calendário de quando cai o dinheiro do cliente e quanto; registra entrada e repasse, sem cálculo automático.',
   'FIN-40': 'Contas do mesmo caso (2 ou mais) agrupadas numa linha com totais somados e a pior situação; abre e fecha; opção Agrupar por caso.',
   'FIN-39': 'Ocorrências do mês corrente viram conta na hora (no cadastro no meio do mês e no dia 1 de cada mês); meses seguintes só como previsão.',
   'FIN-38': 'Valor destinado ao cliente fica no financeiro só para controle: não entra na projeção de receita (CON-26).'

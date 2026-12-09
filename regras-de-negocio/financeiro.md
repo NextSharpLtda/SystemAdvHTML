@@ -52,6 +52,25 @@ recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
 
 ---
 
+### FIN-43 — Valores de clientes (definida em 09/12/2026)
+Tela **Financeiro › Valores de clientes**: um **calendário** só do dinheiro que é do cliente, para facilitar o repasse. Não é receita
+do escritório e **não faz cálculo automático** (não divide honorários nem despesas): só mostra e registra o que aconteceu.
+- **De onde vêm os valores:** dos lançamentos "Valor destinado ao cliente" enviados pelo caso (data prevista e valor de cada parcela).
+- **Calendário do mês:** cada valor aparece no dia previsto, com cor pela situação; clicar no dia filtra a lista. Navega por mês
+  (‹ ›, "Mês atual"); o mês escolhido fica lembrado.
+- **Como recebe** (vem do caso, "recebedor material"): **Pelo escritório** — o dinheiro cai na conta do escritório e depois é repassado;
+  **Direto ao cliente** — só se registra que o cliente recebeu, não há repasse.
+- **Situações:** **Previsto** (azul) → **A repassar** (âmbar: entrou no escritório e não foi todo repassado) → **Repassado** (verde).
+  Direto ao cliente: Previsto → **Recebido pelo cliente**. Data prevista passada sem entrada: **Atrasado** (vermelho).
+- **Ações (⋮ da linha):** **Registrar entrada** (data, valor e forma; pode ser parcial), **Registrar repasse ao cliente** (valor até o
+  que está em caixa daquele valor, data, forma e observação; pode ser parcial), **Desfazer repasse** (com motivo), ver detalhes e
+  histórico, abrir o caso.
+- **Totais (somas simples do que foi registrado):** Em caixa a repassar (todos os meses), Previsto no mês, Entrou no mês, Repassado no mês.
+  Abaixo da lista do mês, os valores **ainda a repassar de outros meses**.
+- **Travas para não desencontrar:** não dá para estornar a entrada nem cancelar o valor se já houver repasse registrado — desfaça o repasse antes.
+- Tudo fica na auditoria do título ("Repasse ao cliente registrado/desfeito"). Futuro: conferir entradas e repasses pelo extrato
+  bancário (Open Finance).
+
 ### FIN-42 — Despesas do caso no financeiro (definida em 08/12/2026, simplificada no mesmo dia)
 - Despesa lançada no caso (CON-45) vira, na hora, uma **conta a pagar já paga**: um título com vencimento na data do gasto e o
   pagamento registrado nessa mesma data. Natureza "Despesa do caso", modalidade "Despesas de processo", credor "Despesa do caso",
@@ -317,7 +336,7 @@ feito por este arquivo, pelas etiquetas **Mostrar anotações** (`regras.js`), p
 **Perfil → Restaurar dados de exemplo / Zerar todos os dados** (GER-08), que agora incluem os exemplos do laboratório.
 
 ## Pendências
-- [ ] Valor de terceiros (parte do cliente): como fica o repasse ao cliente?
+- [x] Repasse ao cliente: calendário de Valores de clientes com entrada e repasse (FIN-43, 09/12/2026).
 - [x] Caso mensalista (CON-08): o caso manda só os dados da recorrência e o Financeiro gera as cobranças (08/12/2026).
 - [ ] Recebimentos em lote e reclassificação de modalidade (sistema antigo).
 - [ ] Relatório por cliente e modalidade (saiu da projeção — PEN-04).

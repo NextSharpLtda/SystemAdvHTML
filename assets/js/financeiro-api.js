@@ -574,6 +574,8 @@
     exigir(t && !t.cancelado, 'O ' + L.palavra.toLowerCase() + ' precisa estar vinculado a um título ativo.');
     exigir(!pg.estorno, 'Este ' + L.palavra.toLowerCase() + ' já foi estornado.');
     exigir(motivo, 'Informe a justificativa do estorno.');
+    exigir(c.tipoValor !== 'terceiros' || centavos(recebido(s, t) - Number(pg.valor)) >= centavos(repassadoDo(t)),
+      'Parte deste valor já foi repassada ao cliente. Desfaça o repasse antes de estornar a entrada.');   /* FIN-43 */
     pg.estorno = { id: uid('EST'), valor: Number(pg.valor), data: hoje(), motivo: motivo, em: agoraISO(), por: usuario() };
     evento(s, L.palavra + ' estornado', pg.estorno.id + ' · ' + L.palavra + ' ' + pg.id + ' · ' + din(pg.valor) + ' · ' + motivo, escopoTitulo(t));
     gravar(s);
@@ -594,6 +596,7 @@
     if (foto && foto !== d.foto) return { ok: false, mudou: true, erro: 'Os dados mudaram enquanto a confirmação estava aberta. Confira os valores atualizados e confirme novamente.' };
     exigir(d.ativos.length, 'Todos os títulos selecionados já estão cancelados.');
     exigir(motivo, 'Informe a justificativa do cancelamento.');
+    exigir(!d.ativos.some(function (x) { return repassadoDo(achar(s.titulos, x.id) || {}) > 0; }), 'Há repasse ao cliente registrado neste valor. Desfaça o repasse antes de cancelar.');   /* FIN-43 */
     exigir(!d.exigeCiencia || ciente, 'Marque a confirmação de ciência do cancelamento.');
     var data = hoje(), em = agoraISO(), por = usuario(), ids = {};
     d.ativos.forEach(function (t) { ids[t.id] = true; });
@@ -852,6 +855,50 @@
     gravar(s);
     return { ok: true, contaId: c.id, tituloId: t.id };
   });
+  /* =====================================================================
+     VALORES DE CLIENTES (FIN-43, 09/12/2026) — calendário do dinheiro que é do cliente.
+     Entrada = recebimento do título "Valor destinado ao cliente"; saída = repasse ao cliente.
+     Só registra o que aconteceu: sem divisão automática de honorários/despesas.
+     ===================================================================== */
+  function repassadoDo(t) { return r2((t.repasses || []).reduce(function (a, x) { return a + (x.desfeito ? 0 : Number(x.valor)); }, 0)); }
+  function visaoValorCliente(s, t) {
+    var c = achar(s.contas, t.contaId) || {}, rec = recebido(s, t), rep = repassadoDo(t), direto = (t.recebedor || 'escritorio') === 'cliente';
+    var sit = direto ? (rec > 0 ? 'Recebido pelo cliente' : 'Previsto')
+      : rec <= 0 ? 'Previsto' : centavos(rep) < centavos(rec) ? 'A repassar' : 'Repassado';
+    return { id: t.id, contaId: c.id, data: t.vencimento, valor: t.valor, pessoa: c.pessoa, clienteId: c.clienteId, origem: c.origem ? copia(c.origem) : null,
+      numero: t.numero || 1, totalParcelas: titulosDa(s, c).length, direto: direto, recebido: rec, repassado: rep, emCaixa: direto ? 0 : r2(rec - rep),
+      atrasado: rec <= 0 && t.vencimento < hoje(), situacao: sit,
+      entradas: recebimentosDo(s, t).filter(function (p) { return !p.estorno; }).map(function (p) { return { id: p.id, data: p.data, valor: p.valor, forma: p.forma || '' }; }),
+      repasses: (t.repasses || []).map(copia) };
+  }
+  var registrarRepasse = acao(function (tituloId, d) {
+    d = d || {};
+    var s = paraAlterar(), t = achar(s.titulos, tituloId), c = t && achar(s.contas, t.contaId);
+    exigir(t && !t.cancelado && c && c.tipoValor === 'terceiros', 'O repasse só vale para valores do cliente.');
+    exigir((t.recebedor || 'escritorio') !== 'cliente', 'Este valor vai direto para o cliente: não há repasse.');
+    var valor = valorValido(d.valor);
+    exigir(valor > 0, 'Informe o valor repassado.');
+    exigir(dataValida(d.data) && d.data <= hoje(), 'Informe a data do repasse (até hoje).');
+    exigir(!d.forma || FORMAS.indexOf(d.forma) >= 0, 'Selecione um método de pagamento válido.');
+    var disp = r2(recebido(s, t) - repassadoDo(t));
+    exigir(disp > 0, 'Registre antes a entrada deste valor.');
+    exigir(centavos(valor) <= centavos(disp), 'O valor passa do que está em caixa deste cliente (' + din(disp) + ').');
+    var rp = { id: uid('RP'), data: d.data, valor: valor, forma: d.forma || '', obs: String(d.obs || '').trim(), em: agoraISO(), por: usuario() };
+    t.repasses = (t.repasses || []).concat([rp]);
+    evento(s, 'Repasse ao cliente registrado', rp.id + ' · ' + din(valor) + ' · ' + dt(d.data) + (rp.forma ? ' · ' + rp.forma : '') + (rp.obs ? ' · ' + rp.obs : ''), escopoTitulo(t));
+    gravar(s);
+    return { ok: true, repasse: rp };
+  });
+  var desfazerRepasse = acao(function (tituloId, repasseId, motivo) {
+    motivo = String(motivo || '').trim();
+    var s = paraAlterar(), t = achar(s.titulos, tituloId), rp = t && (t.repasses || []).filter(function (x) { return x.id === repasseId; })[0];
+    exigir(rp && !rp.desfeito, 'Repasse não encontrado ou já desfeito.');
+    exigir(motivo, 'Informe o motivo.');
+    rp.desfeito = { em: agoraISO(), por: usuario(), motivo: motivo };
+    evento(s, 'Repasse ao cliente desfeito', rp.id + ' · ' + din(rp.valor) + ' · ' + motivo, escopoTitulo(t));
+    gravar(s);
+    return { ok: true };
+  });
   function consultarPorOrigem(origem) {
     var s = lerSomente(), lista = [];
     s.contas.filter(function (c) { return mesmaOrigem(c, origem); }).forEach(function (c) { titulosDa(s, c).forEach(function (t) { lista.push(visao(s, t)); }); });
@@ -996,6 +1043,11 @@
     estado: function () { return ler(); },
     conta: com(function (s, id) { return achar(s.contas, id); }),
     titulo: com(function (s, id) { return achar(s.titulos, id); }),
+    /* FIN-43: todos os valores de clientes (títulos "terceiros" não cancelados) */
+    valoresClientes: com(function (s) {
+      var ids = {}; s.contas.forEach(function (c) { if (c.tipoValor === 'terceiros') ids[c.id] = true; });
+      return s.titulos.filter(function (t) { return ids[t.contaId] && !t.cancelado; }).map(function (t) { return visaoValorCliente(s, t); });
+    }),
     recebimento: com(function (s, id) { return achar(s.recebimentos, id); }),
     recorrencia: com(function (s, id) { return achar(s.recorrencias, id); }),
     contas: com(function (s, fluxo) { return s.contas.filter(function (c) { return (c.fluxo || 'receber') === fluxo; }); }),
@@ -1070,7 +1122,7 @@
     /* porta do caso */
     gerarContasReceber: gerarContasReceber, consultarPorOrigem: consultarPorOrigem, solicitarCobrancaRecorrente: solicitarCobrancaRecorrente, consultarCobrancasPorOrigem: consultarCobrancasPorOrigem, diagnosticarMensalistasLegados: diagnosticarMensalistasLegados, preverEncerramentoPorOrigem: preverEncerramentoPorOrigem, confirmarEncerramentoPorOrigem: confirmarEncerramentoPorOrigem,
     cancelarAbertasDaOrigem: cancelarAbertasDaOrigem, cancelarLancamento: cancelarLancamento, adicionarParcela: adicionarParcela,
-    lancarDespesaDoCaso: lancarDespesaDoCaso, registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
+    lancarDespesaDoCaso: lancarDespesaDoCaso, registrarRepasse: registrarRepasse, desfazerRepasse: desfazerRepasse, registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
     historico: historico, obterConta: obterConta,
     /* ações das telas */
     criarConta: criarConta, adicionarTitulo: adicionarTitulo, alterarModalidadeConta: alterarModalidadeConta,
