@@ -36,7 +36,7 @@
   /* CON-22: os quatro lançamentos da cobrança (mesmo formato do calendário da conclusão do sistema antigo) */
   var GRUPOS = [
     { id: 'contratual',  rotulo: 'Honorário contratual',          curto: 'Contratual',       natureza: 'Honorário contratual',          recebedor: 'escritorio', pagador: 'Cliente',         tipoValor: 'receita' },
-    { id: 'exito',       rotulo: 'Honorário contratual de êxito', curto: 'Êxito',            natureza: 'Honorário contratual de êxito', recebedor: 'escritorio', pagador: 'Cliente',         tipoValor: 'receita' },
+    { id: 'exito',       rotulo: 'Honorário de êxito', curto: 'Êxito',            natureza: 'Honorário de êxito', recebedor: 'escritorio', pagador: 'Cliente',         tipoValor: 'receita' },
     { id: 'sucumbencia', rotulo: 'Honorário sucumbencial',        curto: 'Sucumbência',      natureza: 'Honorário sucumbencial',        recebedor: 'escritorio', pagador: 'Parte contrária', tipoValor: 'receita' },
     { id: 'cliente',     rotulo: 'Valor destinado ao cliente',    curto: 'Valor do cliente', natureza: 'Valor destinado ao cliente',    recebedor: 'cliente',    pagador: 'Parte contrária', tipoValor: 'terceiros' }
   ];
