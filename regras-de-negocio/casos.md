@@ -102,6 +102,9 @@ um aviso no processo e no caso ("Caso sem contrato") até a contratação ser re
   e uma **observação** (até 500).
 - O sistema só **avisa**, sem bloquear: caso sem contrato; parcelas em aberto no financeiro (continuam lá para cobrar, **não** são canceladas);
   honorários configurados e não enviados (não serão enviados).
+- **Cobrança recorrente (08/12/2026):** o contrato recorrente **continua ativo** depois da conclusão — nada é encerrado
+  automaticamente e a recorrência segue gerando as parcelas. A confirmação só avisa: "A cobrança recorrente deste caso continua
+  ativa… Para parar, encerre-a em Recorrências." O **término** da recorrência continua **opcional** (sem término = por prazo indeterminado).
 - Se houver **processos ativos**, vem marcada a opção "Arquivar também os processos ativos" (pode desmarcar).
 - Concluído fica **só para consulta** (CON-13), com uma faixa verde: data, quem concluiu, resultado e observação.
 - **"Reabrir caso"** volta para a situação de antes da conclusão. Processos arquivados junto continuam arquivados (reativar um a um, PRO-09).
@@ -126,7 +129,7 @@ um aviso no processo e no caso ("Caso sem contrato") até a contratação ser re
 
 ### O que mudou nas regras antigas
 - **CON-09:** anexar o assinado continua; o arquivo agora se chama "Contrato assinado - caso 0012.pdf".
-- **CON-10/CON-23:** onde se exigia "contrato assinado" para enviar ao financeiro, vale **contrato registrado** (assinado ou aceite).
+- **CON-10/CON-23:** ~~onde se exigia "contrato assinado" para enviar ao financeiro, vale contrato registrado~~ — **desde 08/12/2026 o envio não exige contrato**.
 - **CON-13:** "encerrado" inclui **Não fechado**.
 - **CON-21:** a origem no financeiro passa a ser tipo **"Caso"** ("Caso 0012 · Maria da Silva · Êxito"). Contas antigas com
   tipo "Contrato" são convertidas ao carregar.
@@ -184,8 +187,8 @@ sempre do total, mostrando só as situações que têm contrato.
 ### CON-04 — Dados do contrato
 | Campo | Regra |
 |---|---|
-| Cliente | obrigatório; seletor com busca (nome, CPF/CNPJ, telefone); **só clientes ativos** **[validar]**; abre preenchido quando vem da página do cliente; **não pode ser trocado depois que a cobrança foi lançada** |
-| Responsável | obrigatório; usuários com perfil Administrador ou Advogado **[validar]** |
+| Cliente | obrigatório; seletor com busca (nome, CPF/CNPJ, telefone); **lista ativos e inativos; o inativo aparece com o selo "Inativo", não pode ser escolhido e tem "Abrir cadastro" para reativá-lo** (08/12/2026); abre preenchido quando vem da página do cliente; **não pode ser trocado depois que a cobrança foi lançada** |
+| Responsável | obrigatório; **todos os usuários do escritório** (qualquer perfil), com a opção **"Todos"** no topo da lista, que marca/desmarca todos de uma vez (08/12/2026; vale também no processo) |
 | Serviço | obrigatório, até 200 caracteres |
 | Área jurídica | obrigatória: Previdenciário, Trabalhista, Cível, Família, Tributário, Empresarial, Consumidor, Criminal, Imobiliário |
 | Tipo | obrigatório: Judicial, Extrajudicial, Consultivo, Recorrente/mensalista |
@@ -213,7 +216,7 @@ Número sequencial de 4 dígitos (0001, 0002...), dado ao salvar o contrato novo
 - Botão "Anexar contrato assinado" (PDF, JPG ou PNG, até 10 MB), disponível em modo leitura depois de salvar o contrato.
 - Pede confirmação e explica o efeito. Ao anexar:
   - o arquivo vai para a aba Arquivos como "Contrato 0012 assinado.pdf", com o selo "Contrato assinado", e **não pode ser excluído**;
-  - o contrato fica **assinado com a data e hora de hoje** e quem anexou **[validar: perguntar a data real da assinatura?]**;
+  - pergunta a **data em que foi assinado (opcional)**; fica registrado quem anexou e quando, e a data real pode ser informada ou alterada depois ("informar"/"alterar" ao lado de "Data da assinatura"; no aceite sem documento, "Data do aceite") (08/12/2026);
   - a situação passa de "Aguardando assinatura" para "Aguardando início";
   - se o plano estiver completo, a cobrança é lançada na hora (CON-10).
 
@@ -249,7 +252,7 @@ financeiro da conclusão do sistema antigo):
 
 - Cada lançamento: **Sim / Não se aplica / A definir** (o contratual não tem "A definir").
 - Situação no resumo: **pendente** (âmbar), **configurado** (verde claro), **enviado ao financeiro** (verde, com ✓), **não se aplica** (cinza).
-- Padrões ao abrir um contrato: contratual = Sim; êxito = Sim se o contrato tem %; sucumbência e valor do cliente = A definir no tipo Judicial, senão Não se aplica. **[validar]**
+- Padrões ao abrir um contrato: contratual = Sim; êxito = Sim se o contrato tem %; sucumbência e valor do cliente = A definir no tipo Judicial, senão Não se aplica (confirmado em 09/12/2026).
 - Rodapé do resumo: **Honorários do escritório** = contratual + êxito + sucumbência (sem o valor do cliente e sem mensalidades).
 
 ### CON-27 — Valor total da ação
@@ -261,8 +264,10 @@ financeiro da conclusão do sistema antigo):
 - **Valor do cliente sugerido = valor da ação − êxito** (botão "Usar este valor"; se o usuário digitar outro valor, a sugestão deixa de ser aplicada sozinha).
 - Ao salvar um novo valor da ação, recalcula êxito, sucumbência em % e valor do cliente **que ainda não foram enviados**;
   os enviados não mudam (aviso antes de salvar). Fica no histórico do contrato.
-- O painel mostra a distribuição: valor da ação, (−) êxito, (=) valor do cliente calculado, valor do cliente lançado e a conferência
-  "Êxito + valor do cliente = valor total da ação". Contratual e sucumbência aparecem em "Fora do valor da ação".
+- **A Etapa 0 tem só o campo do valor e o Salvar** (08/12/2026): como é a primeira coisa preenchida, ainda não há êxito nem valor
+  do cliente para conferir. A **distribuição** (valor da ação, (−) êxito, (=) valor do cliente calculado, valor do cliente lançado e
+  a conferência "Êxito + valor do cliente = valor total da ação") aparece no **Resumo e envio**, abaixo da tabela de lançamentos,
+  quando o valor da ação foi informado. O bloco "Fora do valor da ação" saiu (o Resumo já lista contratual e sucumbência).
 - A conferência é **só acompanhamento, nunca erro** (08/12/2026): fechou → verde; falta distribuir → texto neutro ("Ainda há R$ X do
   valor da ação sem destino" ou "Distribua o valor nas etapas Êxito e Valor do cliente, se houver"); passou do valor → âmbar.
   Nunca em vermelho e não impede salvar nem enviar.
@@ -278,12 +283,12 @@ financeiro da conclusão do sistema antigo):
 ### CON-07 — À vista ou parcelado
 - **À vista:** 1 parcela no vencimento informado. **Parcelado:** 1 a 60 parcelas, a partir do 1º vencimento, no mesmo dia dos meses seguintes.
 - Tabela: Natureza | Parcela | Vencimento | Valor | Recebedor material — vencimento, valor e recebedor editáveis por parcela.
-- A última parcela absorve os centavos. A soma tem de conferir com o total: "Todos os lançamentos estão conferindo" ou
+- A **primeira** parcela automática absorve os centavos que sobram (08/12/2026; mesma convenção do financeiro). A soma tem de conferir com o total: "Todos os lançamentos estão conferindo" ou
   "Diferença de R$ X faltando/sobrando".
 - Mudar total, quantidade ou 1º vencimento gera a tabela de novo.
 
 ### CON-28 — Parcelas fixas e automáticas
-- Ao gerar, todas as parcelas são **automáticas** (total ÷ quantidade; a última absorve os centavos).
+- Ao gerar, todas as parcelas são **automáticas** (total ÷ quantidade; a **primeira** absorve os centavos — R$ 100 em 3 = 33,34 + 33,33 + 33,33).
 - Digitar o valor de uma parcela a torna **fixa** (alfinete): ela não é mais reajustada sozinha.
 - As parcelas automáticas se reajustam na hora para fechar o total: total − soma das fixas, dividido entre elas.
   Ex.: R$ 3.000,00 em 3x → digito R$ 500,00 na 1ª → 2ª e 3ª ficam R$ 1.250,00 cada.
@@ -291,21 +296,24 @@ financeiro da conclusão do sistema antigo):
 - Mudar o total, a quantidade ou o 1º vencimento mantém o valor das parcelas fixas e redistribui o resto.
 
 ### CON-08 — Recorrente (mensalista)
-Só no lançamento contratual: valor, periodicidade, dia (1 a 31), início e fim (opcional); prévia de 12 cobranças; envia 12 por vez.
-**[validar: quem envia as 12 seguintes?]**
+Só no lançamento contratual: valor, periodicidade, dia (1 a 31), início e fim (opcional — sem fim = prazo indeterminado).
+**(08/12/2026) O caso não calcula nem mostra parcelas da recorrência.** Ele só envia os **dados** (valor, periodicidade, dia, início,
+fim) e o **Financeiro decide e gera as cobranças** pelas regras dele (FIN-26 a FIN-39, inclusive a do mês corrente na hora, FIN-39).
+Se o período informado não tiver vencimento, o próprio Financeiro recusa o envio com a mensagem dele. Depois do envio, as
+cobranças aparecem em "Contas no financeiro". (Substitui a "prévia de 12 cobranças / envia 12 por vez".)
 
 ### CON-23 — Enviar para o financeiro (só na etapa "Resumo e envio")
 - Nas etapas de cada lançamento só existe **"Salvar"** (não envia nada), para evitar envio por clique errado.
 - O envio fica na **5ª etapa, "Resumo e envio"**: tabela com os 4 lançamentos (valor, parcelas, situação e o que falta),
   caixa de seleção nos que estão **prontos** (já vêm marcados), total a enviar e o botão **"Enviar para o financeiro"**.
-- Exige: contrato **assinado** **[validar]**, lançamento completo e salvo, contrato não concluído/cancelado.
+- Exige: lançamento completo e salvo e caso não concluído/cancelado. **Não exige contrato** registrado (08/12/2026): anexar o contrato ou confirmar a contratação é opcional.
   Alterações não salvas de uma etapa não entram (aviso na tela).
 - Confirmação com a prévia das parcelas de cada lançamento e o aviso de que, depois de enviado, os valores ficam travados.
 - Origem no financeiro: contrato + lançamento ("Contrato 0013 · Marcos Vinícius Teixeira · Êxito"). Fica no histórico do contrato.
 
 ### CON-10 — Selo "Aguardando lançamento"
 Aparece (topo e lista) quando há lançamento **configurado e não enviado**, ou quando o contratual está incompleto.
-Se faltar o contrato assinado, isso aparece primeiro.
+(Desde 08/12/2026 a falta de contrato não aparece aqui: o envio não depende dele.)
 
 ### CON-29 — Aba "Financeiro" do contrato
 - Aparece na barra de abas (depois de "Honorários e cobrança") **só depois do primeiro envio** ao financeiro e
@@ -362,7 +370,7 @@ Contrato **concluído ou cancelado** não pode ser editado, não lança cobranç
 
 ### CON-17 — Evoluções
 - Texto livre de **até 4.000 caracteres** (contador "0 / 4.000"), com autor e data/hora, em linha do tempo (mais recente primeiro).
-- Gravada na hora, sem precisar de "Editar". Não pode ser editada nem apagada depois. **[validar]**
+- Gravada na hora, sem precisar de "Editar". **Não pode ser editada nem apagada depois** (confirmado em 08/12/2026).
 - O campo para registrar **some quando o contrato é concluído** (e também quando é cancelado **[validar]**); a linha do tempo continua visível.
 
 ### CON-15 — Histórico do contrato
@@ -388,9 +396,9 @@ O arquivo do contrato assinado não pode ser excluído (nem a pasta que o conté
 
 ## Pendências para validar
 - [ ] O resumo do pedido citava só 3 situações; mostrei todas as que têm contrato.
-- [ ] Data da assinatura: hoje (ao anexar) ou perguntar a data real?
-- [ ] Recorrente: quem/quando lança as próximas 12 mensalidades?
-- [ ] Envio ao financeiro exige contrato assinado?
+- [x] Data da assinatura: campo opcional com a data real (08/12/2026).
+- [x] Recorrente: o caso só manda os dados e o Financeiro gera as cobranças (CON-08, 08/12/2026).
+- [x] Envio ao financeiro **não** exige contrato (08/12/2026).
 - [ ] Valor do cliente vai ao financeiro como valor de terceiros?
 - [ ] Os itens marcados com **[validar]** acima.
 
@@ -404,16 +412,12 @@ campo de texto para o nome da área. Ao salvar o caso:
   área cadastrada no financeiro aparece no caso.
 
 ### CON-45 — Despesas do caso
-*(08/12/2026)* Em **Honorários e financeiro**, o seletor ganha **Despesas do caso** (sempre disponível, mesmo antes de lançar honorários).
-Serve para os gastos feitos durante o caso — custas, cópias e autenticações, cartório, correios, deslocamento, perícia — que no fim
-são somados e cobrados do cliente.
-- **Adicionar despesa:** o que foi pago, valor, data do gasto (até hoje), categoria, **quem pagou** (escritório ou o cliente, direto),
-  **cobrar do cliente depois?** (sim/não, só quando o escritório pagou), forma de pagamento e "pago a" (opcionais).
-- Paga pelo escritório → entra em Contas a pagar como já paga (FIN-42).
-- Cada despesa mostra a situação do reembolso: **A reembolsar**, **Cobrado do cliente**, **Reembolso vencido**, **Reembolsado**,
-  **Custo do escritório** (sem reembolso) ou **Pago pelo cliente**.
-- Cards: total de despesas, pagas pelo escritório, a reembolsar e reembolsado. O seletor mostra quantas estão a reembolsar.
-- **Cobrar reembolso** (só com acesso ao financeiro) soma tudo o que está a reembolsar numa conta a receber do cliente (FIN-42).
-  As cobranças aparecem logo abaixo, com as mesmas ações de Contas a receber.
-- **Excluir** pede motivo e só vale para despesa ainda não cobrada (cancele antes a cobrança, se preciso). Fica no histórico do caso.
+*(08/12/2026, simplificada no mesmo dia)* Em **Honorários e financeiro**, o seletor tem **Despesas do caso** (sempre disponível, mesmo
+antes de lançar honorários). Serve para os gastos que o escritório paga durante o caso — custas, cópias, cartório, deslocamento.
+- **Adicionar despesa** pede só: **o que foi pago**, **valor** e **data do gasto** (até hoje).
+- Toda despesa é considerada **paga pelo escritório** e entra na hora em **Contas a pagar** como paga (FIN-42).
+- A lista mostra data, o que foi pago, quem lançou e valor, com o total. Cards: total de despesas do caso e total do mês.
+- **Excluir** pede motivo, cancela a conta a pagar (estornando o pagamento) e fica no histórico do caso.
+- **Reembolso:** não há regra automática. Quando for cobrar do cliente, o escritório lança direto em Contas a receber.
+  *(Pode voltar no futuro: somar as despesas e gerar a cobrança.)*
 - Caso encerrado ou em edição: só consulta.

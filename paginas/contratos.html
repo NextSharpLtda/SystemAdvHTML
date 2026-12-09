@@ -159,8 +159,8 @@
     /* CON-01: resumo do total por situação (só as que existem) */
     function resumo(todos) {
       if (ver === 'processos') {
-        var at = todos.filter(function (p) { return p.situacao === 'ativo'; }).length;
-        return todos.length + ' processo(s) · ' + at + ' ativo(s)' + (todos.length - at ? ' · ' + (todos.length - at) + ' arquivado(s)' : '');
+        var at = todos.filter(P.emAndamento).length;
+        return todos.length + ' processo(s) · ' + at + ' em andamento' + (todos.length - at ? ' · ' + (todos.length - at) + ' arquivado(s)' : '');
       }
       var rot = { aguardando_assinatura: 'aguardando contrato', aguardando_inicio: 'contratado(s)', nao_fechado: 'não fechado(s)', em_andamento: 'em andamento', concluido: 'concluído(s)', cancelado: 'cancelado(s)' };
       return [todos.length + ' caso(s)'].concat(K.ORDEM_SITUACOES.map(function (s) {
@@ -251,7 +251,7 @@
           '<div class="nj-cell-sub">' + esc(P.juizoTexto(p)) + '</div></div></td>' +
         '<td data-label="Cliente / Caso"><div><div>' + esc(k ? K.nomeCliente(k) : '—') + '</div><div class="nj-cell-sub">' + (k ? 'Caso ' + esc(k.numero) : '') + '</div></div></td>' +
         '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + P.chip(p.situacao) +
-          (k && !K.temContrato(k) && p.situacao === 'ativo' ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O caso deste processo ainda não tem contrato.">Caso sem contrato</span>' : '') + '</div></td>' +
+          (k && !K.temContrato(k) && P.emAndamento(p) ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O caso deste processo ainda não tem contrato.">Caso sem contrato</span>' : '') + '</div></td>' +
         '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações do processo" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
         '</tr>';
     }
@@ -264,7 +264,7 @@
         if (!btn) { location.href = 'processo.html?id=' + pid; return; }
         itens = [{ icone: 'visibility', texto: 'Ver processo', acao: function () { location.href = 'processo.html?id=' + pid; } },
           { icone: 'cases', texto: 'Abrir o caso', acao: function () { location.href = 'contrato.html?id=' + p.casoId + '&aba=processos'; } }];
-        if (p.situacao === 'ativo') itens.splice(1, 0, { icone: 'edit', texto: 'Editar', acao: function () { location.href = 'processo.html?id=' + pid + '&editar=1'; } });
+        if (P.emAndamento(p)) itens.splice(1, 0, { icone: 'edit', texto: 'Editar', acao: function () { location.href = 'processo.html?id=' + pid + '&editar=1'; } });
         NJ.abrirMenu(btn, itens); return;
       }
       var id = tr.getAttribute('data-caso');

@@ -16,7 +16,7 @@ Abaixo do título "Clientes" aparece o resumo do **total cadastrado**, sem levar
 - Um único campo pesquisa por **nome** (ou nome fantasia), **CPF/CNPJ**, **telefone/celular** ou **e-mail**.
 - Filtra **enquanto digita**, sem botão de pesquisar.
 - Ignora maiúsculas/minúsculas e acentos ("rosangela" acha "Rosângela").
-- Ignora a máscara: buscar `38291047650`, `382.910` ou `(11) 9 8745` acha o cliente com esses dígitos.
+- Ignora a máscara: buscar `38291047669`, `382.910` ou `(11) 9 8745` acha o cliente com esses dígitos.
   A comparação por dígitos só acontece quando o texto digitado tem só números e sinais de máscara (pelo menos 3 dígitos).
 - O botão "×" dentro do campo apaga a pesquisa.
 
@@ -35,7 +35,7 @@ Abaixo do título "Clientes" aparece o resumo do **total cadastrado**, sem levar
 ### CLI-05 — Cliente inativo na lista
 - Ativo: nome em peso médio.
 - Inativo: nome em cinza com o selo neutro "Inativo" ao lado.
-- A lista é ordenada pelo nome, em ordem alfabética, misturando ativos e inativos. **[validar]**
+- A lista mistura ativos e inativos, ordenada pelo nome. Filtros: **Situação** (Todos / Ativos / Inativos) e **Ordem** (Nome A a Z / Z a A), lembrados ao voltar (08/12/2026).
 
 ### CLI-06 — Colunas Documento e Contato
 - **Documento:** CPF `000.000.000-00` ou CNPJ `00.000.000/0000-00`; se vazio, "Não informado" em cinza.
@@ -84,9 +84,17 @@ Mudar a pesquisa ou a situação volta para a página 1.
 ### CLI-12 — Tipo de pessoa
 - **Pessoa Física:** "Nome completo" e "CPF".
 - **Pessoa Jurídica:** "Razão social", "CNPJ", "Nome fantasia" e "Optante pelo Simples Nacional".
-- Trocar o tipo **limpa o documento** (CPF ≠ CNPJ) e, ao voltar para PF, limpa nome fantasia e Simples. **[validar]**
+- Trocar o tipo **mantém o documento digitado** (só muda o rótulo e a máscara do campo; se a quantidade de dígitos não servir, a validação avisa ao salvar). Ao voltar para PF, limpa nome fantasia e Simples (08/12/2026).
 
 ### CLI-13 — Campos obrigatórios e validações
+> **Dígitos verificadores (08/12/2026):** com o CPF (11) ou CNPJ (14) completo, o sistema confere os dois últimos dígitos. Se não
+> conferirem, aparece em âmbar logo abaixo do campo: "CPF inválido: os dígitos verificadores não conferem. Confira os números (o
+> cadastro pode ser salvo assim mesmo)." **Não bloqueia**: ao salvar, só mostra um lembrete. Números com todos os dígitos iguais
+> (111.111.111-11) também contam como inválidos.
+>
+> **Status em cores (08/12/2026):** na página do cliente, o status aparece como selo **verde "Ativo"** ou **vermelho "Inativo"**
+> (no topo e no campo Status); na lista e nos avisos de duplicado, o selo "Inativo" também fica vermelho.
+
 | Campo | Regra | Mensagem |
 |---|---|---|
 | Nome completo / Razão social | obrigatório, mínimo 3 letras | "Informe o nome completo." / "Informe a razão social." / "O nome deve ter pelo menos 3 letras." |
@@ -113,9 +121,11 @@ O campo não aceita mais dígitos do que a máscara comporta.
 - No protótipo, os CEPs reconhecidos são fictícios: `01310-100`, `80020-310` e `30130-010`.
 
 ### CLI-25 — Consulta do CNPJ na Receita
-> Criada em 07/12/2026.
+> Criada em 07/12/2026. **Fontes (08/12/2026):** consulta real e gratuita, primeiro na **BrasilAPI**; se ela falhar, demorar ou não
+> achar, tenta na **ReceitaWS** — as duas são independentes, basta uma responder. Os CNPJs fictícios de exemplo (abaixo) respondem
+> direto, sem internet. Se nenhuma responder, nada acontece (consulta silenciosa) e o cadastro segue manual.
 >
-> **Ajuste de 07/12/2026 (vale para CLI-25 e CLI-27): a consulta é SILENCIOSA.** Achando ou não, a tela não mostra mensagem,
+> **Ajuste de 07/12/2026 (vale para CLI-25): a consulta é SILENCIOSA.** Achando ou não, a tela não mostra mensagem,
 > selo, aviso nem botão de lupa no campo: se achar, só preenche os campos vazios; se não achar (ou não conferir), nada acontece.
 > Dados já digitados nunca são trocados. Os textos de mensagem descritos abaixo ficam guardados (desligados) caso o produto
 > queira voltar a exibi-los (`MOSTRAR_MENSAGENS` em `paginas/cliente.html`). A situação na Receita continua gravada no cliente
@@ -129,34 +139,20 @@ O campo não aceita mais dígitos do que a máscara comporta.
 - Abaixo do campo aparece o selo da situação: **"Ativa na Receita"** (verde). **Suspensa, Inapta, Baixada ou Nula**: selo
   vermelho e aviso para conferir antes de procuração, contrato e cobrança. **Não bloqueia** o cadastro.
 - CNPJ não encontrado: "CNPJ não encontrado na Receita. Preencha os dados manualmente."
-- No sistema real: API gratuita de dados públicos de CNPJ (ou Consulta CNPJ do Serpro). No protótipo, os CNPJs reconhecidos
-  são fictícios: `45.123.987/0001-66` (ativa), `12.456.789/0001-34` (ativa) e `18.900.345/0001-21` (baixada).
+- Fontes: BrasilAPI → ReceitaWS (dados públicos, gratuitas; a ReceitaWS limita poucas consultas por minuto). No sistema real a
+  chamada passa pelo servidor do NextJuri, que guarda em cache o resultado. CNPJs fictícios de exemplo: `45.123.987/0001-70` (ativa), `12.456.789/0001-79` (ativa) e `18.900.345/0001-67` (baixada).
 
 ### CLI-26 — Data de nascimento (Pessoa Física)
 > Criada em 07/12/2026.
-- Campo opcional logo **ao lado do CPF** (Tipo → CPF → Data de nascimento → Nome completo → Status), porque os dois juntos
-  liberam a consulta do CPF. Também serve para procurações e prazos de aposentadoria.
+- Campo opcional logo **ao lado do CPF** (Tipo → CPF → Data de nascimento → Nome completo → Status). Serve para procurações e
+  prazos de aposentadoria. (Até 08/12/2026 também liberava a consulta do CPF, que foi retirada — CLI-27.)
 - Validação: data real, a partir de 01/01/1900 e não futura ("A data de nascimento não pode ser futura.").
 - Só Pessoa Física: trocar para Pessoa Jurídica apaga o campo.
 
-### CLI-27 — Consulta do CPF na Receita
-> Criada em 07/12/2026. **[validar]** contratação do Serpro (paga por consulta, exige e-CNPJ).
-- Só acontece com **CPF completo + data de nascimento** (exigência da Consulta CPF do Serpro desde a versão 3). Com o CPF
-  completo e sem a data, o campo avisa: "Informe a data de nascimento para confirmar o CPF na Receita."
-- Quando confere, preenche o **nome completo** (só se estiver vazio, mesma regra do CLI-25) e mostra o selo da situação:
-  **"Regular na Receita"** (verde) ou, se **Suspensa, Cancelada, Nula, Titular falecido ou Pendente de regularização**, selo vermelho
-  e aviso para conferir antes de usar em procuração ou petição. Se houver **nome social**, aparece um aviso informativo.
-- CPF e data que não batem: "CPF e data de nascimento não conferem com a Receita. Confira os dois; o cadastro pode ser salvo
-  assim mesmo." CPF não encontrado: "CPF não encontrado na Receita. Preencha os dados manualmente."
-- **Nunca bloqueia** o cadastro e não traz endereço nem contato (a Receita não fornece; o endereço continua vindo do CEP).
-- **Custo:** cada consulta é cobrada. Por isso só consulta quando CPF e data mudaram; ao editar um cliente já conferido, não
-  consulta de novo. A consulta pode ser **desligada por escritório** (no sistema real, em Configurações; no protótipo,
-  `NJ_MOCK.config.consultaCpf`). Desligada, a tela simplesmente não consulta.
-- O resultado fica no cliente (`receita`: tipo, situação e data da consulta) e aparece em leitura ao lado do documento, com a
-  data da consulta na dica. Mudar o CPF, o CNPJ ou a data de nascimento apaga esse resultado até nova consulta.
-- No protótipo, os CPFs reconhecidos são fictícios: `526.374.819-20` + 22/03/1979 (regular), `382.910.476-50` + 14/07/1988
-  (Mariana, regular), `617.248.390-15` + 05/11/1990 (suspenso), `730.192.846-50` + 30/04/1996 (com nome social) e
-  `473.829.105-66` + 10/02/1955 (titular falecido).
+### CLI-27 — Consulta do CPF na Receita — **RETIRADA em 08/12/2026**
+- A consulta de CPF saiu do sistema (era paga por consulta e exigia contrato com o Serpro). O CPF é só digitado e validado (CLI-13/14).
+- A **data de nascimento (CLI-26)** continua como campo opcional do cadastro PF (útil para procurações e previdenciário),
+  mas não dispara mais consulta nenhuma.
 
 ### CLI-16 — País
 O campo País vem preenchido com "Brasil" e pode ser alterado.
@@ -256,10 +252,7 @@ Dados gerais | Documentos de identificação | Arquivos | Contratos | Processos.
 ---
 
 ## Pendências para validar
-- [ ] CPF/CNPJ devem validar os **dígitos verificadores** (além da quantidade de dígitos)? (Com a consulta na Receita, um dígito
-      errado já aparece como "não encontrado"; validar antes evitaria pagar por uma consulta inútil.)
-- [ ] Contratar a Consulta CPF do Serpro: contrato central da NextSharp (repassando o custo) ou de cada escritório? (CLI-27)
-- [ ] Tela de Configurações para ligar/desligar a consulta de CPF (CLI-27).
+- [x] CPF/CNPJ conferem os **dígitos verificadores**, só avisando (08/12/2026, CLI-13).
 - [ ] O guia visual pede "(opcional)" em todo campo opcional. Hoje só CPF/CNPJ e Nome fantasia têm a marcação
       (como no pedido). Marcar também contato e endereço?
 - [ ] Ordem das abas: o antigo tinha Processos antes de Contratos; o pedido de 03/12 tem Contratos antes. Mantive o pedido.

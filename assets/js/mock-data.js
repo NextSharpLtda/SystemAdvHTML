@@ -57,28 +57,18 @@
       { id: 3, texto: 'Contrato de honorários assinado por Transportes Vale Verde Ltda.', quando: '2026-12-01T18:22:00', lida: true }
     ],
 
-    /* Consulta de CPF ligada neste escritório? (CLI-27 — no sistema real fica em Configurações, porque tem custo) */
-    config: { consultaCpf: true },
 
-    /* Respostas FICTÍCIAS da Receita para a consulta de CNPJ e de CPF (CLI-25 a CLI-27).
-       CPF só responde se a data de nascimento bater. Nenhum dado aqui é real. */
+    /* CNPJs FICTÍCIOS de exemplo (CLI-25): respondem direto, sem ir à internet. Os demais CNPJs são consultados de verdade. */
     receita: {
       cnpj: {
-        '45123987000166': { situacao: 'Ativa', razaoSocial: 'ESCRITORIO CONTABIL PRISMA LTDA', fantasia: 'Prisma Contabilidade', simples: true,
+        '45123987000170': { situacao: 'Ativa', razaoSocial: 'ESCRITORIO CONTABIL PRISMA LTDA', fantasia: 'Prisma Contabilidade', simples: true,
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '900', complemento: 'Conj. 81', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP',
           email: 'contato@prismacontabil.com.br', telefone: '1132845500' },
-        '12456789000134': { situacao: 'Ativa', razaoSocial: 'TRANSPORTES VALE VERDE LTDA', fantasia: 'Vale Verde Log', simples: false,
+        '12456789000179': { situacao: 'Ativa', razaoSocial: 'TRANSPORTES VALE VERDE LTDA', fantasia: 'Vale Verde Log', simples: false,
           cep: '30130010', logradouro: 'Praça Sete de Setembro', numero: '45', complemento: 'Sala 1203', bairro: 'Centro', cidade: 'Belo Horizonte', uf: 'MG',
           email: 'financeiro@valeverdelog.com.br', telefone: '3132011800' },
-        '18900345000121': { situacao: 'Baixada', razaoSocial: 'MERCADO BOM PRECO LTDA', fantasia: 'Bom Preço', simples: true,
+        '18900345000167': { situacao: 'Baixada', razaoSocial: 'MERCADO BOM PRECO LTDA', fantasia: 'Bom Preço', simples: true,
           cep: '80020310', logradouro: 'Rua XV de Novembro', numero: '1200', complemento: '', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR', email: '', telefone: '' }
-      },
-      cpf: {
-        '52637481920': { nascimento: '1979-03-22', nome: 'RICARDO ALMEIDA SOUZA', situacao: 'Regular', nomeSocial: '' },
-        '38291047650': { nascimento: '1988-07-14', nome: 'MARIANA DUARTE LOPES', situacao: 'Regular', nomeSocial: '' },
-        '61724839015': { nascimento: '1990-11-05', nome: 'PATRICIA GOMES RIBEIRO', situacao: 'Suspensa', nomeSocial: '' },
-        '73019284650': { nascimento: '1996-04-30', nome: 'LUCAS HENRIQUE MORAES', situacao: 'Regular', nomeSocial: 'Luna Moraes' },
-        '47382910566': { nascimento: '1955-02-10', nome: 'ANTONIO CARLOS PEREIRA', situacao: 'Titular falecido', nomeSocial: '' }
       }
     },
 
@@ -93,7 +83,7 @@
        propósito, para mostrar a exibição em "Título Próprio" (CLI-04). */
     clientes: [
       c({ id: 1, nome: 'Felipe Willian Fabrim Andrade', criadoEm: '2026-12-02T10:28:00' }),
-      c({ id: 2, nome: 'Mariana Duarte Lopes', documento: '38291047650', dataNascimento: '1988-07-14',
+      c({ id: 2, nome: 'Mariana Duarte Lopes', documento: '38291047669', dataNascimento: '1988-07-14',
           receita: { tipo: 'cpf', situacao: 'Regular', consultadoEm: '2026-03-10T14:31:00' }, celular: '11987452310', email: 'mariana.lopes@email.com.br',
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '1578', complemento: 'Apto 52', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP',
           observacoes: 'Prefere contato por WhatsApp no fim da tarde.',
@@ -111,23 +101,23 @@
             { id: 'a7', tipo: 'arquivo', nome: 'Holerites 2025.xlsx', paiId: 'p2', tamanho: 88420, enviadoEm: '2026-04-02T09:20:00', enviadoPor: 'Dr. Rafael Monteiro' },
             { id: 'a8', tipo: 'arquivo', nome: 'Petição inicial - rascunho.docx', paiId: 'p2', tamanho: 64210, enviadoEm: '2026-04-09T18:05:00', enviadoPor: 'Dr. Rafael Monteiro' }
           ] }),
-      c({ id: 3, tipo: 'PJ', nome: 'Transportes Vale Verde Ltda.', fantasia: 'Vale Verde Log', documento: '12456789000134', telefone: '1133458821', email: 'financeiro@valeverde.com.br',
+      c({ id: 3, tipo: 'PJ', nome: 'Transportes Vale Verde Ltda.', fantasia: 'Vale Verde Log', documento: '12456789000179', telefone: '1133458821', email: 'financeiro@valeverde.com.br',
           cep: '01310100', logradouro: 'Avenida Paulista', numero: '900', complemento: 'Conj. 112', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP', criadoEm: '2026-01-22T09:10:00' }),
-      c({ id: 4, nome: 'José Roberto Nogueira', documento: '04718293566', celular: '21998127744', criadoEm: '2026-05-14T15:47:00' }),
-      c({ id: 5, tipo: 'PJ', nome: 'Padaria Estrela do Bairro ME', documento: '30872115000190', simples: true, telefone: '1932564400', status: 'inativo',
+      c({ id: 4, nome: 'José Roberto Nogueira', documento: '04718293588', celular: '21998127744', criadoEm: '2026-05-14T15:47:00' }),
+      c({ id: 5, tipo: 'PJ', nome: 'Padaria Estrela do Bairro ME', documento: '30872115000137', simples: true, telefone: '1932564400', status: 'inativo',
           observacoes: 'Encerrou as atividades em agosto/2026.', criadoEm: '2025-11-03T11:00:00' }),
       c({ id: 6, nome: 'ana beatriz cavalcanti', celular: '81991230087', email: 'ana.cavalcanti@gmail.com', criadoEm: '2026-06-01T08:55:00' }),
-      c({ id: 7, nome: 'GUILHERME IMMICH', documento: '10233345278', celular: '11978652213', status: 'inativo', criadoEm: '2025-09-19T17:30:00' }),
-      c({ id: 8, nome: 'Carla Regina Menezes', documento: '61530288409', celular: '41997215668', email: 'carla.menezes@outlook.com',
+      c({ id: 7, nome: 'GUILHERME IMMICH', documento: '10233345264', celular: '11978652213', status: 'inativo', criadoEm: '2025-09-19T17:30:00' }),
+      c({ id: 8, nome: 'Carla Regina Menezes', documento: '61530288452', celular: '41997215668', email: 'carla.menezes@outlook.com',
           cep: '80020310', logradouro: 'Rua XV de Novembro', numero: '320', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR', criadoEm: '2026-07-08T13:12:00' }),
-      c({ id: 9, tipo: 'PJ', nome: 'Construtora Horizonte Sul S/A', fantasia: 'Horizonte Sul', documento: '07335918000172', telefone: '5132271900', email: 'juridico@horizontesul.com.br', criadoEm: '2026-02-17T10:40:00' }),
-      c({ id: 10, nome: 'JOÃO PEDRO DE ALMEIDA', documento: '29384756102', celular: '31988112045', rg: 'MG-18.402.775', reservista: '310004875921', passaporte: 'FX482915',
+      c({ id: 9, tipo: 'PJ', nome: 'Construtora Horizonte Sul S/A', fantasia: 'Horizonte Sul', documento: '07335918000130', telefone: '5132271900', email: 'juridico@horizontesul.com.br', criadoEm: '2026-02-17T10:40:00' }),
+      c({ id: 10, nome: 'JOÃO PEDRO DE ALMEIDA', documento: '29384756164', celular: '31988112045', rg: 'MG-18.402.775', reservista: '310004875921', passaporte: 'FX482915',
           cep: '30130010', logradouro: 'Praça Sete de Setembro', numero: 'S/N', complemento: 'Sala 4', bairro: 'Centro', cidade: 'Belo Horizonte', uf: 'MG', criadoEm: '2026-08-25T16:03:00' }),
-      c({ id: 11, tipo: 'PJ', nome: 'Clínica Odontológica Sorriso Pleno Ltda', fantasia: 'Sorriso Pleno', documento: '21477380000155', simples: true, celular: '11954003322', email: 'contato@sorrisopleno.com.br', criadoEm: '2026-09-30T09:25:00' }),
+      c({ id: 11, tipo: 'PJ', nome: 'Clínica Odontológica Sorriso Pleno Ltda', fantasia: 'Sorriso Pleno', documento: '21477380000120', simples: true, celular: '11954003322', email: 'contato@sorrisopleno.com.br', criadoEm: '2026-09-30T09:25:00' }),
       c({ id: 12, nome: 'Fernanda Oliveira de Souza', celular: '11991827364', email: 'fe.souza@yahoo.com.br', criadoEm: '2026-10-12T14:18:00' }),
-      c({ id: 13, nome: 'Marcos Vinícius Teixeira', documento: '72819364055', telefone: '1145871230', criadoEm: '2026-10-28T11:44:00' }),
-      c({ id: 14, nome: 'Rosângela Aparecida dos Santos', documento: '84720193366', celular: '19996541122', email: 'rosangela.santos@email.com', criadoEm: '2026-11-06T15:50:00' }),
-      c({ id: 15, tipo: 'PJ', nome: 'Tech Nova Soluções em Software Eireli', documento: '33918274000108', email: 'adm@technova.com.br', criadoEm: '2026-11-29T10:05:00' })
+      c({ id: 13, nome: 'Marcos Vinícius Teixeira', documento: '72819364004', telefone: '1145871230', criadoEm: '2026-10-28T11:44:00' }),
+      c({ id: 14, nome: 'Rosângela Aparecida dos Santos', documento: '84720193307', celular: '19996541122', email: 'rosangela.santos@email.com', criadoEm: '2026-11-06T15:50:00' }),
+      c({ id: 15, tipo: 'PJ', nome: 'Tech Nova Soluções em Software Eireli', documento: '33918274000113', email: 'adm@technova.com.br', criadoEm: '2026-11-29T10:05:00' })
     ]
   };
 

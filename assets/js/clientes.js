@@ -170,26 +170,87 @@
       setTimeout(function () { resolve((NJ_MOCK.ceps || {})[d] || null); }, 900);
     });
   }
-  /* ---------- Consulta na Receita (CLI-25 a CLI-27) ----------
-     CNPJ: dados públicos (no sistema real, API gratuita de CNPJ ou Consulta CNPJ do Serpro).
-     CPF: só com a data de nascimento, pela Consulta CPF do Serpro (paga por consulta; liga/desliga por escritório).
-     No protótipo, as respostas são fictícias (NJ_MOCK.receita) e demoram ~0,9 s, como o CEP.
-     Resposta: { ok:true, dados } | { ok:false, motivo:'desligada'|'nao_encontrado'|'nao_confere'|'indisponivel' } */
-  var SITUACOES_RUINS = { cpf: ['Suspensa', 'Cancelada', 'Nula', 'Titular falecido', 'Pendente de regularização'], cnpj: ['Suspensa', 'Inapta', 'Baixada', 'Nula'] };
+  /* ---------- Consulta do CNPJ (CLI-25) ----------
+     08/12/2026: só CNPJ (a consulta de CPF foi retirada). Busca de verdade, em duas fontes gratuitas de dados públicos:
+     1º BrasilAPI; se falhar ou não achar, 2º ReceitaWS. Os CNPJs fictícios de exemplo (NJ_MOCK.receita) respondem direto.
+     Resposta: { ok:true, dados, fonte } | { ok:false, motivo:'nao_encontrado'|'indisponivel' } */
+  var SITUACOES_RUINS = { cnpj: ['Suspensa', 'Inapta', 'Baixada', 'Nula'] };
   function situacaoComProblema(tipo, situacao) { return (SITUACOES_RUINS[tipo] || []).indexOf(situacao) >= 0; }
-  function consultaCpfLigada() { var cfg = NJ.store.get('config.consultaCpf', null); return cfg === null ? !!(NJ_MOCK.config && NJ_MOCK.config.consultaCpf) : !!cfg; }
   function responder(valor) { return new Promise(function (resolve) { setTimeout(function () { resolve(valor); }, 900); }); }
+  function primeiraMaiuscula(t) { t = String(t || '').trim().toLowerCase(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+  function bonito(t) {                                  /* "AV PAULISTA" → "Av Paulista"; numerais romanos ficam em maiúsculas (Torre II, Rua XV) */
+    return t ? nomeProprio(String(t).toLowerCase()).replace(/\b(?=[ivxl]+\b)(x{0,3}(ix|iv|v?i{0,3})|x?l)\b/gi, function (m) { return m ? m.toUpperCase() : m; }) : '';
+  }
+  function comTempo(promessa, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('tempo')); }, ms);
+      promessa.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+  /* 1ª fonte: BrasilAPI (JSON com CORS) */
+  function viaBrasilApi(d) {
+    return comTempo(fetch('https://brasilapi.com.br/api/cnpj/v1/' + d), 8000).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (!j || !j.razao_social) return null;
+      var tipo = String(j.descricao_tipo_de_logradouro || '').trim(), logr = String(j.logradouro || '').trim();
+      if (tipo && logr.toUpperCase().indexOf(tipo.toUpperCase() + ' ') !== 0) logr = tipo + ' ' + logr;
+      return { situacao: primeiraMaiuscula(j.descricao_situacao_cadastral), razaoSocial: j.razao_social, fantasia: bonito(j.nome_fantasia), simples: j.opcao_pelo_simples === true,
+        cep: NJ.fmt.digitos(j.cep), logradouro: bonito(logr), numero: String(j.numero || '').trim(), complemento: bonito(j.complemento), bairro: bonito(j.bairro),
+        cidade: bonito(j.municipio), uf: String(j.uf || '').toUpperCase(), email: String(j.email || '').toLowerCase().trim(), telefone: NJ.fmt.digitos(j.ddd_telefone_1 || '') };
+    });
+  }
+  /* 2ª fonte: ReceitaWS (JSONP, não depende de CORS) */
+  var jsonpSeq = 0;
+  function viaReceitaWs(d) {
+    return comTempo(new Promise(function (resolve, reject) {
+      var nome = '__njReceitaWs' + (++jsonpSeq), sc = document.createElement('script');
+      window[nome] = function (j) { limpar(); resolve(j); };
+      function limpar() { try { delete window[nome]; } catch (e) { window[nome] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
+      sc.onerror = function () { limpar(); reject(new Error('rede')); };
+      sc.src = 'https://receitaws.com.br/v1/cnpj/' + d + '?callback=' + nome;
+      document.head.appendChild(sc);
+    }), 10000).then(function (j) {
+      if (!j || j.status === 'ERROR' || !j.nome) return null;
+      return { situacao: primeiraMaiuscula(j.situacao), razaoSocial: j.nome, fantasia: bonito(j.fantasia), simples: !!(j.simples && j.simples.optante),
+        cep: NJ.fmt.digitos(j.cep), logradouro: bonito(j.logradouro), numero: String(j.numero || '').trim(), complemento: bonito(j.complemento), bairro: bonito(j.bairro),
+        cidade: bonito(j.municipio), uf: String(j.uf || '').toUpperCase(), email: String(j.email || '').toLowerCase().trim(),
+        telefone: NJ.fmt.digitos(String(j.telefone || '').split('/')[0]) };
+    });
+  }
   function consultarCnpj(cnpj) {
     var d = NJ.fmt.digitos(cnpj), r = ((NJ_MOCK.receita || {}).cnpj || {})[d];
-    return responder(r ? { ok: true, dados: copia(r) } : { ok: false, motivo: 'nao_encontrado' });
+    if (r) return responder({ ok: true, dados: copia(r), fonte: 'exemplo' });
+    var falhou = false;
+    return viaBrasilApi(d).catch(function () { falhou = true; return null; }).then(function (dados) {
+      if (dados) return { ok: true, dados: dados, fonte: 'BrasilAPI' };
+      return viaReceitaWs(d).catch(function () { return 'erro'; }).then(function (dados2) {
+        if (dados2 && dados2 !== 'erro') return { ok: true, dados: dados2, fonte: 'ReceitaWS' };
+        return { ok: false, motivo: falhou && dados2 === 'erro' ? 'indisponivel' : 'nao_encontrado' };
+      });
+    });
   }
-  function consultarCpf(cpf, nascimento) {
-    if (!consultaCpfLigada()) return Promise.resolve({ ok: false, motivo: 'desligada' });
-    var d = NJ.fmt.digitos(cpf), r = ((NJ_MOCK.receita || {}).cpf || {})[d];
-    if (!r) return responder({ ok: false, motivo: 'nao_encontrado' });
-    if (r.nascimento !== nascimento) return responder({ ok: false, motivo: 'nao_confere' });   /* CPF + data de nascimento precisam bater */
-    var dados = copia(r); delete dados.nascimento;
-    return responder({ ok: true, dados: dados });
+
+  /* CLI-13 (08/12/2026): dígitos verificadores do CPF/CNPJ — só AVISA, nunca bloqueia */
+  function documentoValido(tipo, doc) {
+    var d = NJ.fmt.digitos(doc), n = d.split('').map(Number);
+    if (tipo === 'PJ') {
+      if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+      var w = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+      var dv = function (k, pesos) { var r = pesos.reduce(function (a, p, i) { return a + p * n[i]; }, 0) % 11; return r < 2 ? 0 : 11 - r; };
+      return dv(12, w) === n[12] && dv(13, [6].concat(w)) === n[13];
+    }
+    if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
+    var dvc = function (k) { var soma = 0; for (var i = 0; i < k; i++) soma += n[i] * (k + 1 - i); return (soma * 10) % 11 % 10; };
+    return dvc(9) === n[9] && dvc(10) === n[10];
+  }
+  /* Texto do aviso, ou '' se não há o que avisar (documento vazio/incompleto fica com a validação de quantidade) */
+  function avisoDocumento(tipo, doc) {
+    var d = NJ.fmt.digitos(doc), cheio = tipo === 'PJ' ? 14 : 11;
+    if (d.length !== cheio || documentoValido(tipo, d)) return '';
+    return (tipo === 'PJ' ? 'CNPJ' : 'CPF') + ' inválido: os dígitos verificadores não conferem. Confira os números (o cadastro pode ser salvo assim mesmo).';
   }
 
   var UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -238,7 +299,7 @@
     combina: combina, ordenar: ordenar,
     semelhantes: semelhantes, ocultarDoc: ocultarDoc, ocultarFone: ocultarFone, ocultarEmail: ocultarEmail,
     consultarCep: consultarCep, UFS: UFS, validar: validar,
-    consultarCnpj: consultarCnpj, consultarCpf: consultarCpf, consultaCpfLigada: consultaCpfLigada, situacaoComProblema: situacaoComProblema,
+    consultarCnpj: consultarCnpj, situacaoComProblema: situacaoComProblema, documentoValido: documentoValido, avisoDocumento: avisoDocumento,
     /* utilidades de arquivo ficam em arquivos.js (NJArquivos) */
   };
 })();

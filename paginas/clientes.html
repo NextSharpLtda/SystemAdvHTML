@@ -46,6 +46,13 @@
           <option value="inativo">Inativos</option>
         </select>
       </div>
+      <div class="nj-field" data-regra="CLI-03">
+        <label class="nj-label" for="f-ordem">Ordem</label>
+        <select class="nj-select" id="f-ordem" style="min-width:160px">
+          <option value="az">Nome (A a Z)</option>
+          <option value="za">Nome (Z a A)</option>
+        </select>
+      </div>
       <button class="nj-btn nj-btn--text nj-hidden" id="f-limpar" type="button" style="align-self:flex-end;height:40px" data-regra="CLI-03"><span class="material-icons">filter_alt_off</span>Limpar</button>
     </div>
 
@@ -100,7 +107,8 @@
 
     var filtros = NJ.store.get('clientes.filtros', { q: '', situacao: '', pagina: 1 });
     var $ = function (id) { return document.getElementById(id); };
-    var busca = $('f-busca'), situacao = $('f-situacao');
+    var busca = $('f-busca'), situacao = $('f-situacao'), ordem = $('f-ordem');
+    ordem.value = filtros.ordem === 'za' ? 'za' : 'az';
     busca.value = filtros.q || '';
     situacao.value = filtros.situacao || '';
 
@@ -124,6 +132,7 @@
       var filtrados = C.ordenar(todos.filter(function (c) {
         return C.combina(c, busca.value) && (!situacao.value || c.status === situacao.value);
       }));
+      if (ordem.value === 'za') filtrados.reverse();                       /* CLI-03 (08/12/2026): A a Z ou Z a A */
       var paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
       filtros.pagina = Math.min(Math.max(1, filtros.pagina || 1), paginas);
       var inicio = (filtros.pagina - 1) * POR_PAGINA;
@@ -137,7 +146,7 @@
       $('pag-proxima').disabled = $('pag-ultima').disabled = filtros.pagina >= paginas;
       $('pag-ultima').setAttribute('data-ultima', paginas);
 
-      filtros.q = busca.value; filtros.situacao = situacao.value;
+      filtros.q = busca.value; filtros.situacao = situacao.value; filtros.ordem = ordem.value;
       NJ.store.set('clientes.filtros', filtros);
     }
 
@@ -152,7 +161,7 @@
       return '<tr class="is-clickable" data-id="' + c.id + '">' +
         '<td data-label="Cliente"><span class="nj-name-line">' +
           '<span class="' + (inativo ? 'nj-cell-inactive' : 'nj-cell-main') + '">' + nome + '</span>' +
-          (inativo ? '<span class="nj-chip">Inativo</span>' : '') + '</span></td>' +
+          (inativo ? '<span class="nj-chip nj-chip--danger">Inativo</span>' : '') + '</span></td>' +
         '<td data-label="Documento">' + (doc ? doc : '<span class="nj-muted">Não informado</span>') + '</td>' +
         '<td data-label="Contato">' + contato + '</td>' +
         '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações de ' + nome + '" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
@@ -198,6 +207,7 @@
     /* Filtros (CLI-02 e CLI-03) — filtra enquanto digita */
     busca.addEventListener('input', function () { filtros.pagina = 1; desenhar(); });
     situacao.addEventListener('change', function () { filtros.pagina = 1; desenhar(); });
+    ordem.addEventListener('change', function () { filtros.pagina = 1; desenhar(); });
     $('f-busca-x').addEventListener('click', function () { busca.value = ''; filtros.pagina = 1; desenhar(); busca.focus(); });
     function limpar() { busca.value = ''; situacao.value = ''; filtros.pagina = 1; desenhar(); }
     $('f-limpar').addEventListener('click', limpar);

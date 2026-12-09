@@ -107,17 +107,28 @@
   function resultadoProjecao(lim, p) {
     var l = L(), html = '';
     if (!p.valido) return vazio('event_busy', 'Revise o período: a data final precisa ser igual ou posterior à data inicial.');
+    /* FIN-34 (08/12/2026): "A vencer" não inclui vencidos; cada card tem um (i) explicando a soma; linha "Em aberto no período" = A vencer + Vencidos */
+    var receb = fluxo === 'pagar' ? 'pago' : 'recebido', receber = fluxo === 'pagar' ? 'pagar' : 'receber', recebimentos = fluxo === 'pagar' ? 'pagamentos' : 'recebimentos';
+    var EXPLICA = {
+      realizado: 'Soma dos ' + recebimentos + ' com data dentro do período, menos os estornos feitos no período.',
+      aReceber: 'Soma do que falta ' + receber + ' nos títulos que vencem de hoje até o fim do período, mais as ocorrências previstas das recorrências que ainda não foram geradas. Não inclui os vencidos.',
+      vencidos: 'Soma do que falta ' + receber + ' nos títulos com vencimento antes de hoje, até o fim do período. Inclui os atrasados de meses anteriores.'
+    };
     var cards = [
       /* cores dos valores (pedido de 07/12/2026): verde = já entrou/saiu · azul = ainda vai acontecer · vermelho = vencido; zero fica neutro */
       ['realizado', l.recebido + ' líquido', p.totais.realizado, l.notaRecebido, 'payments', p.totais.realizado < 0 ? 'nj-text-danger' : p.totais.realizado > 0 ? 'nj-text-success' : ''],
-      ['aReceber', l.saldo, p.totais.aReceber, 'Títulos em aberto e ocorrências previstas no período.', 'schedule', p.totais.aReceber > 0 ? 'nj-text-info' : ''],
-      ['vencidos', 'Vencidos', p.totais.vencidos, 'Já vencidos, com vencimento até o fim do período.', 'warning', p.totais.vencidos > 0 ? 'nj-text-danger' : '']
+      ['aReceber', 'A vencer', p.totais.aReceber, 'Ainda não venceu: de hoje até o fim do período, com as recorrências previstas.', 'schedule', p.totais.aReceber > 0 ? 'nj-text-info' : ''],
+      ['vencidos', 'Vencidos', p.totais.vencidos, 'Já venceram e não foram ' + receb + 's, até o fim do período.', 'warning', p.totais.vencidos > 0 ? 'nj-text-danger' : '']
     ];
+    var info = function (texto) { return '<span class="material-icons nj-info-soma" tabindex="0" role="img" aria-label="' + esc(texto) + '" data-tip="' + esc(texto) + '">info_outline</span>'; };
     html += '<div class="nj-kpi-grid nj-kpi-grid--3">' + cards.map(function (c) {
       return '<button type="button" class="nj-kpi nj-kpi--botao' + (estado.selecao === c[0] ? ' is-active' : '') + '" aria-pressed="' + (estado.selecao === c[0]) + '" data-sel="' + c[0] + '">' +
-        '<div class="nj-kpi-top"><span class="nj-kpi-label">' + c[1] + '</span><span class="material-icons">' + c[4] + '</span></div>' +
+        '<div class="nj-kpi-top"><span class="nj-kpi-label">' + c[1] + ' ' + info(EXPLICA[c[0]]) + '</span><span class="material-icons">' + c[4] + '</span></div>' +
         '<div class="nj-kpi-value ' + c[5] + '">' + din(c[2]) + '</div><div class="nj-kpi-caption">' + c[3] + ' <span class="nj-fin-ver">' + (estado.selecao === c[0] ? 'Ocultar detalhes' : 'Ver detalhes') + '</span></div></button>';
     }).join('') + '</div>';
+    var emAberto = Math.round((p.totais.aReceber + p.totais.vencidos) * 100) / 100;
+    html += '<div class="nj-fin-em-aberto" data-regra="FIN-34"><span>Em aberto no período ' + info('A vencer + Vencidos: tudo o que ainda falta ' + receber + ' até o fim do período (' + din(p.totais.aReceber) + ' + ' + din(p.totais.vencidos) + ').') + '</span>' +
+      '<b class="' + (emAberto > 0 ? (p.totais.vencidos > 0 ? 'nj-text-danger' : 'nj-text-info') : '') + '">' + din(emAberto) + '</b></div>';
     if (fluxo === 'receber') html += '<p class="nj-field-help" style="margin:-8px 0 16px" data-regra="FIN-38">Valores destinados ao cliente (repasse) não entram: não são receita do escritório.</p>';
     var sel = cards.filter(function (c) { return c[0] === estado.selecao; })[0];
     if (sel) {
@@ -129,7 +140,7 @@
             return '<tr class="is-clickable" data-abrir="' + (it.tipo === 'recorrencia' ? 'recorrencia' : 'titulo') + ':' + esc(it.id) + '"><td data-label="Data">' + dt(it.data) + '</td>' +
               '<td data-label="Lançamento"><div><span class="nj-cell-main">' + esc(it.rotulo) + '</span>' + (it.previsto ? ' <span class="nj-chip" data-tip="Ocorrência de recorrência ainda não gerada">Previsto</span>' : '') + '<div class="nj-cell-sub">' + esc(it.id) + '</div></div></td>' +
               '<td data-label="Modalidade">' + (it.modalidade ? esc(it.modalidade) : '<span class="nj-muted">Sem modalidade</span>') + '</td>' +
-              '<td data-label="' + l.pessoa + '">' + esc(it.pessoa || '') + '</td><td data-label="Valor" class="nj-num' + (it.valor < 0 ? ' nj-text-danger' : '') + '">' + din(it.valor) + '</td></tr>';
+              '<td data-label="' + l.pessoa + '">' + (it.pessoa ? esc(it.pessoa) : '<span class="nj-muted">—</span>') + '</td><td data-label="Valor" class="nj-num' + (it.valor < 0 ? ' nj-text-danger' : '') + '">' + din(it.valor) + '</td></tr>';
           }).join('') + '</tbody><tfoot><tr><td colspan="4">Total</td><td class="nj-num">' + din(sel[2]) + '</td></tr></tfoot></table></div>'
           : '<div class="nj-empty" style="padding:24px"><span class="material-icons">inbox</span><p class="nj-empty-text">Nenhum lançamento neste período.</p></div>') + '</div>';
     }
@@ -160,7 +171,7 @@
       (comCaso ? (filho ? '<td data-label="" class="nj-fin-filho-marca"></td>' : celulaCaso(c)) : '') +
       '<td data-label="Conta"><div><span class="nj-cell-main">' + esc(descricaoSemCaso(c)) + '</span><div class="nj-cell-sub">' + esc(c.id) + ' · ' + dt(c.criadaEm) +
         (c.recorrenciaId ? ' · recorrente' : '') + (c.tipoValor === 'terceiros' ? ' · valor de terceiros' : '') + '</div></div></td>' +
-      '<td data-label="' + l.pessoa + '">' + esc(c.pessoa) + '</td>' +
+      '<td data-label="' + l.pessoa + '">' + (c.pessoa ? esc(c.pessoa) : '<span class="nj-muted">—</span>') + '</td>' +
       '<td data-label="Títulos">' + Q.titulosDa(c).length + '</td>' +
       '<td data-label="Total ativo" class="nj-num">' + din(Q.totalAtivo(c)) + '</td>' +
       '<td data-label="' + l.recebido + '" class="nj-num">' + din(Q.recebidoConta(c)) + '</td>' +
@@ -190,7 +201,11 @@
       '<td data-label="Situação">' + U.chip(sit) + '</td>' +
       '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn" type="button" data-grupo-alternar="' + esc(g.chave) + '" aria-label="' + (aberto ? 'Fechar' : 'Abrir') + ' as contas do caso" data-tip="' + (aberto ? 'Fechar' : 'Ver as contas') + '">' +
         '<span class="material-icons">' + (aberto ? 'unfold_less' : 'unfold_more') + '</span></button></td></tr>';
-    if (aberto) html += g.contas.map(function (c) { return linhaConta(c, l, true); }).join('');
+    if (aberto) {
+      html += g.contas.map(function (c, i) { return linhaConta(c, l, true).replace('nj-fin-filho', 'nj-fin-filho' + (i === g.contas.length - 1 ? ' nj-fin-filho--ultimo' : '')); }).join('');
+      /* Respiro depois da última conta: separa o fim do caso do próximo lançamento */
+      html += '<tr class="nj-fin-grupo-fim" aria-hidden="true"><td colspan="9"></td></tr>';
+    }
     return html;
   }
   function desenharContas() {
@@ -230,7 +245,7 @@
         return '<tr class="is-clickable' + (t.cancelado ? ' is-muted' : '') + '" data-abrir="titulo:' + esc(t.id) + '">' +
           '<td data-label="Título"><div><span class="nj-cell-main">' + (n > 1 ? 'Parcela ' + t.numero + '/' + n : 'Única') + '</span><div class="nj-cell-sub">' + esc(t.id) + '</div></div></td>' +
           (comCaso ? celulaCaso(c) : '') +
-          '<td data-label="Conta"><div><span>' + esc(descricaoSemCaso(c)) + '</span><div class="nj-cell-sub">' + esc(c.pessoa) + ' · ' + esc(c.id) + '</div></div></td>' +
+          '<td data-label="Conta"><div><span>' + esc(descricaoSemCaso(c)) + '</span><div class="nj-cell-sub">' + (c.pessoa ? esc(c.pessoa) + ' · ' : '') + esc(c.id) + '</div></div></td>' +
           '<td data-label="Vencimento"' + (sit === 'Vencido' ? ' class="nj-text-danger"' : '') + '>' + dt(t.vencimento) + '</td>' +
           '<td data-label="Valor" class="nj-num"><b>' + din(t.valor) + '</b></td>' +
           '<td data-label="' + l.recebido + '" class="nj-num">' + din(Q.recebido(t)) + '</td>' +
@@ -264,7 +279,7 @@
         var prox = Q.proximasOcorrencias(r)[0], enc = Q.situacaoRecorrencia(r) === 'Encerrada';
         return '<tr class="is-clickable' + (enc ? ' is-muted' : '') + '" data-abrir="recorrencia:' + esc(r.id) + '">' +
           '<td data-label="Recorrência"><div><span class="nj-cell-main">' + esc(r.descricao) + '</span><div class="nj-cell-sub">' + esc(r.id) + (r.modalidade ? ' · ' + esc(r.modalidade) : '') + '</div></div></td>' +
-          '<td data-label="' + l.pessoa + '">' + esc(r.pessoa) + '</td><td data-label="Periodicidade">' + esc(r.periodicidade) + '</td>' +
+          '<td data-label="' + l.pessoa + '">' + (r.pessoa ? esc(r.pessoa) : '<span class="nj-muted">—</span>') + '</td><td data-label="Periodicidade">' + esc(r.periodicidade) + '</td>' +
           '<td data-label="Primeiro vencimento">' + dt(r.primeiroVencimento) + '</td><td data-label="Próxima ocorrência">' + (prox ? dt(prox.venc) : '—') + '</td>' +
           '<td data-label="Valor padrão" class="nj-num"><b>' + din(r.valor) + '</b></td><td data-label="Situação">' + U.chipRecorrencia(r) + '</td>' +
           '<td data-label="" class="nj-col-actions">' + acoesBtn('data-menu-rec="' + esc(r.id) + '"', 'Ações da recorrência') + '</td></tr>';

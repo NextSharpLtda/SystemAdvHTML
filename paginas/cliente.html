@@ -83,7 +83,7 @@
     var aba = params.get('aba') || 'dados';
     var pastaAtual = null;          /* aba Arquivos: null = raiz */
     var ultimoCep = '';
-    var ultimaConsulta = '', diferencasReceita = [];   /* consulta na Receita (CLI-25 a CLI-27) */
+    var ultimaConsulta = '', diferencasReceita = [];   /* consulta do CNPJ na Receita (CLI-25) */
     var vindosReceita = {};                              /* campos preenchidos pela última consulta (e ainda não mexidos) */
     var timerDup = null;
 
@@ -114,12 +114,13 @@
       var pj = r.tipo === 'PJ';
       /* Ordem pensada para a consulta na Receita (CLI-25 a CLI-27): primeiro o que dispara a busca
          (tipo → CPF/CNPJ → data de nascimento), depois o que ela preenche (nome, endereço, contato). */
-      var status = { id: 'status', rotulo: 'Status', tipo: 'select', opcoes: [['ativo', 'Ativo'], ['inativo', 'Inativo']], ler: function (v) { return v === 'ativo' ? 'Ativo' : 'Inativo'; }, regra: 'CLI-07' };
+      var status = { id: 'status', rotulo: 'Status', tipo: 'select', opcoes: [['ativo', 'Ativo'], ['inativo', 'Inativo']], ler: function (v) { return v === 'ativo' ? 'Ativo' : 'Inativo'; },
+        lerHtml: function (v) { return v === 'ativo' ? '<span class="nj-chip nj-chip--success">Ativo</span>' : '<span class="nj-chip nj-chip--danger">Inativo</span>'; }, regra: 'CLI-07' };
       var lista = [
         { secao: 'Identificação' },
         { id: 'tipo', rotulo: 'Tipo de pessoa', tipo: 'select', opcoes: [['PF', 'Pessoa Física'], ['PJ', 'Pessoa Jurídica']], ler: C.tipoRotulo, regra: 'CLI-12' },
         { id: 'documento', rotulo: pj ? 'CNPJ' : 'CPF', opcional: true, mascara: pj ? 'cnpj' : 'cpf', placeholder: pj ? '00.000.000/0000-00' : '000.000.000-00',
-          ler: function () { return C.documentoFmt(r); }, regra: 'CLI-13 CLI-14 ' + (pj ? 'CLI-25' : 'CLI-27') }
+          ler: function () { return C.documentoFmt(r); }, regra: 'CLI-13 CLI-14 ' + (pj ? 'CLI-25' : 'CLI-14') }
       ];
       if (!pj) lista.push({ id: 'dataNascimento', rotulo: 'Data de nascimento', opcional: true, inputType: 'date', attrs: ' max="' + C.agoraISO().slice(0, 10) + '" min="1900-01-01"', ler: NJ.fmt.data, regra: 'CLI-26' });
       else lista.push(status);
@@ -177,7 +178,7 @@
       var foto = c.foto ? '<img src="' + esc(c.foto) + '" alt="Foto de ' + esc(nome) + '">' : '<span class="material-icons">' + icone + '</span>';
 
       var meta = modo === 'leitura'
-        ? '<div class="nj-record-meta"><span class="nj-chip">' + (cliente.status === 'ativo' ? 'Ativo' : 'Inativo') + '</span><span class="nj-chip">' + C.tipoRotulo(cliente.tipo) + '</span></div>'
+        ? '<div class="nj-record-meta"><span class="nj-chip nj-chip--' + (cliente.status === 'ativo' ? 'success">Ativo' : 'danger">Inativo') + '</span><span class="nj-chip">' + C.tipoRotulo(cliente.tipo) + '</span></div>'
         : '<p class="nj-page-subtitle">' + (novo ? 'Preencha os dados e salve para cadastrar o cliente.' : 'Altere os dados e salve para concluir.') + '</p>';
 
       var acoes = modo === 'leitura'
@@ -302,6 +303,7 @@
       return '<div class="nj-field' + classeSpan(f) + (erro ? ' has-error' : '') + '" data-field="' + f.id + '"' + attrRegra(f) + '>' + rotulo + ctrl +
         '<span class="nj-field-error' + (erro ? '' : ' nj-hidden') + '">' + (erro || '') + '</span>' +
         (f.statusId ? '<span class="nj-field-help" id="' + f.statusId + '">' + f.ajuda + '</span>' : '') +
+        (f.id === 'documento' ? '<span class="nj-field-warn' + (C.avisoDocumento(rascunho.tipo, rascunho.documento) ? '' : ' nj-hidden') + '" id="doc-aviso" data-regra="CLI-13">' + esc(C.avisoDocumento(rascunho.tipo, rascunho.documento)) + '</span>' : '') +
         '</div>';
     }
 
@@ -332,7 +334,7 @@
           var pos = el.selectionStart; el.value = el.value.toUpperCase(); el.setSelectionRange(pos, pos);
           rascunho[id] = el.value;
         } else rascunho[id] = el.value;
-        if (id === 'dataNascimento') documentoMudou();
+        
       }
       limparErro(id);
       if (novo && ['nome', 'documento', 'celular', 'telefone', 'email'].indexOf(id) >= 0) {
@@ -348,27 +350,29 @@
       if (e.target.closest('[data-usar-receita]')) usarDadosReceita();
     });
 
-    /* CLI-12: trocar o tipo de pessoa limpa o documento e os campos só de PJ */
+    /* CLI-12: trocar o tipo de pessoa limpa os campos só do outro tipo. 08/12/2026: o DOCUMENTO PERMANECE
+       (só muda o rótulo e a máscara do campo; se a quantidade de dígitos não servir, a validação avisa ao salvar) */
     function trocarTipo() {
-      rascunho.documento = ''; rascunho.receita = null; ultimaConsulta = ''; diferencasReceita = [];
+      rascunho.receita = null; ultimaConsulta = ''; diferencasReceita = [];
       if (rascunho.tipo !== 'PJ') { rascunho.fantasia = ''; rascunho.simples = false; }
       else { rascunho.dataNascimento = ''; camposDocumentos().forEach(function (f) { rascunho[f.id] = ''; delete erros[f.id]; }); }
       delete erros.documento; delete erros.nome;
       desenharDados(); desenharTopo(); desenharAbas();
       var d = $('c-documento'); if (d) d.focus();
+      documentoMudou();
     }
 
-    /* ---------------- Consulta na Receita (CLI-25 a CLI-27) ----------------
-       CNPJ completo → busca e preenche os dados da empresa. CPF + data de nascimento → confirma situação e nome.
+    /* ---------------- Consulta do CNPJ na Receita (CLI-25) ----------------
+       CNPJ completo → busca e preenche os dados da empresa (BrasilAPI, depois ReceitaWS). Consulta de CPF retirada em 08/12/2026.
        Só preenche campos vazios; o que já foi digitado e diverge vira sugestão. Nunca bloqueia o cadastro. */
     function chaveConsulta(r) {
       var d = NJ.fmt.digitos(r.documento);
       if (r.tipo === 'PJ') return d.length === 14 ? 'cnpj:' + d : '';
-      return d.length === 11 && /^\d{4}-\d{2}-\d{2}$/.test(r.dataNascimento || '') && r.dataNascimento >= '1900-01-01' ? 'cpf:' + d + ':' + r.dataNascimento : '';
+      return '';                                              /* 08/12/2026: consulta de CPF retirada */
     }
     function ajudaReceita(r) {
       if (r.tipo === 'PJ') return 'Com o CNPJ completo, os dados da empresa vêm da Receita.';
-      return C.consultaCpfLigada() ? 'Com CPF e data de nascimento, o nome é confirmado na Receita.' : '';
+      return '';
     }
     function chipReceita(rec) {
       var ruim = C.situacaoComProblema(rec.tipo, rec.situacao);
@@ -389,14 +393,19 @@
     }
     function avisoReceita(html) { if (!MOSTRAR_MENSAGENS) return; var a = $('receita-aviso'); if (a) a.innerHTML = html || ''; }
     /* Documento ou data mudou: a consulta anterior deixa de valer e, se completo, consulta de novo */
+    function atualizarAvisoDocumento() {
+      var a = $('doc-aviso'); if (!a) return;
+      var t = C.avisoDocumento(rascunho.tipo, rascunho.documento);
+      a.textContent = t; a.classList.toggle('nj-hidden', !t);
+    }
     function documentoMudou() {
+      atualizarAvisoDocumento();
       var chave = chaveConsulta(rascunho);
       if (rascunho.receita && chave !== ultimaConsulta) { rascunho.receita = null; }
       if (!chave) {
         diferencasReceita = []; avisoReceita('');
         var d = NJ.fmt.digitos(rascunho.documento);
-        if (rascunho.tipo !== 'PJ' && d.length === 11 && C.consultaCpfLigada() && !rascunho.dataNascimento) statusReceita('Informe a data de nascimento para confirmar o CPF na Receita.');
-        else statusReceita();
+        statusReceita();
         return;
       }
       if (chave !== ultimaConsulta) consultarReceita(false);
@@ -420,21 +429,17 @@
         if (manual) {
           if (pj) { erros.documento = 'O CNPJ deve conter exatamente 14 dígitos.'; desenharErroCampo('documento'); }
           else if (NJ.fmt.digitos(rascunho.documento).length !== 11) { erros.documento = 'O CPF deve conter exatamente 11 dígitos.'; desenharErroCampo('documento'); }
-          else statusReceita('Informe a data de nascimento para confirmar o CPF na Receita.', 'erro');
         }
         return;
       }
       ultimaConsulta = chave; diferencasReceita = []; avisoReceita('');
       statusReceita('Consultando na Receita...', 'carregando');
-      var p = pj ? C.consultarCnpj(rascunho.documento) : C.consultarCpf(rascunho.documento, rascunho.dataNascimento);
+      var p = C.consultarCnpj(rascunho.documento);
       p.then(function (resp) {
         if (modo !== 'edicao' || chaveConsulta(rascunho) !== chave) return;   /* mudou no meio da consulta */
         if (!resp.ok) {
-          if (resp.motivo === 'desligada') { ultimaConsulta = ''; statusReceita(manual ? 'A consulta de CPF está desligada neste escritório.' : null); return; }
-          if (resp.motivo === 'nao_confere') { statusReceita('CPF e data de nascimento não conferem com a Receita. Confira os dois; o cadastro pode ser salvo assim mesmo.', 'erro'); return; }
-          /* PROTÓTIPO: só os documentos fictícios de NJ_MOCK.receita respondem. No sistema real esta mensagem fica só com a 1ª frase. */
-          statusReceita((pj ? 'CNPJ' : 'CPF') + ' não encontrado na Receita. Preencha os dados manualmente.<br><b>Protótipo:</b> a consulta é simulada e só reconhece os ' +
-            (pj ? 'CNPJs' : 'CPFs') + ' de exemplo (lista em clientes.md, ' + (pj ? 'CLI-25' : 'CLI-27') + '). Documentos reais não são consultados.', 'erro');
+          if (resp.motivo === 'indisponivel') { ultimaConsulta = ''; statusReceita('Consulta do CNPJ indisponível agora. Preencha os dados manualmente.', 'erro'); return; }
+          statusReceita('CNPJ não encontrado na Receita. Preencha os dados manualmente.', 'erro');
           return;
         }
         var d = resp.dados, novos = pj ? { nome: C.nomeProprio(d.razaoSocial), fantasia: d.fantasia, simples: d.simples, cep: d.cep, logradouro: d.logradouro, numero: d.numero,
@@ -523,7 +528,7 @@
           var c = a.cliente;
           var dados = [C.ocultarDoc(c), C.ocultarFone(c), C.ocultarEmail(c)].filter(Boolean).join(' · ');
           return '<li><span class="nj-dup-name">' + esc(C.nomeProprio(c.nome)) + '</span>' +
-            (c.status !== 'ativo' ? '<span class="nj-chip">Inativo</span>' : '') +
+            (c.status !== 'ativo' ? '<span class="nj-chip nj-chip--danger">Inativo</span>' : '') +
             '<span class="nj-dup-why">' + a.motivos.join(', ') + (dados ? ' · ' + esc(dados) : '') + '</span>' +
             '<a href="cliente.html?id=' + c.id + '" target="_blank" rel="noopener">Abrir cadastro</a></li>';
         }).join('') + '</ul></div></div>';
@@ -544,6 +549,8 @@
         var el = $('c-' + campoErro); if (el) el.focus();
         return;
       }
+      var avisoDoc = C.avisoDocumento(rascunho.tipo, rascunho.documento);
+      if (avisoDoc) NJ.toast(avisoDoc.split(':')[0] + ': salvo assim mesmo. Confira os números quando puder.', 'warning');
       var b = $('btn-salvar');
       b.classList.add('is-loading'); b.innerHTML = 'Salvando...';
       $('btn-cancelar').disabled = true;

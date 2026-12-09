@@ -800,6 +800,11 @@ html.is-area .nj-topbar > .nj-icon-btn, html.is-area .nj-topbar > .nj-toggle-btn
   color: var(--nj-text-secondary); font-size: 13px; cursor: pointer; user-select: none; outline-offset: -2px;
 }
 .nj-aba:hover { background: var(--nj-hover); color: var(--nj-text); }
+/* GER-07: arrastar abas para reordenar */
+.nj-aba.is-arrastando { z-index: 2; cursor: grabbing; background: var(--nj-canvas); border-color: var(--nj-border); box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+.nj-abas.is-arrastando .nj-aba:not(.is-arrastando) { transition: none; }
+html.nj-arrastando-aba, html.nj-arrastando-aba * { cursor: grabbing !important; }
+html.nj-arrastando-aba .nj-frame { pointer-events: none; }
 .nj-aba.is-ativa { background: var(--nj-canvas); border-color: var(--nj-border); color: var(--nj-text); font-weight: 500; height: 39px; }
 .nj-aba.is-ativa::before { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 0 0 2px 2px; background: var(--nj-primary); }
 .nj-aba > .material-icons { font-size: 18px; }
@@ -1036,8 +1041,17 @@ button.nj-linha:hover { background: var(--nj-hover); }
 .nj-table tbody tr.nj-fin-grupo-linha:hover td { background: var(--nj-hover); }
 .nj-fin-grupo-caso { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nj-fin-seta { font-size: 20px; color: var(--nj-text-secondary); }
-.nj-table tbody tr.nj-fin-filho td { border-top-style: dashed; }
-.nj-table tbody tr.nj-fin-filho td:first-child { box-shadow: inset 3px 0 0 var(--nj-border); }
+.nj-table tbody tr.nj-fin-filho td { border-top-style: dashed; background: var(--nj-surface); }
+.nj-table tbody tr.nj-fin-filho:hover td { background: var(--nj-hover); }
+/* Caso aberto: cabeçalho destacado e uma barra laranja que acompanha as contas até a última */
+.nj-table tbody tr.nj-fin-grupo-linha.is-aberto td { background: var(--nj-active-bg); }
+.nj-table tbody tr.nj-fin-grupo-linha.is-aberto td:first-child,
+.nj-table tbody tr.nj-fin-filho td:first-child { box-shadow: inset 3px 0 0 var(--nj-primary); }
+.nj-table tbody tr.nj-fin-filho td:nth-child(2) { padding-left: 28px; }
+.nj-table tbody tr.nj-fin-filho--ultimo td { border-bottom: 2px solid var(--nj-primary); }
+.nj-table tbody tr.nj-fin-grupo-fim td { height: 14px; padding: 0; border: 0; background: transparent; }
+.nj-table tbody tr.nj-fin-grupo-fim:hover td { background: transparent; }
+.nj-table tbody tr.nj-fin-grupo-fim + tr td { border-top: 1px solid var(--nj-border); }
 .nj-fin-filho-marca { width: 1%; }
 
 /* Projeção: indicadores clicáveis e barra de período */
@@ -1084,3 +1098,23 @@ button.nj-linha:hover { background: var(--nj-hover); }
 .nj-desp-lista li:last-child { border-bottom: 0; }
 .nj-desp-lista li.is-total { font-weight: 600; background: var(--nj-surface-2, transparent); }
 .nj-desp-sub { font-size: 12px; color: var(--nj-text-secondary); margin-top: 2px; }
+
+/* FIN-34: (i) que explica a soma dos cards da projeção e linha "Em aberto no período" */
+.nj-info-soma { font-size: 15px !important; vertical-align: -3px; color: var(--nj-text-secondary); cursor: help; margin-left: 2px; }
+.nj-info-soma:hover, .nj-info-soma:focus { color: var(--nj-info); outline: none; }
+.nj-fin-em-aberto { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: -4px 0 16px; padding: 10px 16px;
+  border: 1px dashed var(--nj-border); border-radius: 8px; font-size: 13px; color: var(--nj-text-secondary); }
+.nj-fin-em-aberto b { font-size: 15px; color: var(--nj-text); }
+.nj-fin-em-aberto b.nj-text-danger { color: var(--nj-danger); } .nj-fin-em-aberto b.nj-text-info { color: var(--nj-info); }
+
+/* Campo obrigatório marcado com asterisco (FIN-15) */
+.nj-label-req { color: var(--nj-danger); font-weight: 600; }
+
+/* CON-30 (08/12/2026): cliente inativo aparece no seletor do caso, sem poder ser escolhido */
+.nj-combo-inativo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-size: 14px; color: var(--nj-text-secondary); border-top: 1px dashed var(--nj-border); }
+.nj-combo-inativo small { display: block; font-size: 12px; }
+.nj-combo-inativo .nj-btn { flex: none; height: auto; padding: 4px 6px; }
+.nj-multi-todos { border-bottom: 1px solid var(--nj-border); }
+
+/* CLI-13: aviso (âmbar) que não bloqueia, ex.: dígito verificador do CPF/CNPJ */
+.nj-field-warn { font-size: 12px; color: var(--nj-warning-solid); }

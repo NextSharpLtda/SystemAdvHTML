@@ -49,12 +49,13 @@
   };
 
   /* CON-04: responsáveis = usuários com perfil Administrador ou Advogado */
-  /* CON-40: quem pode ser responsável = advogados da equipe (no banco: usuários com perfil Administrador ou Advogado) */
+  /* CON-40 (08/12/2026): quem pode ser responsável = TODOS os usuários do escritório (qualquer perfil) */
   function responsaveis() {
-    var eq = (window.NJ_MOCK && NJ_MOCK.equipe) || [];
-    if (eq.length) return eq.map(function (p) { return p.nome; });
+    var nomes = [], add = function (n) { if (n && nomes.indexOf(n) < 0) nomes.push(n); };
+    ((window.NJ_MOCK && NJ_MOCK.equipe) || []).forEach(function (p) { add(p.nome); });
     var u = (window.NJ_MOCK && NJ_MOCK.usuarios) || {};
-    return ['administrador', 'advogado'].map(function (p) { return u[p] && u[p].nome; }).filter(Boolean);
+    Object.keys(u).forEach(function (k) { add(u[k] && u[k].nome); });
+    return nomes;
   }
   function nomesResponsaveis(k) { return (k && k.responsaveis || []).join(', '); }
   /* CON-41: prioridade do caso */
@@ -194,7 +195,7 @@
     qtd = Number(qtd);
     if (!(total > 0) || !(qtd >= 1 && qtd <= 60) || !primeiro) return [];
     var tc = centavos(total), base = Math.floor(tc / qtd), resto = tc - base * qtd, out = [];
-    for (var i = 0; i < qtd; i++) out.push({ numero: i + 1, valor: (base + (i === qtd - 1 ? resto : 0)) / 100, vencimento: somaMeses(primeiro, i), recebedor: recebedor || 'escritorio' });
+    for (var i = 0; i < qtd; i++) out.push({ numero: i + 1, valor: (base + (i === 0 ? resto : 0)) / 100, vencimento: somaMeses(primeiro, i), recebedor: recebedor || 'escritorio' });
     return out;
   }
   function somaParcelas(parcelas) { return (parcelas || []).reduce(function (s, p) { return s + centavos(p.valor); }, 0) / 100; }
@@ -210,8 +211,9 @@
     }
     return out;
   }
-  /* Parcelas que o grupo vai mandar (recorrente: 12 por vez — CON-08) */
-  function parcelasDoGrupo(g, gid) { return g.forma === 'recorrente' ? parcelasRecorrentes(g.rec, 12, meta(gid).recebedor) : (g.parcelas || []); }
+  /* Parcelas que o grupo vai mandar. Recorrente: nenhuma — o caso só manda os dados da recorrência e o Financeiro
+     decide e gera as cobranças (CON-08, 08/12/2026). parcelasRecorrentes() fica só por compatibilidade, sem uso nas telas. */
+  function parcelasDoGrupo(g, gid) { return g.forma === 'recorrente' ? [] : (g.parcelas || []); }
   /* Gera de novo a tabela a partir de total / forma / qtd / 1º vencimento.
      CON-28: parcelas com valor digitado à mão (fixa) mantêm o valor; o resto é redividido. */
   function regenerar(g, gid) {
@@ -226,13 +228,13 @@
     });
     redistribuir(g);
   }
-  /* CON-28: divide o que falta (total − parcelas fixas) entre as parcelas automáticas; a última absorve os centavos */
+  /* CON-28: divide o que falta (total − parcelas fixas) entre as parcelas automáticas; a PRIMEIRA absorve os centavos (08/12/2026) */
   function redistribuir(g) {
     var livres = (g.parcelas || []).filter(function (x) { return !x.fixa; });
     if (!livres.length) return;
     var fixas = g.parcelas.filter(function (x) { return x.fixa; }).reduce(function (s, x) { return s + centavos(x.valor); }, 0);
     var resto = Math.max(0, centavos(g.total) - fixas), n = livres.length, base = Math.floor(resto / n);
-    livres.forEach(function (x, i) { x.valor = (base + (i === n - 1 ? resto - base * n : 0)) / 100; });
+    livres.forEach(function (x, i) { x.valor = (base + (i === 0 ? resto - base * n : 0)) / 100; });
   }
   /* CON-27: valor total da ação = base do êxito, da sucumbência em % e do valor do cliente */
   function valorAcao(k) { return normalizar(k).cobranca.valorAcao || null; }
@@ -280,7 +282,7 @@
       if (!(r.dia >= 1 && r.dia <= 31)) f.push('Falta informar o dia de vencimento');
       if (!r.inicio) f.push('Falta informar o início da cobrança');
       if (r.inicio && r.fim && r.fim < r.inicio) f.push('O fim da cobrança é antes do início');
-      if (!f.length && !parcelasRecorrentes(r, 1).length) f.push('O período não tem nenhum vencimento');
+      /* se o período não tiver vencimento, quem responde é o Financeiro ao receber a solicitação */
       return f;
     }
     if (!(g.total > 0)) f.push(gid === 'exito' ? 'Falta informar o valor do êxito' : gid === 'contratual' ? 'Falta informar o valor fixo' : 'Falta informar o valor');
@@ -301,7 +303,7 @@
   /* CON-23: o que impede o envio */
   function bloqueioEnvio(k, gid, gEd) {
     if (encerrado(k)) return 'Caso ' + (SITUACOES[k.situacao] || {}).rotulo.toLowerCase() + ': não envia nada ao financeiro.';
-    if (!k.assinado) return 'Registre o contrato (anexe o assinado ou confirme a contratação) antes de enviar ao financeiro.';
+    /* 08/12/2026: enviar ao financeiro NÃO exige contrato registrado (CON-23) */
     var f = faltasGrupo(k, gid, gEd); if (f.length) return f[0] + '.';
     return '';
   }
