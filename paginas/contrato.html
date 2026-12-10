@@ -981,6 +981,7 @@
     /* ---------------- Aba Financeiro (CON-29) ----------------
        Só aparece depois do primeiro envio e só para quem tem acesso ao Financeiro. */
     var filtroFin = params.get('lanc') || 'todos';
+    var paineisAbertos = {};   /* painéis de lançamento abertos na aba Financeiro (continuam abertos ao redesenhar) */
     function podeFinanceiro() { return NJ.pode('financeiro'); }
     function abaFinanceiroVisivel() { return !novo && podeFinanceiro(); }      /* PRÉVIA: sempre disponível (lança direto no caso) */
     function enviados() { return K.GRUPOS.filter(function (m) { return !!K.grupo(contrato, m.id).envio; }); }
@@ -1025,11 +1026,16 @@
           var acoes = '<button class="nj-btn nj-btn--text" type="button" data-caso-detalhe="' + (rec ? 'recorrencia' : 'conta') + ':' + esc(id) + '"><span class="material-icons">visibility</span>Detalhes</button>' +
             (pode && !rec && !cancelada && !terceiros ? '<button class="nj-btn nj-btn--text" type="button" data-caso-addtit="' + esc(id) + '"><span class="material-icons">add</span>Adicionar parcela</button>' +
               '<button class="nj-btn nj-btn--text nj-btn--danger" type="button" data-caso-cancelar="' + esc(id) + '"><span class="material-icons">block</span>Cancelar conta</button>' : '');
-          html += '<section class="nj-fin-grupo' + (cancelada ? ' is-muted' : '') + '"><div class="nj-fin-grupo-cab"><div>' + FU.chipNatureza(natureza, grupo) + ' <b style="margin-left:6px">' + esc(titulo !== natureza ? titulo : '') + '</b>' +
-              '<div class="nj-field-help" style="margin-top:4px">' + meta + '</div></div>' +
-              (terceiros ? '<span class="nj-chip" data-tip="Entrada e repasse em Financeiro › Valores de clientes.">Valor de terceiros</span>' : '') +
-              (cancelada ? '<span class="nj-chip">Cancelada</span>' : '') + '<div class="nj-row" style="gap:4px">' + acoes + '</div></div>' +
-            FU.resumoHtml(cb.titulos) + '<div data-regra="CON-25">' + FU.tabela(cb.titulos, { semNatureza: true }) + '</div></section>';
+          /* 09/12/2026: cada lançamento é um painel expansível; o cabeçalho resume, as parcelas ficam dentro */
+          var chave = (rec ? 'rec:' : 'conta:') + id;
+          html += '<details class="nj-fin-painel' + (cancelada ? ' is-muted' : '') + '" data-fin-painel="' + esc(chave) + '"' + (paineisAbertos[chave] ? ' open' : '') + '>' +
+            '<summary><div class="nj-fin-painel-tit">' + FU.chipNatureza(natureza, grupo) + (titulo !== natureza ? ' <b>' + esc(titulo) + '</b>' : '') +
+                (terceiros ? ' <span class="nj-chip" data-tip="Entrada e repasse em Financeiro › Valores de clientes.">Valor de terceiros</span>' : '') +
+                (cancelada ? ' <span class="nj-chip">Cancelada</span>' : '') +
+                '<div class="nj-field-help" style="margin-top:4px">' + meta + '</div></div>' +
+              '<div class="nj-fin-painel-res">' + FU.resumoHtml(cb.titulos) + '</div></summary>' +
+            '<div class="nj-fin-painel-corpo"><div class="nj-row nj-fin-painel-acoes">' + acoes + '</div>' +
+              '<div data-regra="CON-25">' + FU.tabela(cb.titulos, { semNatureza: true }) + '</div></div></details>';
         });
       }
       painel.innerHTML = html;
@@ -1046,6 +1052,7 @@
       recarregar(); K.registrar(contrato, 'Financeiro · ' + texto);
       if (gravar(contrato)) desenharTudo();
     });
+    pf.addEventListener('toggle', function (e) { var d = e.target; if (d.matches && d.matches('[data-fin-painel]')) paineisAbertos[d.getAttribute('data-fin-painel')] = d.open; }, true);
     pf.addEventListener('click', function (e) {
       var f = e.target.closest('[data-fin-filtro]');
       if (f) {
