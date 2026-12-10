@@ -778,6 +778,20 @@ button.nj-photo:hover { box-shadow: 0 0 0 3px var(--nj-active-bg); }
   border-radius: 9px; background: var(--nj-danger-solid); color: #fff; font-size: 10px; font-weight: 700; }
 .nj-fin-kpis .nj-kpi-value small { font-size: 12px; font-weight: 500; color: var(--nj-text-secondary); }
 .nj-fin-grupo { padding: 16px 0 20px; border-top: 1px solid var(--nj-border); }
+/* Lançamentos do caso como painéis expansíveis (09/12/2026) */
+.nj-fin-painel { border: 1px solid var(--nj-border); border-radius: var(--nj-radius-card, 12px); background: var(--nj-surface); margin-top: 12px; }
+.nj-fin-painel > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 16px; cursor: pointer; list-style: none; border-radius: inherit; }
+.nj-fin-painel > summary::-webkit-details-marker { display: none; }
+.nj-fin-painel > summary:hover { background: var(--nj-hover); }
+.nj-fin-painel > summary::after { content: "expand_more"; font-family: 'Material Icons'; font-size: 24px; line-height: 1; color: var(--nj-text-secondary); width: 1em; overflow: hidden; transition: transform .15s; }
+.nj-fin-painel[open] > summary::after { transform: rotate(180deg); }
+.nj-fin-painel[open] > summary { border-bottom: 1px solid var(--nj-border); border-radius: 12px 12px 0 0; }
+.nj-fin-painel-tit { flex: 1 1 320px; min-width: 0; }
+.nj-fin-painel-tit b { margin-left: 6px; }
+.nj-fin-painel-res .nj-money-summary { margin: 0; }
+.nj-fin-painel-corpo { padding: 8px 16px 16px; }
+.nj-fin-painel-acoes { justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
+.nj-fin-painel.is-muted > summary { opacity: .7; }
 .nj-fin-grupo-cab { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; margin-bottom: 8px; }
 .nj-fin-grupo-cab > div:first-child { margin-right: auto; }
 
@@ -1158,3 +1172,13 @@ button.nj-linha:hover { background: var(--nj-hover); }
 .nj-vc-item.is-danger { background: var(--nj-danger-bg); border-color: var(--nj-danger); }
 .nj-vc-mais { font-size: 11px; color: var(--nj-text-secondary); padding-left: 6px; }
 @media (max-width: 719.98px) { .nj-vc-dia { min-height: 64px; } .nj-vc-item b { display: none; } }
+
+/* Gaveta do dia em Valores de clientes (09/12/2026) */
+.nj-vc-cards { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.nj-vc-card { border: 1px solid var(--nj-border); border-radius: var(--nj-radius-control); padding: 12px 14px; background: var(--nj-surface); }
+.nj-vc-card-cab { display: flex; justify-content: space-between; gap: 12px; }
+.nj-vc-card-valor { font-size: 16px; display: block; margin-bottom: 4px; }
+.nj-vc-card-linhas { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin-top: 10px; font-size: 13px; }
+.nj-vc-card-linhas > span { color: var(--nj-text-secondary); }
+.nj-vc-card-linhas > b { font-weight: 500; }
+.nj-vc-card-acoes { margin-top: 12px; gap: 6px; align-items: center; }

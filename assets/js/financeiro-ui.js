@@ -868,9 +868,14 @@
       '<b>Valor do cliente: só visualização.</b> Para registrar quando o dinheiro entrou ou foi repassado, use ' + (naPropria ? 'o menu ⋮ da linha em <b>Valores de clientes</b>.' :
       '<b>Financeiro › Valores de clientes</b>.<div class="nj-section-actions" style="margin-top:8px">' + botao('Abrir Valores de clientes', 'data-g-valores', 'event_available', 'nj-btn--secondary nj-btn--sm') + '</div>') + '</div></div>';
   }
+  /* Gavetas de outras telas, no mesmo padrão visual (ex.: o dia do calendário de Valores de clientes, 09/12/2026) */
+  var gavetasExtras = {};
+  var apiGaveta = { cabecalho: function (r, t, sub) { return cabecalho(r, t, sub); }, vazio: function (i, t) { return vazioHtml(i, t); }, botao: function (t, a, i, k) { return botao(t, a, i, k); }, metrica: function (r, v, c) { return metrica(r, v, c); } };
+  function registrarGaveta(tipo, def) { gavetasExtras[tipo] = def; }
   function desenharGaveta() {
     var topo = gaveta.pilha[gaveta.pilha.length - 1]; if (!topo) return;
-    var html = topo.tipo === 'conta' ? gavetaConta(topo.id) : topo.tipo === 'titulo' ? gavetaTitulo(topo.id) : gavetaRecorrencia(topo.id);
+    var html = gavetasExtras[topo.tipo] ? gavetasExtras[topo.tipo].desenhar(topo.id, apiGaveta)
+      : topo.tipo === 'conta' ? gavetaConta(topo.id) : topo.tipo === 'titulo' ? gavetaTitulo(topo.id) : gavetaRecorrencia(topo.id);
     gaveta.el.innerHTML = html || cabecalho('Financeiro', 'Registro não encontrado', '') + '<div class="nj-gaveta-corpo">' + vazioHtml('search_off', 'Este registro não existe mais.') + '</div>';
     if (NJ.atualizarAnotacoes) NJ.atualizarAnotacoes();
   }
@@ -980,6 +985,7 @@
     if (e.target.closest('[data-g-fechar]')) { fecharGaveta(); return; }
     if (e.target.closest('[data-g-voltar]')) { gaveta.pilha.pop(); gaveta.aba = 'resumo'; desenharGaveta(); return; }
     var aba = e.target.closest('[data-g-aba]'); if (aba) { gaveta.aba = aba.getAttribute('data-g-aba'); desenharGaveta(); return; }
+    if (gavetasExtras[topo.tipo] && gavetasExtras[topo.tipo].clique && gavetasExtras[topo.tipo].clique(e, topo.id)) return;
     var ab = e.target.closest('[data-g-abrir]');
     if (ab) { e.preventDefault(); var p = ab.getAttribute('data-g-abrir').split(':'); abrirGaveta(p[0], p[1]); return; }
     var caso = e.target.closest('[data-g-caso]'); if (caso) { NJ.abrirAba('paginas/contrato.html?id=' + caso.getAttribute('data-g-caso') + '&aba=financeiro'); return; }
@@ -1123,7 +1129,7 @@
     /* caso */
     resumo: resumo, resumoHtml: resumoHtml, tabela: tabela, ligar: ligar, formulario: formulario, menuTitulo: menuTitulo,
     /* gavetas e ações */
-    abrirGaveta: abrirGaveta, fecharGaveta: fecharGaveta, atualizarGaveta: function () { if (gaveta.aberta) desenharGaveta(); },
+    abrirGaveta: abrirGaveta, fecharGaveta: fecharGaveta, registrarGaveta: registrarGaveta, atualizarGaveta: function () { if (gaveta.aberta) desenharGaveta(); },
     novaConta: novaConta, adicionarTitulo: adicionarTitulo, alterarModalidade: alterarModalidade, editarTitulo: editarTitulo, aplicarDesconto: aplicarDesconto,
     registrarRecebimento: registrarRecebimento, estornar: estornar, cancelar: cancelar,
     novaRecorrencia: novaRecorrencia, editarRecorrencia: editarRecorrencia, alterarVencimento: alterarVencimento, encerrar: encerrar, antecipar: antecipar

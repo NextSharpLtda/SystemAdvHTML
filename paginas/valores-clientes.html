@@ -38,7 +38,7 @@
     var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
     var estado = NJ.store.get('financeiro.valoresClientes', null) || {};
     var mes = /^\d{4}-\d{2}$/.test(estado.mes || '') ? estado.mes : F.hoje().slice(0, 7);
-    var dia = null;                                   /* dia clicado no calendário (filtra a lista) */
+    var dia = null;                                   /* dia aberto na gaveta lateral (fica destacado no calendário) */
     var $ = function (id) { return document.getElementById(id); };
 
     function somarMes(m, n) { var a = Number(m.slice(0, 4)), b = Number(m.slice(5, 7)) - 1 + n; a += Math.floor(b / 12); b = ((b % 12) + 12) % 12; return a + '-' + String(b + 1).padStart(2, '0'); }
@@ -73,10 +73,8 @@
           (mes !== F.hoje().slice(0, 7) ? '<button class="nj-btn nj-btn--text" type="button" data-mes="hoje">Mês atual</button>' : '') + '</div>' +
         '<div class="nj-vc-legenda"><span class="nj-vc-pt is-info"></span>Previsto<span class="nj-vc-pt is-warning"></span>A repassar<span class="nj-vc-pt is-success"></span>Repassado / recebido pelo cliente<span class="nj-vc-pt is-danger"></span>Atrasado</div></div>';
       html += calendario(doMes);
-      var lista = dia ? doMes.filter(function (v) { return v.data === dia; }) : doMes;
-      html += '<div class="nj-row" style="justify-content:space-between;align-items:center;margin:24px 0 8px"><div class="nj-form-section" style="margin:0;border:0;padding:0">' +
-        (dia ? 'Valores de ' + dt(dia) : 'Valores do mês') + '</div>' + (dia ? '<button class="nj-btn nj-btn--text" type="button" data-dia-limpar><span class="material-icons">close</span>Ver o mês inteiro</button>' : '') + '</div>';
-      html += tabela(lista, dia ? 'Nenhum valor nesta data.' : 'Nenhum valor de cliente com data neste mês.');
+      html += '<div class="nj-form-section" style="margin:24px 0 8px">Valores do mês</div>';
+      html += tabela(doMes, 'Nenhum valor de cliente com data neste mês.');
       var outros = todos.filter(function (v) { return v.emCaixa > 0 && v.data.slice(0, 7) !== mes; });
       if (outros.length) html += '<div class="nj-form-section" style="margin:24px 0 8px">Ainda a repassar, de outros meses</div>' + tabela(outros, '');
       html += '<p class="nj-field-help" style="margin-top:12px">Os valores vêm do caso (Honorários e financeiro › Valor do cliente). "Pelo escritório": o dinheiro cai na conta do escritório e depois é repassado. ' +
@@ -143,7 +141,7 @@
         ],
         validar: function (x) { var e = {}; if (!(x.rvalor > 0)) e.rvalor = 'Informe o valor.'; if (!x.rdata) e.rdata = 'Informe a data.'; return e; },
         enviar: function (x) { return F.registrarRepasse(v.id, { valor: x.rvalor, data: x.rdata, forma: x.rforma, obs: x.robs }); }
-      }).then(function (r) { if (r) { NJ.toast('Repasse registrado.', 'success'); desenhar(); } });
+      }).then(function (r) { if (r) { NJ.toast('Repasse registrado.', 'success'); desenhar(); FU.atualizarGaveta(); } });
     }
     function desfazer(v, r) {
       FU.formulario({ titulo: 'Desfazer repasse', subtitulo: dt(r.data) + ' · ' + din(r.valor), botao: 'Desfazer', perigo: true, cancelar: 'Voltar',
@@ -151,16 +149,52 @@
         campos: [{ id: 'dmotivo', rotulo: 'Motivo', html: '<input class="nj-input" id="dmotivo" maxlength="200" autocomplete="off">' }],
         validar: function (x) { return x.dmotivo.trim() ? {} : { dmotivo: 'Informe o motivo.' }; },
         enviar: function (x) { return F.desfazerRepasse(v.id, r.id, x.dmotivo); }
-      }).then(function (ok) { if (ok) { NJ.toast('Repasse desfeito.', 'success'); desenhar(); } });
+      }).then(function (ok) { if (ok) { NJ.toast('Repasse desfeito.', 'success'); desenhar(); FU.atualizarGaveta(); } });
     }
+    /* 09/12/2026: clicar num dia abre a gaveta lateral (mesmo padrão de contas e títulos), não filtra a lista */
+    var SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    FU.registrarGaveta('valores-dia', {
+      desenhar: function (iso, g) {
+        var lista = Q.valoresClientes().filter(function (v) { return v.data === iso; });
+        var sem = SEMANA[new Date(iso + 'T12:00:00').getDay()];
+        var corpo = !lista.length ? g.vazio('event_available', 'Nenhum valor de cliente nesta data.') :
+          '<div class="nj-metricas">' + g.metrica('Previsto no dia', din(soma(lista, function (v) { return v.valor; }))) +
+            g.metrica('Em caixa, a repassar', din(soma(lista, function (v) { return v.emCaixa; })), 'nj-text-warning') + '</div>' +
+          '<div class="nj-vc-cards">' + lista.map(function (v) {
+            var reps = v.repasses.filter(function (r) { return !r.desfeito; });
+            var parc = v.totalParcelas > 1 ? 'Parcela ' + v.numero + '/' + v.totalParcelas : '';
+            var t = Q.titulo(v.id), botoes = [];
+            if (Q.saldo(t) > 0) botoes.push(g.botao(v.direto ? 'Cliente recebeu' : 'Registrar entrada', 'data-vd-entrada="' + esc(v.id) + '"', 'south_west', 'nj-btn--secondary nj-btn--sm'));
+            if (!v.direto && v.emCaixa > 0) botoes.push(g.botao('Registrar repasse', 'data-vd-repasse="' + esc(v.id) + '"', 'north_east', 'nj-btn--primary nj-btn--sm'));
+            return '<div class="nj-vc-card"><div class="nj-vc-card-cab"><div style="min-width:0"><div class="nj-cell-main">' + esc(clienteDe(v) || '—') + '</div>' +
+                '<div class="nj-cell-sub">' + esc(pagadorSub(v)) + (v.origem ? '<a href="#" data-vd-caso="' + esc(v.origem.id) + '">' + esc(casoRotulo(v)) + '</a>' : '') + (parc ? ' · ' + parc : '') + '</div></div>' +
+                '<div style="text-align:right"><b class="nj-vc-card-valor">' + din(v.valor) + '</b><div>' + chip(v) + '</div></div></div>' +
+              '<div class="nj-vc-card-linhas"><span>Como recebe</span><b>' + (v.direto ? 'Direto ao cliente' : 'Pelo escritório') + '</b>' +
+                '<span>Entrada</span><b>' + (v.entradas.length ? v.entradas.map(function (e) { return dt(e.data) + ' · ' + din(e.valor); }).join('<br>') : '—') + '</b>' +
+                (v.direto ? '' : '<span>Repasse</span><b>' + (reps.length ? reps.map(function (r) { return dt(r.data) + ' · ' + din(r.valor); }).join('<br>') : '—') + (v.emCaixa > 0 && reps.length ? ' <span class="nj-muted">(falta ' + din(v.emCaixa) + ')</span>' : '') + '</b>') + '</div>' +
+              '<div class="nj-row nj-vc-card-acoes">' + botoes.join('') + '<span class="nj-spacer"></span>' +
+                '<button class="nj-btn nj-btn--text nj-btn--sm" type="button" data-g-abrir="titulo:' + esc(v.id) + '"><span class="material-icons">receipt_long</span>Detalhes</button>' +
+                '<button class="nj-icon-btn" type="button" data-vd-mais="' + esc(v.id) + '" aria-label="Mais ações" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></div></div>';
+          }).join('') + '</div>';
+        return g.cabecalho('Valores de clientes', dt(iso) + ' · ' + sem, lista.length + ' valor(es) com data neste dia') + '<div class="nj-gaveta-corpo">' + corpo + '</div>';
+      },
+      clique: function (e) {
+        var b;
+        if ((b = e.target.closest('[data-vd-entrada]'))) { FU.registrarRecebimento(Q.titulo(b.getAttribute('data-vd-entrada'))); return true; }
+        if ((b = e.target.closest('[data-vd-repasse]'))) { var v = Q.valoresClientes().filter(function (x) { return x.id === b.getAttribute('data-vd-repasse'); })[0]; if (v) repasse(v); return true; }
+        if ((b = e.target.closest('[data-vd-mais]'))) { acoes(b, b.getAttribute('data-vd-mais')); return true; }
+        if ((b = e.target.closest('[data-vd-caso]'))) { e.preventDefault(); abrirCaso(b.getAttribute('data-vd-caso')); return true; }
+        return false;
+      }
+    });
+    function abrirDia(iso) { dia = iso; desenhar(); FU.abrirGaveta('valores-dia', iso, { nova: true }); }
     function abrirCaso(id) { NJ.abrirAba('paginas/contrato.html?id=' + id + '&aba=financeiro'); }
 
-    FU.configurar({ aoAlterar: function () { desenhar(); } });
+    FU.configurar({ aoAlterar: function () { desenhar(); }, aoFecharGaveta: function () { if (dia) { dia = null; desenhar(); } } });
     $('conteudo').addEventListener('click', function (e) {
       var b;
       if ((b = e.target.closest('[data-mes]'))) { var n = b.getAttribute('data-mes'); mes = n === 'hoje' ? F.hoje().slice(0, 7) : somarMes(mes, Number(n)); dia = null; NJ.store.set('financeiro.valoresClientes', { mes: mes }); desenhar(); return; }
-      if ((b = e.target.closest('[data-dia]'))) { var d = b.getAttribute('data-dia'); dia = dia === d ? null : d; desenhar(); return; }
-      if (e.target.closest('[data-dia-limpar]')) { dia = null; desenhar(); return; }
+      if ((b = e.target.closest('[data-dia]'))) { abrirDia(b.getAttribute('data-dia')); return; }
       if ((b = e.target.closest('[data-acoes]'))) { acoes(b, b.getAttribute('data-acoes')); return; }
       if ((b = e.target.closest('[data-abrir-caso]'))) { e.preventDefault(); abrirCaso(b.getAttribute('data-abrir-caso')); }
     });
