@@ -43,9 +43,11 @@
     if (!p.id) {
       p.id = lista.reduce(function (m, x) { return Math.max(m, x.id); }, 0) + 1;
       p.criadoEm = K.agoraISO();
+      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, p, null);
       lista.push(p);
     } else {
       var i = lista.findIndex(function (x) { return x.id === p.id; });
+      if (window.NJ && NJ.versionar && !NJ.versionar(CHAVE, p, i >= 0 ? lista[i] : null)) return null;   /* GER-09: salvo em outra aba depois de abrir aqui */
       if (i < 0) lista.push(p); else lista[i] = p;
     }
     return gravar(lista) ? p : null;

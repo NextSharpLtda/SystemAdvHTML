@@ -206,6 +206,7 @@
 
   /* ---------- Notificações rápidas (snackbar) ---------- */
   function toast(texto, tipo) {
+    if (tipo === 'error' && Date.now() < silencioErro) return;   /* o aviso de conflito (GER-09) já explicou o motivo */
     var host = document.querySelector('.nj-snackbar-host');
     if (!host) { host = el('div', { class: 'nj-snackbar-host', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(host); }
     var t = tipo || 'success';
@@ -378,6 +379,65 @@
     btn.querySelector('.nj-btn-label-wide').textContent = (on ? 'Ocultar' : 'Mostrar') + ' anotações';
     btn.querySelector('.nj-annot-count').textContent = '(' + (contarRegras() + contagemAba) + ')';
   }
+
+  /* =====================================================================
+     GER-09 (10/12/2026) — O MESMO REGISTRO EM MAIS DE UM LUGAR
+     1) Não abre o mesmo caso/cliente/processo em duas abas: vai para a aba que já tem.
+     2) Cada registro tem versão. Salvar a partir de uma versão antiga é bloqueado (nada é sobrescrito).
+        BACKEND: o PUT envia a versão lida (If-Match / campo versao); diferente da do banco → 409 Conflict.
+     3) Se o registro mudar em outro lugar: sem edição em andamento, a tela recarrega sozinha e avisa;
+        com edição, aparece uma faixa. Aqui o aviso vem do evento "storage" do navegador; no sistema real,
+        do servidor (WebSocket/SignalR ou SSE publicando "caso.atualizado { id, versao, por }").
+     ===================================================================== */
+  var ROTULO_REGISTRO = { contratos: 'caso', processos: 'processo', clientes: 'cliente' };
+  var versoesGravadas = {}, silencioErro = 0, descartando = false, vigia = null;
+  function chaveRegistro(url) { var m = String(url || '').match(/^([^?#]*\.html)\?(?:[^#]*&)?id=(\d+)/); return m ? m[1].replace(/^.*\//, '') + '#' + m[2] : ''; }
+  function versionar(chave, ent, guardado) {
+    if (ent.id && guardado) {
+      var vg = guardado.versao || 0, ve = ent.versao || 0;
+      if (vg !== ve && versoesGravadas[chave + ':' + ent.id] !== vg) { avisarConflito(chave, guardado); return false; }
+    }
+    ent.versao = (guardado ? guardado.versao || 0 : 0) + 1;
+    ent.versaoEm = new Date().toISOString();
+    if (ent.id) versoesGravadas[chave + ':' + ent.id] = ent.versao;
+    return true;
+  }
+  function avisarConflito(chave, g) {
+    silencioErro = Date.now() + 2500;
+    var r = ROTULO_REGISTRO[chave] || 'registro';
+    confirmar({ titulo: 'Este ' + r + ' foi alterado em outra aba', botao: 'Recarregar agora', cancelar: 'Fechar',
+      texto: 'Ele foi salvo' + (g.versaoEm ? ' em ' + fmt.dataHora(g.versaoEm) : '') + ', depois que esta tela foi aberta. Para não apagar essa alteração, ' +
+        'nada foi salvo aqui. Recarregue a tela e refaça a sua alteração.' }).then(function (ok) { if (ok) recarregarTela(); });
+  }
+  function recarregarTela() { descartando = true; location.reload(); }
+  /* A tela tem alterações não salvas? Pergunta aos avisos de "sair da página" que as telas já têm */
+  function temAlteracoesTela() {
+    try { var ev = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ev); return ev.defaultPrevented; }
+    catch (e) { return false; }
+  }
+  /* A tela de detalhe informa o que mostra: NJ.vigiarRegistro({ chave: 'contratos', id: 1, versao: function () {...} }) */
+  function vigiarRegistro(op) { vigia = op; }
+  function conferirVigia() {
+    if (!vigia || descartando) return;
+    var lista = store.get(vigia.chave, null); if (!Array.isArray(lista)) return;
+    var g = lista.filter(function (x) { return x.id === Number(vigia.id); })[0]; if (!g) return;
+    var v = g.versao || 0;
+    if (v === (Number(vigia.versao()) || 0) || versoesGravadas[vigia.chave + ':' + g.id] === v || vigia.avisada === v) return;
+    var r = ROTULO_REGISTRO[vigia.chave] || 'registro';
+    if (!temAlteracoesTela()) {
+      try { sessionStorage.setItem('nj-atualizado:' + chaveRegistro(relativoAtual()), r); } catch (e) { /* ignora */ }
+      recarregarTela(); return;
+    }
+    vigia.avisada = v;
+    var main = document.querySelector('main') || document.body, velha = document.getElementById('nj-faixa-conflito'); if (velha) velha.remove();
+    var faixa = el('div', { class: 'nj-strip nj-strip--warning nj-faixa-conflito', id: 'nj-faixa-conflito', role: 'alert' }, [icon('sync_problem'),
+      el('div', { style: 'flex:1' }, [el('span', { class: 'nj-strip-title', text: 'Este ' + r + ' foi alterado em outra aba' + (g.versaoEm ? ' (' + fmt.dataHora(g.versaoEm) + ')' : '') + '.' }),
+        el('span', { text: ' Suas alterações aqui ainda não foram salvas. Se salvar agora, o sistema vai bloquear para não apagar a outra alteração. Recarregue para ver a versão atual.' })]),
+      el('button', { class: 'nj-btn nj-btn--secondary', type: 'button', text: 'Recarregar e descartar as minhas', onclick: function () { recarregarTela(); } })]);
+    main.insertBefore(faixa, main.firstChild);
+  }
+  /* Recarregar depois de um aviso não pergunta "sair da página?" (o usuário já escolheu descartar) */
+  window.addEventListener('beforeunload', function (e) { if (descartando) e.stopImmediatePropagation(); }, true);
 
   /* ---------- Montagem do shell ---------- */
   function montar() {
@@ -613,6 +673,26 @@
   function montarEmbutida() {
     var body = document.body;
     if (AREA) { history.back(); return; }                    /* a área de trabalho não abre dentro de uma aba */
+    /* GER-09: este registro já está aberto em outra aba? Volta esta aba para onde estava e vai para a outra */
+    var minhaChave = chaveRegistro(relativoAtual());
+    if (minhaChave) {
+      var meuId = ''; try { meuId = window.frameElement ? window.frameElement.getAttribute('data-aba') || '' : ''; } catch (e) { meuId = ''; }
+      var salvasAbas = store.get('abas', null), listaAbas = salvasAbas && Array.isArray(salvasAbas.lista) ? salvasAbas.lista : [];
+      var outra = listaAbas.filter(function (a) { return a.id !== meuId && chaveRegistro(a.url) === minhaChave; })[0];
+      if (outra && meuId) {
+        var minha = listaAbas.filter(function (a) { return a.id === meuId; })[0];
+        postarTopo({ tipo: 'registroJaAberto', aba: outra.id });
+        if (minha && minha.url && chaveRegistro(minha.url) !== minhaChave) { descartando = true; location.replace(ROOT + minha.url); }
+        else postarTopo({ tipo: 'fecharMe' });
+        return;
+      }
+    }
+    window.addEventListener('storage', function (e) { if (vigia && (!e.key || e.key === PREFIX + vigia.chave)) conferirVigia(); });
+    window.addEventListener('focus', conferirVigia);
+    try {
+      var avisoChave = 'nj-atualizado:' + minhaChave, avisoR = minhaChave && sessionStorage.getItem(avisoChave);
+      if (avisoR) { sessionStorage.removeItem(avisoChave); setTimeout(function () { toast('Atualizado: este ' + avisoR + ' foi alterado em outra aba.', 'info'); }, 300); }
+    } catch (e) { /* ignora */ }
     var perfilRotulo = PERFIS.filter(function (p) { return p.id === perfilAtual; })[0].rotulo;
     var main = body.querySelector('main.nj-main') || el('main', { class: 'nj-main' });
     aplicarGuarda(main, perfilRotulo);
@@ -648,7 +728,7 @@
       if (d.tipo === 'janela') { html.classList.toggle('nj-janela-estreita', !!d.estreita); agendarAnotacoes(); }
       if (d.tipo === 'anotacoes') { html.classList.toggle('nj-annot', !!d.valor); agendarAnotacoes(); }
       if (d.tipo === 'perguntaSujo') postarTopo({ tipo: 'respostaSujo', pedido: d.pedido, valor: temAlteracoes() });
-      if (d.tipo === 'mostrada') { agendarAnotacoes(); info(); }
+      if (d.tipo === 'mostrada') { agendarAnotacoes(); info(); conferirVigia(); }
     });
     /* Links para fora da aba (target=_blank ou Ctrl/clique do meio) abrem uma aba nova na área de trabalho */
     function linkInterno(a) { return a && a.href && a.href.indexOf(ROOT) === 0 && !/^(mailto|tel):/.test(a.getAttribute('href') || ''); }
@@ -802,8 +882,11 @@
     var b = barra.querySelector('[data-aba="' + id + '"]'); if (b) b.focus();
   }
   function novaId() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  /* GER-07 (10/12/2026): o menu leva à LISTA do módulo. Se a aba do módulo já virou um registro (ex.: Caso 0002),
+     ela fica como está e a lista abre numa aba nova — assim dá para comparar vários registros lado a lado. */
   function abrirModulo(it) {
-    var existente = abas.lista.filter(function (a) { return a.pagina === it.id; })[0];
+    var lista = it.href.split('?')[0];
+    var existente = abas.lista.filter(function (a) { return a.pagina === it.id && String(a.url || '').split('?')[0] === lista; })[0];
     if (existente) ativar(existente.id);
     else abrirUrl(it.href, {});
     if (fecharGavetaFn) fecharGavetaFn();
@@ -814,6 +897,8 @@
       var igual = abas.lista.filter(function (a) { return a.url === url; })[0];
       if (igual) { ativar(igual.id); return; }
     }
+    var chave = chaveRegistro(url), mesma = chave && abas.lista.filter(function (a) { return chaveRegistro(a.url) === chave; })[0];
+    if (mesma) { ativar(mesma.id); toast('Esse registro já estava aberto: fomos para a aba dele.', 'info'); return; }   /* GER-09 */
     if (abas.lista.length >= LIMITE_ABAS) { toast('Você já tem ' + LIMITE_ABAS + ' abas abertas. Feche uma para abrir outra.', 'warning'); return; }
     var pagina = paginaDaUrl(url);
     var it = itemMenuDaPagina(pagina);
@@ -824,7 +909,7 @@
   }
   function frameDe(aba) {
     if (frames[aba.id]) return frames[aba.id];
-    var f = el('iframe', { class: 'nj-frame', src: ROOT + aba.url, title: aba.titulo });
+    var f = el('iframe', { class: 'nj-frame', src: ROOT + aba.url, title: aba.titulo, 'data-aba': aba.id });
     frames[aba.id] = f;
     areaFramesEl.appendChild(f);
     return f;
@@ -877,6 +962,8 @@
     if (d.tipo === 'novaAba') { abrirUrl(d.url, {}); return; }
     if (d.tipo === 'respostaSujo' && pedidos[d.pedido]) { var r = pedidos[d.pedido]; delete pedidos[d.pedido]; r(!!d.valor); return; }
     var aba = abas.lista.filter(function (a) { return a.id === id; })[0]; if (!aba) return;
+    if (d.tipo === 'registroJaAberto') { ativar(d.aba); toast('Esse registro já estava aberto: fomos para a aba dele.', 'info'); return; }   /* GER-09 */
+    if (d.tipo === 'fecharMe') { remover(aba); return; }
     if (d.tipo === 'info') {
       aba.titulo = d.titulo || aba.titulo; aba.url = d.url || aba.url; aba.pagina = d.pagina || paginaDaUrl(aba.url); aba.contagem = d.contagem || 0;
       if (frames[id]) frames[id].title = aba.titulo;
@@ -946,6 +1033,8 @@
     atualizarAnotacoes: agendarAnotacoes,
     embutida: EMBUTIDA,
     area: AREA && !EMBUTIDA,
+    versionar: versionar,
+    vigiarRegistro: vigiarRegistro,
     abrirAba: function (url) { if (EMBUTIDA) postarTopo({ tipo: 'novaAba', url: url }); else if (abas) abrirUrl(url, {}); }
   };
 

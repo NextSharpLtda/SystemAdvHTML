@@ -76,6 +76,7 @@
     /* ---------------- Estado ---------------- */
     var novo = params.get('novo') === '1';
     var cliente = novo ? C.vazio() : C.obter(params.get('id'));
+    if (!novo && cliente) NJ.vigiarRegistro({ chave: 'clientes', id: cliente.id, versao: function () { return cliente.versao || 0; } });   /* GER-09 */
     var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
     var rascunho = null;            /* cópia editável (sem arquivos) */
     var original = '';              /* para saber se houve alteração */
