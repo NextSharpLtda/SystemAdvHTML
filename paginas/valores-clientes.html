@@ -201,6 +201,7 @@
     $('conteudo').addEventListener('keydown', function (e) { var b = e.target.closest('[data-dia]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } });
     /* Atualiza ao voltar para a aba (algo pode ter sido lançado em outra aba) */
     window.addEventListener('message', function (e) { var d = e.data; if (d && d.nj && d.tipo === 'mostrada') desenhar(); });
+    window.addEventListener('storage', function (e) { if (!e.key || e.key === 'nextjuri.financeiro') desenhar(); });   /* GER-09: lançado em outra aba */
     desenhar();
   })();
   </script>

@@ -27,9 +27,11 @@
     if (!cliente.id) {
       cliente.id = lista.reduce(function (m, c) { return Math.max(m, c.id); }, 0) + 1;
       cliente.criadoEm = agora;
+      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, cliente, null);
       lista.push(cliente);
     } else {
       var i = lista.findIndex(function (c) { return c.id === cliente.id; });
+      if (window.NJ && NJ.versionar && !NJ.versionar(CHAVE, cliente, i >= 0 ? lista[i] : null)) return null;   /* GER-09: salvo em outra aba depois de abrir aqui */
       if (i < 0) lista.push(cliente); else lista[i] = cliente;
     }
     cliente.atualizadoEm = agora;

@@ -122,6 +122,16 @@
       if (primeiro) setTimeout(function () { primeiro.focus(); }, 30);
     });
   }
+  /* GER-09 (10/12/2026): o financeiro mudou em outra aba — a gaveta aberta se atualiza e um formulário aberto ganha um aviso.
+     As ações já releem os dados na hora (nada é gravado por cima); o aviso é para a pessoa conferir os números que está vendo. */
+  window.addEventListener('storage', function (e) {
+    if (e.key && e.key !== 'nextjuri.financeiro') return;
+    if (gaveta.aberta) desenharGaveta();
+    var d = ultimoDialogo(), corpo = d && d.querySelector('.nj-modal-body');
+    if (corpo && !corpo.querySelector('.nj-fin-desatualizado'))
+      corpo.insertAdjacentHTML('afterbegin', '<div class="nj-strip nj-strip--warning nj-fin-desatualizado" style="margin:0 0 16px" role="alert"><span class="material-icons">sync_problem</span>' +
+        '<div><span class="nj-strip-title">O financeiro mudou em outra aba.</span> Os valores mostrados aqui podem estar desatualizados. Se preferir, cancele e abra de novo; ao confirmar, o sistema confere com os números atuais.</div></div>');
+  });
   function ultimoDialogo() { var l = document.querySelectorAll('.nj-modal-backdrop.is-open'); return l[l.length - 1]; }
 
   /* ---------- Peças de formulário ---------- */

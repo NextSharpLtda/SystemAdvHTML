@@ -92,6 +92,8 @@
     var novo = params.get('novo') === '1';
     var clienteInicial = params.get('cliente');
     var contrato = novo ? K.vazio(clienteInicial) : K.obter(params.get('id'));
+    /* GER-09: mudou em outra aba → recarrega (sem edição) ou avisa (com edição) */
+    if (!novo && contrato) NJ.vigiarRegistro({ chave: 'contratos', id: contrato.id, versao: function () { return contrato.versao || 0; } });
     var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
     var rascunho = null, original = '', erros = {};
     var aba = params.get('aba') || 'dados';
@@ -1048,6 +1050,7 @@
       return F.consultarPorOrigem(K.origem(contrato)).filter(function (c) { return c.atrasada && c.tipoValor !== 'terceiros'; }).length;
     }
     var pf = $('painel-financeiro');
+    window.addEventListener('storage', function (e) { if ((!e.key || e.key === 'nextjuri.financeiro') && abaFinanceiroVisivel()) desenharFinanceiro(); });   /* GER-09 */
     FU.ligar(pf, function (texto) {
       recarregar(); K.registrar(contrato, 'Financeiro · ' + texto);
       if (gravar(contrato)) desenharTudo();

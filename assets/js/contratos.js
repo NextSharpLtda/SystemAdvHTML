@@ -145,9 +145,11 @@
       var maior = lista.reduce(function (m, c) { return Math.max(m, Number(c.numero) || 0); }, (NJ.store.get('dadosZerados', false) ? 1 : (NJ_MOCK.proximoNumeroContrato || 1)) - 1);
       contrato.numero = String(maior + 1).padStart(4, '0');                    /* CON-05: nº sequencial de 4 dígitos */
       contrato.criadoEm = agoraISO();
+      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, contrato, null);
       lista.push(contrato);
     } else {
       var i = lista.findIndex(function (c) { return c.id === contrato.id; });
+      if (window.NJ && NJ.versionar && !NJ.versionar(CHAVE, contrato, i >= 0 ? lista[i] : null)) return null;   /* GER-09: salvo em outra aba depois de abrir aqui */
       if (i < 0) lista.push(contrato); else lista[i] = contrato;
     }
     return gravar(lista) ? contrato : null;

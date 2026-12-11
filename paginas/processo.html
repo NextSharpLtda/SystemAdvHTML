@@ -66,6 +66,7 @@
     var novo = params.get('novo') === '1';
     var casoFixo = false;            /* PRO-11: veio de "Adicionar processo" dentro de um caso → caso travado */
     var proc = novo ? P.vazio(params.get('caso')) : P.obter(params.get('id'));
+    if (!novo && proc) NJ.vigiarRegistro({ chave: 'processos', id: proc.id, versao: function () { return proc.versao || 0; } });   /* GER-09 */
     var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
     var rascunho = null, original = '', erros = {}, aba = params.get('aba') === 'historico' && !novo ? 'historico' : 'dados';
     /* PRO-07: "criar caso junto" — só no cadastro novo */

@@ -26,7 +26,12 @@ O rodapé do menu mostra o usuário logado (iniciais, nome e cargo) e o crédito
 
 ## GER-07 — Área de trabalho com abas
 O sistema abre numa **área de trabalho**: menu lateral à esquerda e, na barra superior, as **abas abertas**, como num navegador.
-- Clicar num item do menu **abre a aba** daquele módulo, ou **vai para ela** se já estiver aberta. A aba nova abre ao lado da atual.
+- Clicar num item do menu leva à **lista** daquele módulo: vai para a aba da lista se ela já estiver aberta, ou abre uma aba nova
+  ao lado da atual.
+- **Várias abas para comparar (10/12/2026):** quando a aba do módulo já virou um registro (ex.: a lista de Casos e Processos foi
+  usada para abrir o "Caso 0002"), clicar de novo no menu **não volta essa aba para a lista**: abre a lista numa aba nova. Escolhendo
+  outro registro nela (ex.: "Caso 0001"), ficam as duas abas abertas, lado a lado. Vale para todos os módulos (Clientes, Casos e
+  Processos, financeiro e os próximos).
 - Cada aba **guarda a tela do jeito que estava**, inclusive o que foi digitado e ainda não salvo. Trocar de aba não perde nada.
 - Dentro da aba, a navegação é como num navegador: abrir um cliente pela lista abre na mesma aba, e o título da aba acompanha
   ("Clientes" → "Mariana Duarte Lopes"). Links que abrem em outra janela (ex.: "Abrir cadastro" do aviso de duplicado),
@@ -53,6 +58,24 @@ O sistema abre numa **área de trabalho**: menu lateral à esquerda e, na barra 
 - O menu lateral destaca o módulo da aba ativa e pode ser recolhido (GER-02) para sobrar mais espaço.
 - **< 960 px:** as abas descem para uma linha própria, logo abaixo da barra superior.
 - No Blazor: `MainLayout` com `MudTabs` de abas fecháveis, guardando o estado de cada tela (KeepPanelsAlive) em vez de trocar de página.
+
+## GER-09 — O mesmo registro em mais de uma aba (10/12/2026)
+Evita que uma alteração apague outra sem ninguém perceber (ex.: contrato anexado no Caso 0001 em duas abas, a segunda
+substituindo a primeira). Vale para **casos** (contrato, evoluções, arquivos, situação, histórico), **processos** e **clientes**.
+- **Não abre duplicado:** ao abrir um caso, processo ou cliente que já está aberto em outra aba, o sistema vai para essa aba
+  ("Esse registro já estava aberto: fomos para a aba dele."). A aba de onde se clicou volta para a lista.
+- **Atualização automática:** se o registro for salvo em outra aba e esta tela **não tiver edição em andamento**, ela recarrega
+  sozinha e avisa "Atualizado: este caso foi alterado em outra aba.".
+- **Com edição em andamento:** aparece no topo a faixa "Este caso foi alterado em outra aba (data e hora). Suas alterações aqui
+  ainda não foram salvas…", com o botão **Recarregar e descartar as minhas**.
+- **Trava ao salvar (versão):** cada registro tem um número de **versão**, que sobe a cada gravação. Salvar a partir de uma versão
+  antiga é **bloqueado**: nada é gravado por cima, e o aviso "Este caso foi alterado em outra aba" oferece **Recarregar agora**.
+- **Financeiro:** cada ação já confere os dados atuais na hora. Quando o financeiro muda em outra aba, as listas, a gaveta aberta e a
+  aba Financeiro do caso se atualizam; um formulário aberto ganha o aviso "O financeiro mudou em outra aba".
+- **No sistema real (várias pessoas):** o PUT envia a versão lida (If-Match ou campo `versao`); se a do banco for outra, a API
+  responde **409 Conflict**. O aviso em tempo real vem do servidor (WebSocket/SignalR ou SSE), publicando
+  `caso.atualizado { id, versao, por }` para quem está com o registro aberto. Com mais de um servidor da API, um Redis pub/sub
+  (ou broker) distribui o evento entre eles. Não precisa de job periódico.
 
 ## GER-06 — Painel "Dados para o banco" (só do protótipo)
 Botão fixo no canto inferior direito (ícone `{ }`), em todas as telas. Abre uma gaveta à direita com:
