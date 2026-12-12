@@ -475,6 +475,9 @@ button { font: inherit; color: inherit; }
    ABAS (MudTabs)
    ========================================================================= */
 .nj-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--nj-border); margin-bottom: 16px; overflow-x: auto; }
+/* 11/12/2026: só rola na horizontal (telas estreitas) e sem barra visível — no Windows aparecia uma barrinha com setas ▲▼ */
+.nj-tabs, .nj-field > .nj-segmented, .nj-fin-proj-barra .nj-segmented, .nj-tab-sub .nj-segmented { overflow-y: hidden; scrollbar-width: none; }
+.nj-tabs::-webkit-scrollbar, .nj-segmented::-webkit-scrollbar { display: none; }
 .nj-tab {
   height: 40px; padding: 0 14px; border: 0; background: transparent; cursor: pointer; white-space: nowrap;
   color: var(--nj-text-secondary); font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px;
@@ -1182,3 +1185,12 @@ button.nj-linha:hover { background: var(--nj-hover); }
 .nj-vc-card-linhas > span { color: var(--nj-text-secondary); }
 .nj-vc-card-linhas > b { font-weight: 500; }
 .nj-vc-card-acoes { margin-top: 12px; gap: 6px; align-items: center; }
+
+/* Revisão de conflito: "meu valor × valor atual" (GER-09, 11/12/2026) */
+.nj-conflito-linha { border: 1px solid var(--nj-border); border-radius: var(--nj-radius-control); padding: 12px; margin-bottom: 10px; }
+.nj-conflito-campo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--nj-text-secondary); margin-bottom: 8px; }
+.nj-conflito-op { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border-radius: 8px; cursor: pointer; }
+.nj-conflito-op:hover { background: var(--nj-hover); }
+.nj-conflito-op > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nj-conflito-op > span > span { color: var(--nj-text-secondary); overflow-wrap: anywhere; white-space: pre-wrap; }
+.nj-conflito-op input { margin-top: 3px; }

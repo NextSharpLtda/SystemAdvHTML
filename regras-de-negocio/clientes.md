@@ -46,6 +46,11 @@ Abaixo do título "Clientes" aparece o resumo do **total cadastrado**, sem levar
 - Menu "⋮" com: **Ver detalhes**, **Ver arquivos** (abre a página na aba Arquivos), **Editar** (abre a página já em edição)
   e **Inativar** (se ativo) ou **Reativar** (se inativo).
 - Inativar e Reativar pedem confirmação. Inativar explica que o cadastro e os arquivos continuam guardados.
+- **Inativar com pendências (11/12/2026):** se o cliente tiver **casos em andamento** ou **parcelas em aberto**, a confirmação muda
+  para "Este cliente ainda tem pendências", lista os casos (números) e as parcelas (quantidade e valor) e explica que inativar
+  **não encerra os casos nem cancela as cobranças**. Botões: "Voltar" e "Inativar mesmo assim". Vale pelo menu "⋮" e pelo campo
+  Status da edição.
+- **Renomear o cliente (11/12/2026, FIN-44):** o novo nome aparece também no financeiro, como devedor e na descrição da origem.
 - **Cliente não é excluído**, só inativado. O status também pode ser trocado no campo "Status" da edição.
 - Clicar em qualquer parte da linha (fora do "⋮") abre a página do cliente.
 
@@ -89,7 +94,7 @@ Mudar a pesquisa ou a situação volta para a página 1.
 ### CLI-13 — Campos obrigatórios e validações
 > **Só o nome é obrigatório (decisão final de 09/12/2026):** para cadastrar ou editar um cliente basta o **nome** (ou razão
 > social). O **CPF/CNPJ é opcional**; se for preenchido, precisa ter 11 (CPF) ou 14 (CNPJ) dígitos. O cadastro rápido no caso
-> (CON-30) e no processo (PRO-07) cria o cliente só com o nome. (Na mesma data o CPF chegou a ser obrigatório e foi retirado.)
+> (CON-30) e no processo (PRO-07) cria o cliente só com o nome.
 >
 > **Dígitos verificadores (08/12/2026):** com o CPF (11) ou CNPJ (14) completo, o sistema confere os dois últimos dígitos. Se não
 > conferirem, aparece em âmbar logo abaixo do campo: "CPF inválido: os dígitos verificadores não conferem. Confira os números (o
@@ -149,14 +154,9 @@ O campo não aceita mais dígitos do que a máscara comporta.
 ### CLI-26 — Data de nascimento (Pessoa Física)
 > Criada em 07/12/2026.
 - Campo opcional logo **ao lado do CPF** (Tipo → CPF → Data de nascimento → Nome completo → Status). Serve para procurações e
-  prazos de aposentadoria. (Até 08/12/2026 também liberava a consulta do CPF, que foi retirada — CLI-27.)
+  prazos de aposentadoria.
 - Validação: data real, a partir de 01/01/1900 e não futura ("A data de nascimento não pode ser futura.").
 - Só Pessoa Física: trocar para Pessoa Jurídica apaga o campo.
-
-### CLI-27 — Consulta do CPF na Receita — **RETIRADA em 08/12/2026**
-- A consulta de CPF saiu do sistema (era paga por consulta e exigia contrato com o Serpro). O CPF é só digitado e validado (CLI-13/14).
-- A **data de nascimento (CLI-26)** continua como campo opcional do cadastro PF (útil para procurações e previdenciário),
-  mas não dispara mais consulta nenhuma.
 
 ### CLI-16 — País
 O campo País vem preenchido com "Brasil" e pode ser alterado.
@@ -284,3 +284,11 @@ Dados gerais | Documentos de identificação | Arquivos | Contratos | Processos.
 - [ ] Documentos de identificação devem aceitar também a imagem do documento (frente/verso), ou isso fica na aba Arquivos?
 - [ ] Quem pode inativar/reativar e excluir arquivos (todos os perfis ou só Administrador/Advogado)?
 - [ ] Os itens marcados com **[validar]** acima.
+
+### CLI-29 — Aba Processos na página do cliente (11/12/2026)
+- Lista **todos os processos dos casos do cliente**: número (ou "Sem número"), título com vara e foro, caso (link), tipo e situação.
+- Ordem: os em andamento primeiro (Ativo, Suspenso, Em recurso), depois os arquivados; dentro de cada grupo, do mais novo
+  ao mais antigo. Clicar na linha abre o processo; clicar no caso abre o caso.
+- Processo é cadastrado sempre dentro de um caso (PRO); por isso a aba não tem botão "Novo processo".
+- Perfil sem acesso a Casos e Processos vê o aviso de acesso restrito.
+

@@ -42,29 +42,9 @@
   var CAMPOS_PROCESSO = ['casoId', 'tipo', 'titulo', 'responsaveis', 'clienteQualificacao', 'acao', 'distribuidoEm', 'instancia', 'numeroProcesso',
     'juizoNumero', 'vara', 'foro', 'link', 'orgao', 'objeto', 'valorCausa', 'valorCondenacao', 'envolvidos', 'etiquetas', 'observacoes'];
   function dtoProcesso(p) { var o = {}; CAMPOS_PROCESSO.forEach(function (c) { var v = p[c]; o[c] = Array.isArray(v) ? v : vazioParaNull(v); }); return o; }
-  function dtoGrupo(g) {
-    if (!g) return null;
-    var o = { aplica: g.aplica === undefined ? null : g.aplica, forma: g.forma || null };
-    if (g.aplica === false || g.aplica === null) return o;
-    o.pagador = vazioParaNull(g.pagador); o.formaPagamento = vazioParaNull(g.formaPagamento);
-    if (g.percentual != null) o.percentual = g.percentual;
-    if (g.sucTipo) o.tipoSucumbencia = g.sucTipo;
-    if (g.forma === 'recorrente') {
-      o.recorrencia = { valor: g.rec && g.rec.valor, periodicidade: g.rec && g.rec.periodicidade, dia: g.rec && g.rec.dia,
-        inicio: vazioParaNull(g.rec && g.rec.inicio), fim: vazioParaNull(g.rec && g.rec.fim) };
-    } else {
-      o.total = g.total; o.quantidadeParcelas = g.forma === 'avista' ? 1 : g.qtd; o.primeiroVencimento = vazioParaNull(g.primeiroVencimento);
-      o.parcelas = (g.parcelas || []).map(function (x) { return { numero: x.numero, valor: x.valor, vencimento: x.vencimento, recebedor: x.recebedor || null, fixa: !!x.fixa }; });
-    }
-    return o;
-  }
   function dtoContrato(k, comCobranca) {
     var o = {};
     CAMPOS_CONTRATO.forEach(function (c) { var v = k[c]; o[c] = Array.isArray(v) ? v : vazioParaNull(v); });
-    if (comCobranca && k.cobranca) {
-      o.cobranca = { valorAcao: k.cobranca.valorAcao == null ? null : k.cobranca.valorAcao, lancamentos: {} };
-      Object.keys(k.cobranca.grupos || {}).forEach(function (gid) { o.cobranca.lancamentos[gid] = dtoGrupo(k.cobranca.grupos[gid]); });
-    }
     return o;
   }
 
@@ -183,29 +163,13 @@
         }
         else if (k.situacao === 'em_andamento') registrar({ op: 'Iniciar atendimento', metodo: 'POST', rota: base + '/iniciar', enviado: null, recebido: { situacao: k.situacao, iniciadoEm: k.iniciadoEm } });
         else if (k.situacao === 'cancelado') registrar({ op: 'Cancelar caso', metodo: 'POST', rota: base + '/cancelar', enviado: { motivo: k.motivoCancelamento },
-          recebido: { situacao: 'cancelado', obs: 'O servidor também cancela no financeiro as contas abertas e sem recebimento (ver a chamada "cancelarAbertasDaOrigem" logo acima).' } });
+          recebido: { situacao: 'cancelado', obs: 'O servidor aplica no financeiro o encerramento pela origem (prévia confirmada: recorrências param; títulos futuros preservados ou cancelados — FIN-10).' } });
         else if (k.situacao === 'nao_fechado') registrar({ op: 'Marcar como não fechado', metodo: 'POST', rota: base + '/nao-fechado', enviado: { motivo: k.motivoNaoFechado }, recebido: { situacao: 'nao_fechado' } });
         else registrar({ op: 'Mudar situação', metodo: 'PATCH', rota: base + '/situacao', enviado: { situacao: k.situacao }, recebido: { situacao: k.situacao } });
       }
       if (m.indexOf('evolucoes') >= 0) {
         var novas = (k.evolucoes || []).filter(function (e) { return !(a.evolucoes || []).some(function (x) { return x.id === e.id; }); });
         novas.forEach(function (e) { registrar({ op: 'Registrar evolução', metodo: 'POST', rota: base + '/evolucoes', enviado: { texto: e.texto }, recebido: { id: e.id, autor: e.autor, em: e.em } }); });
-      }
-      if (m.indexOf('cobranca') >= 0) {
-        var ga = (a.cobranca && a.cobranca.grupos) || {}, gd = (k.cobranca && k.cobranca.grupos) || {};
-        if (JSON.stringify(a.cobranca && a.cobranca.valorAcao) !== JSON.stringify(k.cobranca && k.cobranca.valorAcao))
-          registrar({ op: 'Salvar valor total da ação', metodo: 'PUT', rota: base + '/cobranca/valor-acao', enviado: { valorAcao: k.cobranca.valorAcao },
-            recebido: { valorAcao: k.cobranca.valorAcao, obs: 'O servidor recalcula êxito, sucumbência em % e valor do cliente ainda não enviados (CON-27).' } });
-        Object.keys(gd).forEach(function (gid) {
-          var x = ga[gid] || {}, y = gd[gid];
-          var semEnvio = function (g) { var c = copia(g) || {}; delete c.envio; delete c.cancelados; return c; };
-          if (!x.envio && y.envio) registrar({ op: 'Enviar ao financeiro: ' + gid, metodo: 'POST', rota: base + '/cobranca/' + gid + '/enviar', enviado: null,
-            recebido: { envio: y.envio, obs: 'O servidor do contrato chama a porta do financeiro (gerarContasReceber — ver a chamada registrada logo acima).' } });
-          if (x.envio && !y.envio) registrar({ op: 'Cancelar lançamento: ' + gid, metodo: 'POST', rota: base + '/cobranca/' + gid + '/cancelar', enviado: { motivo: ((y.cancelados || []).slice(-1)[0] || {}).motivo || '' },
-            recebido: { envio: null, cancelados: y.cancelados } });
-          if (JSON.stringify(semEnvio(x)) !== JSON.stringify(semEnvio(y))) registrar({ op: 'Salvar lançamento: ' + gid, metodo: 'PUT', rota: base + '/cobranca/' + gid, enviado: dtoGrupo(y),
-            recebido: { ok: true, status: 'configurado ou pendente (calculado pelo servidor)' } });
-        });
       }
       var dados = m.filter(function (c) { return CAMPOS_CONTRATO.indexOf(c) >= 0; });
       if (dados.length) registrar({ op: 'Editar caso', modulo: 'contratos', metodo: 'PUT', rota: base, enviado: dtoContrato(k, false),
@@ -348,52 +312,39 @@
       titulo: 'Casos',
       intro: 'O CASO é o atendimento (sempre existe). Cadastro curto: só cliente, título e responsável (CON-36). O CONTRATO é o acordo dentro do caso: documento assinado ou aceite confirmado sem documento — é ele que libera a cobrança. Os PROCESSOS ficam dentro do caso (ver aba Processos). Regras em casos.md (CON-xx). O caso só fala com o financeiro pela porta (ver aba Financeiro).',
       campos: [
-        ['clienteId', 'número', T.S, 'Só cliente ativo (CON-04). Não pode mudar depois de algo enviado ao financeiro.'],
+        ['clienteId', 'número', T.S, 'Só cliente ativo (CON-04). Não pode mudar depois que o caso tiver lançamento no financeiro.'],
         ['titulo', 'texto (até 200)', T.S, 'Nome curto do caso. Antes se chamava "servico".'],
-        ['responsaveis[]', 'lista de nomes (no banco: tabela caso_responsavel com usuarioId)', T.S, 'Pelo menos 1. Só advogados da equipe (CON-40).'],
+        ['responsaveis[]', 'lista de nomes (no banco: tabela caso_responsavel com usuarioId)', T.S, 'Pelo menos 1. Qualquer usuário do escritório (CON-40).'],
         ['prioridade', '"baixa" | "normal" | "alta" | "urgente"', T.N, 'Padrão "normal" (CON-41).'],
         ['area', 'texto (lista)', T.N, 'Previdenciário, Trabalhista, Cível, Família, Tributário, Empresarial, Consumidor, Criminal, Imobiliário.'],
         ['descricao', 'texto longo (até 4.000)', T.N, ''],
         ['envolvidos[]', '{nome, qualificacao}', T.N, 'Até 20. Os dois campos são obrigatórios em cada linha; linha vazia é descartada (CON-37). No banco: tabela própria.'],
         ['etiquetas[]', 'texto (até 30 cada)', T.N, 'Até 10, sem repetir (CON-38).'],
         ['observacoes', 'texto longo (até 4.000)', T.N, 'Anotações internas.'],
-        ['cobranca.valorAcao', 'decimal', T.N, 'Valor total da ação: base do êxito e da sucumbência em % (CON-27).'],
-        ['cobranca.lancamentos.{contratual|exito|sucumbencia|cliente}', 'objeto', 'Condicional', 'Um por lançamento (CON-22). Contratual sempre existe.'],
-        ['  .aplica', 'true | false | null', T.S, 'Sim / Não se aplica / A definir (o contratual não tem "A definir").'],
-        ['  .forma', '"avista" | "parcelado" | "recorrente"', 'Se aplica', 'Recorrente só no contratual.'],
-        ['  .total, .quantidadeParcelas, .primeiroVencimento', 'decimal, número (1–60), data', 'Se não recorrente', ''],
-        ['  .parcelas[]', '{numero, valor, vencimento, recebedor, fixa}', 'Se não recorrente', 'A soma tem de bater com o total. "fixa" = valor digitado à mão (CON-28). recebedor: "escritorio" | "cliente".'],
-        ['  .recorrencia', '{valor, periodicidade, dia, inicio, fim}', 'Se recorrente', 'periodicidade: mensal, bimestral, trimestral, semestral, anual. fim opcional.'],
-        ['  .percentual / .tipoSucumbencia', 'decimal 0–100 / "percentual" | "valor"', T.N, 'Êxito e sucumbência.'],
-        ['  .pagador, .formaPagamento', 'texto', T.N, 'Quem paga (Cliente, Parte contrária, Outro); forma (Pix, Boleto...).']
+        ['versao', 'número', 'Do servidor', 'Versão do registro (GER-09). O PUT envia a versão lida (If-Match); se a do banco for outra, 409 com o registro atual.']
       ],
       geradosServidor: ['id', 'numero (sequencial de 4 dígitos, CON-05)', 'quantidade de processos (para a lista e o resumo)', 'situacao (começa "aguardando_assinatura" = Aguardando contrato)', 'contrato (documento ou aceite, rotas /contrato)', 'criadoEm', 'historico (CON-15)',
-        'assinado (pela rota de assinatura)', 'lancamentos[].envio (pela rota de envio)', 'evolucoes (rota própria)', 'arquivos (rotas de arquivos)'],
+        'assinado (pela rota de assinatura)', 'versao (GER-09)', 'evolucoes (rota própria)', 'arquivos (rotas de arquivos)'],
       operacoes: [
         { op: 'Listar / pesquisar', metodo: 'GET', rota: '/api/casos?busca=&situacao=&responsavel=&pagina=1 (responsavel = um dos responsáveis)', quando: 'Casos e Processos > Casos. A busca olha cliente, título, área, etiquetas e nº.', enviado: null,
-          recebido: { total: 11, porSituacao: { aguardando_assinatura: 1, aguardando_inicio: 3, em_andamento: 4, concluido: 1, nao_fechado: 1, cancelado: 1 }, itens: [{ id: 5, numero: '0005', cliente: { id: 2, nome: 'Mariana Duarte Lopes' }, titulo: 'Reclamação trabalhista...', area: 'Trabalhista', responsaveis: ['Ivo Neto', 'Carlos Eduardo'], prioridade: 'alta', situacao: 'em_andamento', pendenteFinanceiro: false, processos: 1 }] } },
+          recebido: { total: 11, porSituacao: { aguardando_assinatura: 1, aguardando_inicio: 3, em_andamento: 4, concluido: 1, nao_fechado: 1, cancelado: 1 }, itens: [{ id: 5, numero: '0005', cliente: { id: 2, nome: 'Mariana Duarte Lopes' }, titulo: 'Reclamação trabalhista...', area: 'Trabalhista', responsaveis: ['Ivo Neto', 'Carlos Eduardo'], prioridade: 'alta', situacao: 'em_andamento', processos: 1 }] } },
         { op: 'Criar caso', metodo: 'POST', rota: '/api/casos', quando: '"Novo caso" > Salvar.',
           enviado: { clienteId: 2, titulo: 'Reclamação trabalhista por horas extras', responsaveis: ['Ivo Neto'], prioridade: 'normal', area: 'Trabalhista', descricao: null, envolvidos: [{ nome: 'Metalúrgica Paulista S/A', qualificacao: 'Parte contrária' }], etiquetas: ['urgente'], observacoes: null },
           recebido: { id: 14, numero: '0014', situacao: 'aguardando_assinatura', criadoEm: '2026-12-03T18:40:00' },
-          naoEntra: ['id, numero, situacao, criadoEm, historico (o servidor gera)', 'assinado, evolucoes, arquivos (rotas próprias)', 'Nada vai ao financeiro ao salvar (o envio é manual, CON-23)'],
+          naoEntra: ['id, numero, situacao, criadoEm, historico (o servidor gera)', 'assinado, evolucoes, arquivos (rotas próprias)', 'Nada vai ao financeiro ao salvar: os lançamentos são feitos na aba Financeiro, pelas rotas do financeiro (CON-22)'],
           erros: { status: 400, erros: { clienteId: 'Escolha o cliente.', titulo: 'Dê um título ao caso.' } } },
         { op: 'Editar dados do caso', metodo: 'PUT', rota: '/api/casos/{id}', quando: 'Editar > Salvar (aba Resumo).',
           enviado: { clienteId: 2, titulo: '...', responsaveis: ['Ivo Neto'], prioridade: 'normal', area: 'Trabalhista', descricao: '...', envolvidos: [], etiquetas: [], observacoes: null },
-          recebido: { id: 5, numero: '0005', situacao: 'em_andamento' }, naoEntra: ['Caso concluído, cancelado ou não fechado: o servidor recusa (409)', 'clienteId não muda se já houve envio ao financeiro (409)'] },
-        { op: 'Salvar um lançamento da cobrança', metodo: 'PUT', rota: '/api/casos/{id}/cobranca/{contratual|exito|sucumbencia|cliente}', quando: 'Aba Honorários e financeiro > etapa do lançamento > Salvar (não envia nada).',
-          enviado: { aplica: true, forma: 'parcelado', total: 3000, quantidadeParcelas: 3, primeiroVencimento: '2027-01-15', pagador: 'Cliente', formaPagamento: 'Pix',
-            parcelas: [{ numero: 1, valor: 500, vencimento: '2027-01-15', recebedor: 'escritorio', fixa: true }, { numero: 2, valor: 1250, vencimento: '2027-02-15', recebedor: 'escritorio', fixa: false }, { numero: 3, valor: 1250, vencimento: '2027-03-15', recebedor: 'escritorio', fixa: false }] },
-          recebido: { ok: true, status: 'configurado' }, naoEntra: ['Lançamento já enviado: o servidor recusa; para mudar, cancelar o lançamento antes (CON-24)'] },
-        { op: 'Salvar lançamento recorrente (mensalista)', metodo: 'PUT', rota: '/api/casos/{id}/cobranca/contratual', quando: 'Contratual com forma "Recorrente".',
-          enviado: { aplica: true, forma: 'recorrente', pagador: 'Cliente', formaPagamento: 'Boleto', recorrencia: { valor: 2500, periodicidade: 'mensal', dia: 5, inicio: '2026-02-05', fim: null } },
-          recebido: { ok: true, status: 'configurado' },
-          naoEntra: ['O contrato manda só a recorrência; previsão e lançamento das mensalidades são regra do Financeiro (combinado em 03/12/2026). Hoje o protótipo ainda envia 12 parcelas — ajuste pendente.'] },
-        { op: 'Enviar lançamentos ao financeiro', metodo: 'POST', rota: '/api/casos/{id}/cobranca/enviar', quando: 'Etapa "Resumo e envio" > Enviar para o financeiro (CON-23).',
-          enviado: { lancamentos: ['contratual', 'exito'] }, recebido: { enviados: [{ grupo: 'contratual', lote: 'L...', parcelas: 3, total: 3000 }], obs: 'O servidor chama IFinanceiroService.gerarContasReceber uma vez por lançamento.' } },
+          recebido: { id: 5, numero: '0005', situacao: 'em_andamento' }, naoEntra: ['Caso concluído, cancelado ou não fechado: o servidor recusa (409)', 'clienteId não muda se o caso já tiver lançamento no financeiro (409)'] },
+        { op: 'Lançar no financeiro pelo caso', metodo: 'POST', rota: '/api/financeiro/contas (ou /recorrencias) com origem do caso', quando: 'Aba Financeiro do caso > Nova conta a receber / Nova recorrência (CON-22, CON-08).',
+          enviado: { fluxo: 'receber', pessoa: 'Mariana Duarte Lopes', pessoaClienteId: 2, clienteId: 2, descricao: 'Honorário de êxito', natureza: 'Honorário de êxito', area: 'Trabalhista',
+            origem: { tipo: 'Caso', id: 5, descricao: 'Caso 0005 · Mariana Duarte Lopes', processoId: 3 }, parcelas: [{ valor: 12000, vencimento: '2027-03-10' }] },
+          recebido: { id: 'CT-...', origem: { tipo: 'Caso', id: 5, grupo: 'exito', processoId: 3 }, titulos: ['T-...'] },
+          naoEntra: ['O caso não guarda nada de dinheiro (FIN-46): a conta é do financeiro, com origem no caso', 'Valor destinado ao cliente: recebedor "escritorio" | "cliente"; cliente obrigatório'] },
         { op: 'Confirmar contratação sem documento', metodo: 'POST', rota: '/api/casos/{id}/contrato/aceite', quando: 'Aba Contrato > Confirmar sem documento (CON-33).',
           enviado: { forma: 'whatsapp', obs: 'Aprovou a proposta de R$ 800,00 por WhatsApp em 02/12' },
           recebido: { contrato: { semDocumento: true, forma: 'whatsapp', em: '2026-12-02T14:30:00', por: 'João Marchioro' }, situacao: 'aguardando_inicio' },
-          naoEntra: ['forma: "verbal" | "whatsapp" | "email" | "outro" (obrigatória); obs opcional, até 300 caracteres', 'Libera o envio ao financeiro, como o documento assinado'] },
+          naoEntra: ['forma: "verbal" | "whatsapp" | "email" | "outro" (obrigatória); obs opcional, até 300 caracteres', 'A situação passa para Contratado (aguardando_inicio)'] },
         { op: 'Marcar como não fechado', metodo: 'POST', rota: '/api/casos/{id}/nao-fechado', quando: 'Caso sem contrato > "Cliente não fechou" (CON-34).', enviado: { motivo: 'Achou o valor alto' }, recebido: { situacao: 'nao_fechado' } },
         { op: 'Reabrir caso', metodo: 'POST', rota: '/api/casos/{id}/reabrir', quando: 'Caso "Não fechado" ou "Concluído" > Reabrir caso. Concluído volta para a situação de antes.', enviado: null, recebido: { situacao: 'aguardando_assinatura' } },
         { op: 'Concluir caso', metodo: 'POST', rota: '/api/casos/{id}/concluir', quando: 'Botão "Concluir caso" — liberado em qualquer situação aberta (CON-42).',
@@ -478,13 +429,13 @@
       campos: [
         ['conta.fluxo', '"receber" | "pagar"', T.S, 'FIN-14.'],
         ['conta.pessoa', 'texto (até 150)', T.S, 'Devedor (a receber) ou credor (a pagar).'],
-        ['conta.clienteId', 'número', T.N, 'Preenchido quando o devedor é um cliente cadastrado.'],
+        ['conta.clienteId', 'número', T.N, 'Cliente do escritório na conta (do caso, ou escolhido em Contas a receber). Obrigatório em "terceiros".'],
+        ['conta.pessoaClienteId', 'número', T.N, 'Preenchido quando o DEVEDOR é um cliente cadastrado; o nome acompanha o cadastro (FIN-44).'],
         ['conta.descricao', 'texto (até 150)', T.S, ''],
         ['conta.modalidadePadrao', 'texto', T.N, 'FIN-16. Copiada para os títulos.'],
         ['conta.area / recorrencia.area', 'texto', T.N, 'Área jurídica (FIN-41), da lista única do sistema (padrões + cadastradas). Na conta lançada pelo caso, vem do caso.'],
-        ['conta.origem', '{tipo, id, grupo, descricao}', T.N, 'Só quando lançada por outro módulo (caso). FIN-01.'],
-        ['conta.natureza / tipoValor', 'texto / "receita" | "terceiros" | "reembolso" | "despesa"', T.N, 'Lançamentos do caso. "terceiros" não entra na projeção (FIN-38). "reembolso" e "despesa" vêm das despesas do caso (CON-45, FIN-42).'],
-        ['conta.despesaId', 'texto', T.N, 'Na conta a pagar de uma despesa do caso: id da despesa (CON-45).'],
+        ['conta.origem', '{tipo: "Caso", id, grupo, descricao, processoId?}', T.N, 'Quando ligada a um caso (e, opcionalmente, a um processo dele). FIN-01, PRO-13.'],
+        ['conta.natureza / tipoValor', 'texto / "receita" | "despesa" | "terceiros"', T.N, 'Tipo de lançamento e tipo de valor (FIN-46). "terceiros" = dinheiro do cliente, fora da receita e da projeção (FIN-38). "despesa" = despesa do caso (CON-45, FIN-42).'],
         ['titulo.valor', 'decimal > 0', T.S, 'Nunca abaixo do já recebido (FIN-18).'],
         ['titulo.vencimento', 'aaaa-mm-dd', T.S, ''],
         ['titulo.modalidade / recebedor', 'texto / "escritorio" | "cliente"', T.N, ''],
@@ -534,16 +485,17 @@
           enviado: { valor: 1500, data: '2026-12-07', forma: 'Pix' }, recebido: { contaId: 'CT-...', origemCadastro: 'Antecipação' } },
         { op: 'Auditoria', metodo: 'GET', rota: '/api/financeiro/{contas|titulos|recorrencias}/{id}/auditoria', quando: 'Aba Auditoria das gavetas (FIN-36).', enviado: null,
           recebido: [{ em: '2026-12-07T15:30:00', por: 'João Marchioro', acao: 'Recebimento registrado', detalhe: 'PG-... · R$ 200,00 · Data efetiva 07/12/2026 · Pix' }] },
-        { op: 'Porta: gerarContasReceber', metodo: 'PORTA', rota: 'IFinanceiroService.gerarContasReceber(pedido)', quando: 'Envio de um lançamento do caso: 1 conta com 1 título por parcela (FIN-01).',
-          enviado: { origem: { tipo: 'Caso', id: 5, grupo: 'contratual', descricao: 'Caso 0005 · Mariana Duarte Lopes · Contratual' }, clienteId: 2, modalidadeSugerida: 'Trabalhista', natureza: 'Honorário contratual', tipoValor: 'receita',
-            parcelas: [{ numero: 1, valor: 1000, vencimento: '2026-05-10', recebedor: 'escritorio' }] },
-          recebido: { ok: true, lote: 'CT-...', contas: [{ id: 'T-...', numero: 1, totalParcelas: 6, valor: 1000, situacao: 'Aberto', recebido: 0, saldo: 1000 }] } },
-        { op: 'Porta: consultarPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.consultarPorOrigem(origem)', quando: 'Aba financeiro do caso.', enviado: { tipo: 'Caso', id: 5 },
-          recebido: [{ id: 'T-...', lote: 'CT-...', grupo: 'contratual', numero: 5, totalParcelas: 6, valor: 1000, situacao: 'Parcial', atrasada: true, recebido: 500, saldo: 500, podeReceber: true, podeEditar: true, podeCancelar: true }] },
-        { op: 'Porta: cancelarAbertasDaOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarAbertasDaOrigem(origem, motivo)', quando: 'Cancelar o caso (FIN-10).',
-          enviado: [{ tipo: 'Caso', id: 6 }, 'Caso cancelado: empresa encerrou atividades'], recebido: { canceladas: ['(títulos)'], naoCanceladas: [{ conta: '(título)', motivo: 'Já tem recebimento de R$ 400,00...' }] } },
-        { op: 'Porta: cancelarLancamento', metodo: 'PORTA', rota: 'IFinanceiroService.cancelarLancamento(origem, motivo)', quando: 'FIN-08: tudo ou nada.', enviado: [{ tipo: 'Caso', id: 5, grupo: 'exito' }, 'Valor da ação mudou'], recebido: { ok: true, canceladas: ['(títulos)'], total: 12000 } },
-        { op: 'Porta: adicionarParcela', metodo: 'PORTA', rota: 'IFinanceiroService.adicionarParcela(origem, dados, motivo)', quando: 'FIN-09.', enviado: [{ tipo: 'Caso', id: 5, grupo: 'contratual' }, { valor: 500, vencimento: '2027-02-10', recebedor: 'escritorio' }, 'Acordo de custas extras'], recebido: { ok: true, conta: '(título)' } }
+        { op: 'Porta: consultarCobrancasPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.consultarCobrancasPorOrigem(origem)', quando: 'Aba Financeiro do caso e do processo (CON-29, PRO-13).', enviado: { tipo: 'Caso', id: 5 },
+          recebido: { cobrancas: [{ referencia: { tipo: 'lote_legado | recorrencia', id: 'CT-... | REC-...' }, origem: { tipo: 'Caso', id: 5, grupo: 'exito', processoId: 3 }, situacao: 'Aberta', titulos: ['(títulos com valor, recebido, saldo e situação)'] }] } },
+        { op: 'Porta: despesasDaOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.despesasDaOrigem(origem)', quando: 'Aba Despesas do caso (CON-45).', enviado: { tipo: 'Caso', id: 5 },
+          recebido: [{ id: 'CT-...', descricao: 'Custas iniciais', valor: 380, data: '2026-03-02', por: 'Ivo Neto', em: '2026-03-02T10:00:00', cancelada: false }] },
+        { op: 'Porta: lancarDespesaDoCaso', metodo: 'PORTA', rota: 'IFinanceiroService.lancarDespesaDoCaso(pedido)', quando: 'Adicionar despesa no caso: conta a pagar já paga (FIN-42).',
+          enviado: { origem: { tipo: 'Caso', id: 5 }, clienteId: 2, descricao: 'Custas iniciais', valor: 380, data: '2026-03-02', area: 'Trabalhista' }, recebido: { ok: true, contaId: 'CT-...', tituloId: 'T-...' } },
+        { op: 'Porta: alterarAreaPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.alterarAreaPorOrigem(origem, area, motivo)', quando: 'Área do caso alterada e confirmada (CON-46, FIN-45).',
+          enviado: [{ tipo: 'Caso', id: 5 }, 'Tributário', 'área do caso 0005 alterada'], recebido: { ok: true, contas: 2, recorrencias: 0 } },
+        { op: 'Porta: preverEncerramentoPorOrigem / encerrarPorOrigem', metodo: 'PORTA', rota: 'IFinanceiroService.encerrarPorOrigem(pedido)', quando: 'Cancelar o caso (CON-16, FIN-10).',
+          enviado: { origem: { tipo: 'Caso', id: 6 }, dataCorte: '2026-12-12', versaoPrevia: '(da prévia)', chaveIdempotencia: 'cancelar-caso:6', motivo: 'Empresa encerrou atividades', cancelarTitulosFuturos: false },
+          recebido: { ok: true, recorrenciasEncerradas: ['REC-...'], titulosCancelados: [], preservados: ['(títulos)'] }, erros: { erro: 'Prévia desatualizada. Revise e confirme novamente.' } }
       ]
     },
     convencoes: {

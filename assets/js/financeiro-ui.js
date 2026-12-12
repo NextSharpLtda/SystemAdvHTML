@@ -124,8 +124,7 @@
   }
   /* GER-09 (10/12/2026): o financeiro mudou em outra aba — a gaveta aberta se atualiza e um formulário aberto ganha um aviso.
      As ações já releem os dados na hora (nada é gravado por cima); o aviso é para a pessoa conferir os números que está vendo. */
-  window.addEventListener('storage', function (e) {
-    if (e.key && e.key !== 'nextjuri.financeiro') return;
+  NJ.eventos.on('financeiro.alterado', function () {
     if (gaveta.aberta) desenharGaveta();
     var d = ultimoDialogo(), corpo = d && d.querySelector('.nj-modal-body');
     if (corpo && !corpo.querySelector('.nj-fin-desatualizado'))
@@ -396,7 +395,11 @@
     return campo('Cliente', '<div class="nj-input" style="display:flex;align-items:center;background:var(--nj-subtle)">' + esc(caso.pessoa) + (caso.documento ? '<span class="nj-muted" style="margin-left:6px">· ' + esc(caso.documento) + '</span>' : '') + '</div><input type="hidden" name="pessoa" value="' + esc(caso.pessoa) + '">',
         { ajuda: 'Caso ' + esc(caso.numero) + '. A conta fica ligada a este caso.' }) +
       campoPagador(caso) +
-      (comRecebedor && window.NJProcessos && caso.origem ? '<input type="hidden" name="casoId" value="' + esc(caso.origem.id) + '">' +
+      (comRecebedor && caso.processo ? '<input type="hidden" name="casoId" value="' + esc(caso.origem.id) + '">' +      /* aberto pelo processo: processo fixo */
+        campo('Processo', '<div class="nj-input" style="display:flex;align-items:center;background:var(--nj-subtle)">' + esc(caso.processo.rotulo) + '</div>' +
+          '<input type="hidden" name="processo" value="' + esc(caso.processo.rotulo) + '"><input type="hidden" name="processoId" value="' + esc(caso.processo.id) + '">',
+          { ajuda: 'A conta fica ligada a este processo e aparece também no caso.' }) + '<div class="nj-field" aria-hidden="true"></div>'
+      : comRecebedor && window.NJProcessos && caso.origem ? '<input type="hidden" name="casoId" value="' + esc(caso.origem.id) + '">' +
         comboPessoa('processo', 'processos', '', null, { rotulo: 'Processo', opcional: true, icone: 'gavel', placeholder: 'Número ou título do processo',
           ajuda: 'Só os processos deste caso.' }) + '<div class="nj-field" aria-hidden="true"></div>' : '') +
       camposTipo(caso.natureza, comRecebedor);
@@ -509,7 +512,7 @@
         var tp = receber ? tipoLido(v) : { ok: true, valor: '' }; if (!tp.ok) return tp;
         var vi = receber ? vinculoLido(v) : { ok: true }; if (!vi.ok) return vi;
         var pg = caso ? pagadorLido(v) : { ok: true }; if (!pg.ok) return pg;
-        if (caso) return F.criarConta({ fluxo: 'receber', pessoa: pg.pessoa, clienteId: caso.clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
+        if (caso) return F.criarConta({ fluxo: 'receber', pessoa: pg.pessoa, pessoaClienteId: pg.clienteId || null, clienteId: caso.clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
           origem: comProcesso(caso.origem, vi.processo), area: ar.valor, parcelas: parcelas });
         if (receber && !String(v.pessoa || '').trim()) return { ok: false, erro: 'Informe o devedor.' };
         var pe = pessoaDoCombo(fluxo, v, 'pessoa'); if (!pe.ok) return pe;
@@ -518,7 +521,7 @@
         var clienteId = Number(v.clienteId) || pe.clienteId || null;
         if (tp.valor === 'Valor destinado ao cliente' && !Number(v.clienteId)) return { ok: false, erro: 'Escolha o cliente que vai receber o valor.' };
         var origem = vi.caso && window.NJContratos ? comProcesso(NJContratos.origem(vi.caso), vi.processo) : null;
-        return F.criarConta({ fluxo: 'receber', pessoa: pe.pessoa, clienteId: clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
+        return F.criarConta({ fluxo: 'receber', pessoa: pe.pessoa, pessoaClienteId: pe.clienteId || null, clienteId: clienteId, descricao: v.descricao || tp.valor, natureza: tp.valor, recebedor: v.recebedor,
           modalidade: m.valor, origem: origem, area: ar.valor, parcelas: parcelas });
       }
     }).then(function (r) { if (!r) return; concluido('Conta criada' + (caso ? ' no caso ' + caso.numero + ': ' + r.conta.descricao.split(' · ')[0] : '') + '.'); if (!caso) abrirGaveta('conta', r.conta.id); return r; });
@@ -699,8 +702,9 @@
         var ar = areaLida(v); if (!ar.ok) return ar;
         var tp = caso ? tipoLido(v) : { ok: true, valor: '' }; if (!tp.ok) return tp;
         var pe = caso ? pagadorLido(v) : pessoaDoCombo(fluxo, v, 'pessoa'); if (pe.ok === false) return pe;
+        var devedorCli = pe.clienteId || null;
         if (caso) pe = { pessoa: pe.pessoa, clienteId: caso.clienteId };
-        return F.criarRecorrencia({ area: ar.valor, fluxo: fluxo, pessoa: pe.pessoa, clienteId: pe.clienteId, descricao: v.descricao, valor: v.valor,
+        return F.criarRecorrencia({ area: ar.valor, fluxo: fluxo, pessoa: pe.pessoa, pessoaClienteId: devedorCli, clienteId: pe.clienteId, descricao: v.descricao, valor: v.valor,
           origem: caso ? caso.origem : null, natureza: tp.valor,
           primeiroVencimento: v.primeiroVencimento, periodicidade: v.periodicidade, terminoVigencia: v.terminoVigencia, modalidade: caso ? (m.valor || ({ 'Honorário contratual': 'Assessoria mensal' }[tp.valor] || '')) : m.valor,
           proximaRevisao: v.proximaRevisao, retroativas: lerRetro(ctx.form.querySelector('#fin-retro')) });
@@ -897,7 +901,7 @@
         (c.recorrenciaId ? '<span class="nj-chip"><span class="material-icons" style="font-size:14px">autorenew</span>Recorrente</span>' : '') + '</div>' +
       '<div class="nj-metricas" data-regra="FIN-13">' + metrica('Total ativo', din(Q.totalAtivo(c))) + metrica(L.recebido, din(Q.recebidoConta(c)), 'nj-text-success') + metrica('Saldo', din(Q.saldoConta(c))) + '</div>' +
       '<div class="nj-ro-grid">' + ro(L.pessoa, esc(c.pessoa || '—')) + ro('Cadastro', dt(c.criadaEm)) + ro('Modalidade', esc(Q.modalidadeConta(c))) + ro('Área jurídica', esc(c.area || '')) +
-        (c.origem ? ro('Origem', esc(c.origem.descricao || c.origem.tipo)) : '') + '</div>' +
+        (c.origem ? ro('Origem', esc(c.origem.descricao || c.origem.tipo) + (c.origem.processo ? '<div class="nj-cell-sub">Processo ' + esc(c.origem.processo) + '</div>' : '')) : '') + '</div>' +
       '<div class="nj-fin-secao"><span class="nj-form-section">Títulos da conta (' + ts.length + ')</span>' +
         (cancelada || terc ? '' : botao('Adicionar título', 'data-g-acao="add-titulo"', 'add', 'nj-btn--text')) + '</div>' +
       '<div class="nj-linhas" data-regra="FIN-12">' + ts.map(function (t) {
@@ -1042,6 +1046,52 @@
     return '<div class="nj-money-summary"><span>Recebido <b class="nj-text-success">' + din(r.recebido) + '</b></span><span>Em aberto <b>' + din(r.emAberto) + '</b></span>' +
       '<span>Vencido <b class="' + (r.vencido > 0 ? 'nj-text-danger' : '') + '">' + din(r.vencido) + '</b></span></div>';
   }
+  /* Painel de lançamentos de uma origem (caso ou processo) — 11/12/2026: o mesmo HTML no caso e no processo.
+     cobr: F.consultarCobrancasPorOrigem(...).cobrancas (já filtradas). op: { pode, abertos, texto, botoes, vazio, mostrarProcesso } */
+  function painelOrigem(cobr, op) {
+    op = op || {};
+    var kpi = function (rotulo, valor, legenda, cls) { return '<div class="nj-kpi"><div class="nj-kpi-label">' + rotulo + '</div><div class="nj-kpi-value ' + (cls || '') + '">' + valor + '</div><div class="nj-kpi-caption">' + legenda + '</div></div>'; };
+    var todas = cobr.reduce(function (a, c) { return a.concat(c.titulos); }, []);
+    var receitas = resumo(todas.filter(function (t) { return t.tipoValor !== 'terceiros'; }));
+    var terc = todas.filter(function (t) { return t.tipoValor === 'terceiros'; }), rt = resumo(terc), pode = !!op.pode, abertos = op.abertos || {};
+    var html = '<div class="nj-kpi-grid nj-fin-kpis" data-regra="CON-29">' +
+        kpi('Recebido', din(receitas.recebido), 'Do total de ' + din(receitas.total), receitas.recebido > 0 ? 'nj-text-success' : '') +
+        kpi('Em aberto', din(receitas.emAberto), 'A vencer', receitas.emAberto > 0 ? 'nj-text-info' : '') +
+        kpi('Vencido', din(receitas.vencido), receitas.vencido > 0 ? 'Cobrar o cliente' : 'Nada vencido', receitas.vencido > 0 ? 'nj-text-danger' : '') +
+        (terc.length ? kpi('Valor do cliente', din(rt.recebido) + ' <small>de ' + din(rt.total) + '</small>', 'Não é receita do escritório') : kpi('Valor do cliente', '—', 'Nenhum lançado')) +
+      '</div>' +
+      '<div class="nj-row" style="flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:20px 0 12px">' +
+        '<p class="nj-field-help" style="margin:0;flex:1;min-width:260px">' + (op.texto || '') + '</p>' +
+        '<div class="nj-row" style="gap:8px">' + (op.botoes || '') + '</div></div>';
+    if (!cobr.length) return html + '<div class="nj-empty"><span class="material-icons">account_balance_wallet</span><div class="nj-empty-text">' + (op.vazio || 'Nenhuma conta.') + '</div></div>';
+    cobr.slice().sort(function (a, b) { var va = (a.titulos[0] || {}).vencimento || '', vb = (b.titulos[0] || {}).vencimento || ''; return va < vb ? -1 : 1; }).forEach(function (cb) {
+      var rec = cb.referencia.tipo === 'recorrencia', id = cb.referencia.id;
+      var obj = rec ? Q.recorrencia(id) : Q.conta(id); if (!obj) return;
+      var natureza = obj.natureza || (cb.titulos[0] || {}).natureza || 'Outros', grupo = cb.origem.grupo;
+      var cancelada = !rec && Q.contaCancelada(obj), terceiros = obj.tipoValor === 'terceiros';
+      var titulo = String(obj.descricao || natureza).split(' · Caso ')[0];
+      var proc = op.mostrarProcesso && obj.origem && obj.origem.processo ? obj.origem.processo : '';
+      var meta = rec ? 'Recorrência ' + esc(String(obj.periodicidade || '').toLowerCase()) + ' · ' + din(obj.valor) + ' · ' + esc(cb.situacao) +
+          (cb.ocorrenciasPrevistas.length ? ' · próximas: ' + cb.ocorrenciasPrevistas.slice(0, 3).map(function (x) { return dt(x.venc); }).join(', ') : '')
+        : esc(obj.id) + ' · lançada em ' + dt(obj.criadaEm) + ' · total ' + din(Q.totalAtivo(obj)) + (terceiros ? ' · recebedor ' + (((cb.titulos[0] || {}).recebedor === 'cliente') ? 'cliente' : 'escritório') : '');
+      if (obj.pessoa && obj.pessoaClienteId !== obj.clienteId) meta += ' · devedor ' + esc(obj.pessoa);
+      var acoes = '<button class="nj-btn nj-btn--text" type="button" data-caso-detalhe="' + (rec ? 'recorrencia' : 'conta') + ':' + esc(id) + '"><span class="material-icons">visibility</span>Detalhes</button>' +
+        (pode && !rec && !cancelada && !terceiros ? '<button class="nj-btn nj-btn--text" type="button" data-caso-addtit="' + esc(id) + '"><span class="material-icons">add</span>Adicionar parcela</button>' : '') +
+        /* valor do cliente lançado por engano: pode ser cancelado enquanto não houver entrada (FIN-43) */
+        (pode && !rec && !cancelada && (!terceiros || !(Q.recebidoConta(obj) > 0)) ? '<button class="nj-btn nj-btn--text nj-btn--danger" type="button" data-caso-cancelar="' + esc(id) + '"><span class="material-icons">block</span>Cancelar conta</button>' : '');
+      var chave = (rec ? 'rec:' : 'conta:') + id;
+      html += '<details class="nj-fin-painel' + (cancelada ? ' is-muted' : '') + '" data-fin-painel="' + esc(chave) + '"' + (abertos[chave] ? ' open' : '') + '>' +
+        '<summary><div class="nj-fin-painel-tit">' + chipNatureza(natureza, grupo) + (titulo !== natureza ? ' <b>' + esc(titulo) + '</b>' : '') +
+            (proc ? ' <span class="nj-chip" data-tip="Conta ligada a este processo"><span class="material-icons" style="font-size:14px">gavel</span>' + esc(proc) + '</span>' : '') +
+            (terceiros ? ' <span class="nj-chip" data-tip="Entrada e repasse em Financeiro › Valores de clientes.">Valor de terceiros</span>' : '') +
+            (cancelada ? ' <span class="nj-chip">Cancelada</span>' : '') +
+            '<div class="nj-field-help" style="margin-top:4px">' + meta + '</div></div>' +
+          '<div class="nj-fin-painel-res">' + resumoHtml(cb.titulos) + '</div></summary>' +
+        '<div class="nj-fin-painel-corpo"><div class="nj-row nj-fin-painel-acoes">' + acoes + '</div>' +
+          '<div data-regra="CON-29">' + tabela(cb.titulos, { semNatureza: true }) + '</div></div></details>';
+    });
+    return html;
+  }
   function tabela(contas, op) {
     op = op || {};
     if (!contas.length) return '<p class="nj-field-help">Nenhuma parcela.</p>';
@@ -1137,7 +1187,7 @@
     RECEBEDORES: RECEBEDORES, mascaraMoeda: mascaraMoeda, lerMoeda: lerMoeda, moedaCampo: moedaCampo, inputMoeda: inputMoeda,
     chip: chip, chipRecorrencia: chipRecorrencia, chipSituacao: chipSituacao, chipNatureza: chipNatureza, configurar: configurar,
     /* caso */
-    resumo: resumo, resumoHtml: resumoHtml, tabela: tabela, ligar: ligar, formulario: formulario, menuTitulo: menuTitulo,
+    resumo: resumo, resumoHtml: resumoHtml, tabela: tabela, painelOrigem: painelOrigem, ligar: ligar, formulario: formulario, menuTitulo: menuTitulo,
     /* gavetas e ações */
     abrirGaveta: abrirGaveta, fecharGaveta: fecharGaveta, registrarGaveta: registrarGaveta, atualizarGaveta: function () { if (gaveta.aberta) desenharGaveta(); },
     novaConta: novaConta, adicionarTitulo: adicionarTitulo, alterarModalidade: alterarModalidade, editarTitulo: editarTitulo, aplicarDesconto: aplicarDesconto,

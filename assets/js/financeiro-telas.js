@@ -367,7 +367,7 @@
     ultimoBruto = lerBruto();
     /* Atualização automática (FIN-35): um lançamento feito em OUTRA aba (caso, recorrências, outra aba do financeiro)
        aparece aqui sem recarregar — ao voltar para esta aba e, se o navegador avisar, na mesma hora. */
-    window.addEventListener('storage', function (e) { if (!e.key || e.key === 'nextjuri.financeiro') atualizarSeMudou(); });
+    NJ.eventos.on('financeiro.alterado', atualizarSeMudou);   /* GER-09: módulo único de eventos (hoje outras abas; depois SignalR) */
     window.addEventListener('message', function (e) { var d = e.data; if (d && d.nj && d.tipo === 'mostrada') atualizarSeMudou(); });
     window.addEventListener('focus', atualizarSeMudou);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) atualizarSeMudou(); });

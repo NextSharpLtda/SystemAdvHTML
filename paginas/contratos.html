@@ -233,13 +233,11 @@
     }
 
     function linhaCaso(k) {
-      var pend = K.pendenciasLancamento(k).length > 0;
       return '<tr class="is-clickable" data-caso="' + k.id + '">' +
         '<td data-label="Nº"><span class="nj-cell-main">' + k.numero + '</span></td>' +
         '<td data-label="Cliente">' + esc(K.nomeCliente(k)) + '</td>' +
         '<td data-label="Título / Área"><div><div>' + esc(k.titulo) + '</div>' + (k.area ? '<div class="nj-cell-sub">' + esc(k.area) + '</div>' : '') + '</div></td>' +
-        '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + K.chip(k.situacao) + K.chipPrioridade(k.prioridade) +
-          (pend ? '<span class="nj-chip nj-chip--warning" data-tip="' + esc(K.pendenciasLancamento(k).join(' · ')) + '">Aguardando lançamento</span>' : '') + '</div></td>' +
+        '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + K.chip(k.situacao) + K.chipPrioridade(k.prioridade) + '</div></td>' +
         '<td data-label="" class="nj-col-actions"><button class="nj-icon-btn js-acoes" type="button" aria-label="Ações do caso ' + k.numero + '" data-tip="Mais ações"><span class="material-icons">more_vert</span></button></td>' +
         '</tr>';
     }

@@ -144,14 +144,41 @@
     });
     return mudou;
   }
+  /* Integração 11/12/2026 (FIN-44): o devedor que É cliente acompanha o cadastro do cliente.
+     "pessoaClienteId" diz que o devedor é aquele cliente (pode ser outra pessoa: parte contrária, seguradora...).
+     Renomeou o cliente → o devedor e a descrição da origem ("Caso 0001 · Nome") passam a mostrar o nome atual;
+     o nome antigo fica na auditoria da conta. */
+  function normNome(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function sincronizarNomes(s) {
+    var mudou = false, cacheNomes = {};
+    function nomeDe(id) { if (!(id in cacheNomes)) cacheNomes[id] = nomeCliente(id); return cacheNomes[id]; }
+    function acertar(o, tipo) {
+      if ((o.fluxo || 'receber') !== 'receber') return;
+      if (!('pessoaClienteId' in o)) { o.pessoaClienteId = o.clienteId && normNome(o.pessoa) === normNome(nomeDe(o.clienteId)) ? o.clienteId : null; mudou = true; }
+      var escopo = tipo === 'conta' ? { contaId: o.id } : { recorrenciaId: o.id };
+      if (o.pessoaClienteId) {
+        var n = nomeDe(o.pessoaClienteId);
+        if (n && o.pessoa !== n) { evento(s, 'Devedor atualizado', '"' + o.pessoa + '" → "' + n + '" (o cadastro do cliente mudou)', escopo); o.pessoa = n; mudou = true; }
+      }
+      if (o.origem && o.origem.tipo === 'Caso' && o.clienteId && o.origem.descricao) {
+        var partes = String(o.origem.descricao).split(' · '), nc = nomeDe(o.clienteId);
+        if (partes.length >= 2 && nc && partes[1] !== nc) { partes[1] = nc; o.origem.descricao = partes.join(' · '); mudou = true; }
+      }
+    }
+    s.contas.forEach(function (c) { acertar(c, 'conta'); });
+    s.recorrencias.forEach(function (r) { acertar(r, 'recorrencia'); });
+    return mudou;
+  }
+  function lerClientesBruto() { try { return window.localStorage.getItem('nextjuri.clientes'); } catch (e) { return null; } }
   var conciliadoEm = '';
   function ler() {
-    var bruto = lerBruto();
-    if (bruto !== null && bruto === cache.bruto && cache.estado && conciliadoEm === hoje()) return cache.estado;
+    var bruto = lerBruto(), cliBruto = lerClientesBruto();
+    if (bruto !== null && bruto === cache.bruto && cliBruto === cache.cliBruto && cache.estado && conciliadoEm === hoje()) return cache.estado;
     var s = null; try { s = bruto ? JSON.parse(bruto) : null; } catch (e) { s = null; }
     if (!valido(s)) { s = inicial(); bruto = lerBruto(); }
     if (renomearNaturezas(s)) { NJ.store.set(CHAVE, s); bruto = lerBruto(); }
-    cache = { bruto: bruto, estado: s };
+    if (sincronizarNomes(s)) { NJ.store.set(CHAVE, s); bruto = lerBruto(); }
+    cache = { bruto: bruto, cliBruto: cliBruto, estado: s };
     /* FIN-39: uma vez por dia (por tela aberta), faz o papel da rotina do servidor e gera as ocorrências do mês corrente que faltam */
     if (conciliadoEm !== hoje()) {
       var c = JSON.parse(bruto);
@@ -188,7 +215,7 @@
         var origem = c.origem ? copia(c.origem) : null; if (origem) origem.grupo = origem.grupo || grupo;
         conta = porLote[lote] = { id: String(lote), fluxo: 'receber',          /* o id da conta é o "lote" que o caso já guardou */
           descricao: natureza + (origem && origem.descricao ? ' · ' + origem.descricao.split(' · ')[0] : ''),
-          pessoa: nomeCliente(c.clienteId) || (origem && origem.descricao ? origem.descricao.split(' · ')[1] || '' : ''), clienteId: c.clienteId || null,
+          pessoa: nomeCliente(c.clienteId) || (origem && origem.descricao ? origem.descricao.split(' · ')[1] || '' : ''), clienteId: c.clienteId || null, pessoaClienteId: c.clienteId || null,
           criadaEm: String(c.criadaEm || hoje()).slice(0, 10), origemCadastro: origem ? origem.tipo : 'Cadastro direto',
           recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: MODALIDADE_DA_NATUREZA[natureza] || 'Honorários',
           origem: origem, natureza: natureza, tipoValor: c.tipoValor || 'receita', area: c.modalidade || '' };
@@ -496,7 +523,7 @@
     var s = paraAlterar();
     var natureza = String(d.natureza || '').trim();
     var modalidade = modalidadeEscolhida(s, d.modalidade, fluxo) || MODALIDADE_DA_NATUREZA[natureza] || '';
-    var c = { id: uid('CT'), fluxo: fluxo, descricao: descricao, pessoa: pessoa, clienteId: d.clienteId || null, criadaEm: hoje(), area: String(d.area || '').trim(),
+    var c = { id: uid('CT'), fluxo: fluxo, descricao: descricao, pessoa: pessoa, clienteId: d.clienteId || null, pessoaClienteId: fluxo === 'receber' ? d.pessoaClienteId || null : null, criadaEm: hoje(), area: String(d.area || '').trim(),
       origemCadastro: parcelas.length === 1 ? 'Cadastro direto' : 'Gerador de parcelas', recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: modalidade };
     if (natureza && fluxo === 'receber') {                     /* tipo de lançamento (no caso ou direto no financeiro, 09/12/2026) */
       c.natureza = natureza;
@@ -647,7 +674,7 @@
      ===================================================================== */
   function gerarContaRecorrente(s, r, venc, origemCadastro, item, por) {
     var termos = termosEm(r, venc);
-    var c = { id: uid('CT'), fluxo: r.fluxo || 'receber', descricao: termos.descricao, pessoa: r.pessoa, clienteId: r.clienteId || null, criadaEm: hoje(),
+    var c = { id: uid('CT'), fluxo: r.fluxo || 'receber', descricao: termos.descricao, pessoa: r.pessoa, clienteId: r.clienteId || null, pessoaClienteId: r.pessoaClienteId || null, criadaEm: hoje(),
       origemCadastro: origemCadastro, recorrenciaId: r.id, ocorrenciaChave: item ? item.chave : null };
     c.area = r.area || '';
     if (r.origem) {
@@ -691,7 +718,7 @@
       escolhidas.push({ item: it, pago: !!x.pago, data: x.data, forma: x.forma });
     });
     var s = paraAlterar();
-    var r = { id: uid('REC'), fluxo: fluxo, pessoa: pessoa, clienteId: d.clienteId || null, primeiroVencimento: d.primeiroVencimento, inicioAutomatico: hoje(),
+    var r = { id: uid('REC'), fluxo: fluxo, pessoa: pessoa, clienteId: d.clienteId || null, pessoaClienteId: fluxo === 'receber' ? d.pessoaClienteId || null : null, primeiroVencimento: d.primeiroVencimento, inicioAutomatico: hoje(),
       periodicidade: d.periodicidade, encerradaEm: '', motivoEncerramento: '', encerramentoProgramado: '', criadaEm: hoje(),
       descricao: base.descricao, valor: base.valor, modalidade: modalidadeEscolhida(s, d.modalidade, fluxo), proximaRevisao: base.proximaRevisao, terminoVigencia: base.terminoVigencia,
       area: String(d.area || '').trim() };
@@ -816,6 +843,21 @@
     if (!a || !f || a.tipo !== f.tipo || String(a.id) !== String(f.id)) return false;
     return !f.grupo || (a.grupo || 'contratual') === f.grupo;
   }
+  /* 11/12/2026 (FIN-45): mudou a área jurídica do caso → o caso pergunta e o financeiro aplica só no que está EM ABERTO.
+     Conta já quitada ou cancelada fica com a área de quando aconteceu (é histórico); recorrência ativa passa a gerar com a nova. */
+  function abertasDaOrigem(s, o) {
+    var contas = s.contas.filter(function (c) { return mesmaOrigem(c, { tipo: o.tipo, id: o.id }) && titulosDa(s, c).some(function (t) { return !t.cancelado && saldo(s, t) > 0; }); });
+    var recs = s.recorrencias.filter(function (r) { return mesmaOrigem(r, { tipo: o.tipo, id: o.id }) && situacaoRecorrencia(r) === 'Ativa'; });
+    return { contas: contas, recorrencias: recs };
+  }
+  var alterarAreaPorOrigem = acao(function (o, area, motivo) {
+    exigir(o && o.tipo && o.id != null, 'Origem não informada.');
+    var s = paraAlterar(), a = abertasDaOrigem(s, o), nova = String(area || '').trim();
+    a.contas.forEach(function (c) { var velha = c.area || ''; if (velha === nova) return; c.area = nova; evento(s, 'Área jurídica alterada', '"' + (velha || 'Sem área') + '" → "' + (nova || 'Sem área') + '"' + (motivo ? ' · ' + motivo : ''), { contaId: c.id }); });
+    a.recorrencias.forEach(function (r) { var velha = r.area || ''; if (velha === nova) return; r.area = nova; evento(s, 'Área jurídica alterada', '"' + (velha || 'Sem área') + '" → "' + (nova || 'Sem área') + '"' + (motivo ? ' · ' + motivo : ''), { recorrenciaId: r.id }); });
+    gravar(s);
+    return { ok: true, contas: a.contas.length, recorrencias: a.recorrencias.length };
+  });
   function visao(s, t) {
     var c = achar(s.contas, t.contaId) || {}, rec = recebido(s, t), sd = saldo(s, t);
     var todos = titulosDa(s, c), sit = situacaoTitulo(s, t);
@@ -848,7 +890,7 @@
     var origem = copia(p.origem); origem.grupo = origem.grupo || 'contratual';
     var modalidade = MODALIDADE_DA_NATUREZA[natureza] || 'Honorários';
     var c = { id: uid('CT'), fluxo: 'receber', descricao: natureza + ' · ' + String(origem.descricao || origem.tipo).split(' · ')[0],
-      pessoa: nomeCliente(p.clienteId) || String(origem.descricao || '').split(' · ')[1] || '', clienteId: p.clienteId, criadaEm: hoje(),
+      pessoa: nomeCliente(p.clienteId) || String(origem.descricao || '').split(' · ')[1] || '', clienteId: p.clienteId, pessoaClienteId: p.clienteId || null, criadaEm: hoje(),
       origemCadastro: origem.tipo, recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: modalidade,
       origem: origem, natureza: natureza, tipoValor: p.tipoValor || 'receita', area: p.modalidadeSugerida || '', chaveIdempotencia: p.chaveIdempotencia || null, solicitacaoOriginal: p.chaveIdempotencia ? assinatura : null };
     s.contas.push(c);
@@ -878,7 +920,8 @@
       criadaEm: hoje(), area: String(p.area || '').trim(), origemCadastro: 'Caso', recorrenciaId: null, ocorrenciaChave: null, modalidadePadrao: 'Despesas de processo',
       origem: origem, natureza: 'Despesa do caso', tipoValor: 'despesa', despesaId: p.despesaId || null };
     s.contas.push(c);
-    evento(s, 'Conta criada', 'Despesa lançada pelo ' + rotulo + ' · ' + din(valor), { contaId: c.id });
+    evento(s, 'Conta criada', 'Despesa lançada pelo ' + rotulo + ' · ' + din(valor), { contaId: c.id }, p.lancadaPor);
+    if (p.lancadaEm) s.eventos[0].em = p.lancadaEm;                    /* migração: mantém quem e quando lançou no caso */
     var t = { id: uid('T'), contaId: c.id, numero: 1, valor: valor, vencimento: p.data, modalidade: c.modalidadePadrao, cancelado: false };
     s.titulos.push(t);
     evento(s, 'Título criado', din(valor) + ' · Vencimento ' + dt(p.data), escopoTitulo(t));
@@ -954,7 +997,7 @@
     if (anterior) { exigir(anterior.solicitacaoOriginal === assinatura, 'Chave de idempotência usada com dados diferentes.'); return { ok: true, resultado: 'ja_processada', referencia: { tipo: 'recorrencia', id: anterior.id } }; }
     s = paraAlterar();
     exigir(!s.recorrencias.some(function (r) { return r.origem && mesmaOrigem({ origem: r.origem }, o) && situacaoRecorrencia(r) === 'Ativa'; }), 'Já existe uma recorrência ativa para este caso e grupo.');
-    var r = { id: uid('REC'), fluxo: 'receber', pessoa: nomeCliente(p.clienteId) || String(o.descricao || ''), clienteId: p.clienteId, descricao: String(b.descricao).trim(), valor: b.valorCentavos / 100,
+    var r = { id: uid('REC'), fluxo: 'receber', pessoa: nomeCliente(p.clienteId) || String(o.descricao || ''), clienteId: p.clienteId, pessoaClienteId: p.clienteId || null, descricao: String(b.descricao).trim(), valor: b.valorCentavos / 100,
       primeiroVencimento: primeiro, inicioAutomatico: hoje(), periodicidade: periodos[b.periodicidade], terminoVigencia: v.fim || '', modalidade: MODALIDADE_DA_NATUREZA[b.natureza] || 'Honorários',
       encerradaEm: '', motivoEncerramento: '', encerramentoProgramado: '', criadaEm: hoje(), origem: copia(o), natureza: b.natureza, area: b.areaJuridica || '', diaVencimento: dia, chaveIdempotencia: p.chaveIdempotencia, solicitacaoOriginal: assinatura };
     s.recorrencias.push(r); evento(s, 'Recorrência criada', 'Origem ' + o.tipo + ' ' + o.id + ' · ' + o.grupo + ' · Primeiro vencimento ' + dt(primeiro), { recorrenciaId: r.id });
@@ -1088,6 +1131,15 @@
       return s.titulos.filter(function (t) { return !!ids[t.contaId]; });
     }),
     titulosDa: com(function (s, c) { return titulosDa(s, c); }),
+    /* FIN-46 (11/12/2026): as despesas do caso existem só aqui; o caso consulta por esta função */
+    despesasDaOrigem: com(function (s, o) {
+      return s.contas.filter(function (c) { return c.fluxo === 'pagar' && c.origem && c.origem.grupo === 'despesas' && mesmaOrigem(c, { tipo: o.tipo, id: o.id }); }).map(function (c) {
+        var t = titulosDa(s, c)[0] || {}, criada = s.eventos.filter(function (e) { return e.contaId === c.id && e.acao === 'Conta criada'; }).slice(-1)[0] || {};
+        return { id: c.id, descricao: String(c.descricao).split(' · ')[0], valor: t.valor || 0, data: t.vencimento || c.criadaEm, por: criada.por || '', em: criada.em || c.criadaEm,
+          cancelada: contaCancelada(s, c), cancelamento: t.cancelamento || null };
+      });
+    }),
+    abertasDaOrigem: com(function (s, o) { var a = abertasDaOrigem(s, o); return { contas: a.contas.length, recorrencias: a.recorrencias.length, areas: a.contas.map(function (c) { return c.area || ''; }) }; }),
     recebimentosDo: com(function (s, t) { return recebimentosDo(s, t); }),
     recebido: com(recebido), saldo: com(saldo), situacaoTitulo: com(situacaoTitulo),
     contaCancelada: com(contaCancelada), totalAtivo: com(totalAtivo), recebidoConta: com(recebidoConta), saldoConta: com(saldoConta),
@@ -1153,7 +1205,7 @@
     /* porta do caso */
     gerarContasReceber: gerarContasReceber, consultarPorOrigem: consultarPorOrigem, solicitarCobrancaRecorrente: solicitarCobrancaRecorrente, consultarCobrancasPorOrigem: consultarCobrancasPorOrigem, diagnosticarMensalistasLegados: diagnosticarMensalistasLegados, preverEncerramentoPorOrigem: preverEncerramentoPorOrigem, confirmarEncerramentoPorOrigem: confirmarEncerramentoPorOrigem,
     cancelarAbertasDaOrigem: cancelarAbertasDaOrigem, cancelarLancamento: cancelarLancamento, adicionarParcela: adicionarParcela,
-    lancarDespesaDoCaso: lancarDespesaDoCaso, registrarRepasse: registrarRepasse, desfazerRepasse: desfazerRepasse, registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
+    lancarDespesaDoCaso: lancarDespesaDoCaso, alterarAreaPorOrigem: alterarAreaPorOrigem, registrarRepasse: registrarRepasse, desfazerRepasse: desfazerRepasse, registrarBaixa: registrarBaixa, estornarBaixa: estornarBaixa, editarConta: editarConta, cancelarConta: cancelarConta,
     historico: historico, obterConta: obterConta,
     /* ações das telas */
     criarConta: criarConta, adicionarTitulo: adicionarTitulo, alterarModalidadeConta: alterarModalidadeConta,

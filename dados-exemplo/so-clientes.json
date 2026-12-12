@@ -1,7 +1,7 @@
 {
   "formato": "nextjuri-dados-exemplo",
   "versao": 1,
-  "geradoEm": "2026-12-09",
+  "geradoEm": "2026-12-11",
   "nome": "Só clientes",
   "descricao": "18 clientes (12 pessoas físicas e 6 empresas, 2 inativos), sem casos, processos ou financeiro. Para testar o cadastro e começar os casos do zero.",
   "chaves": {
@@ -37,8 +37,10 @@
         "reservista": "",
         "dataNascimento": "1984-03-12",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.333Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 2,
@@ -71,8 +73,10 @@
         "reservista": "",
         "dataNascimento": "1979-11-02",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.334Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 3,
@@ -105,8 +109,10 @@
         "reservista": "",
         "dataNascimento": "1991-06-25",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.334Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 4,
@@ -139,8 +145,10 @@
         "reservista": "",
         "dataNascimento": "1968-01-30",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.334Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 5,
@@ -173,8 +181,10 @@
         "reservista": "",
         "dataNascimento": "1975-09-14",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.335Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 6,
@@ -207,8 +217,10 @@
         "reservista": "",
         "dataNascimento": "1988-12-03",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.335Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 7,
@@ -241,8 +253,10 @@
         "reservista": "",
         "dataNascimento": "1995-04-19",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.335Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 8,
@@ -275,8 +289,10 @@
         "reservista": "",
         "dataNascimento": "1959-07-08",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.335Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 9,
@@ -309,8 +325,10 @@
         "reservista": "",
         "dataNascimento": "1983-02-27",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.336Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 10,
@@ -343,8 +361,10 @@
         "reservista": "",
         "dataNascimento": "1990-10-11",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.337Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 11,
@@ -377,8 +397,10 @@
         "reservista": "",
         "dataNascimento": "1962-05-05",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.338Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 12,
@@ -411,8 +433,10 @@
         "reservista": "",
         "dataNascimento": "1977-08-21",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.338Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 13,
@@ -445,8 +469,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.338Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 14,
@@ -479,8 +505,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.339Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 15,
@@ -513,8 +541,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.339Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 16,
@@ -547,8 +577,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.340Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 17,
@@ -581,8 +613,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.340Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       },
       {
         "id": 18,
@@ -615,8 +649,10 @@
         "reservista": "",
         "dataNascimento": "",
         "receita": null,
-        "criadoEm": "2026-12-09T02:37:04",
-        "atualizadoEm": "2026-12-09T02:37:04"
+        "criadoEm": "2026-12-11T16:49:08",
+        "versao": 1,
+        "versaoEm": "2026-12-11T19:49:08.340Z",
+        "atualizadoEm": "2026-12-11T16:49:08"
       }
     ],
     "contratos": [],

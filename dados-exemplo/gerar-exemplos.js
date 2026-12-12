@@ -83,21 +83,26 @@
       K.registrar(k, o.contrato === 'aceite' ? 'Contratação confirmada sem documento (WhatsApp).' : 'Contrato assinado registrado.');
     }
     if (o.andamento) { k.situacao = 'em_andamento'; k.iniciadoEm = iso(o.assinadoEm || k.criadoEm.slice(0, 10), '16:00'); K.registrar(k, 'Atendimento iniciado.'); }
-    if (o.valorAcao) k.cobranca.valorAcao = o.valorAcao;
     (o.evolucoes || []).forEach(function (t, i) { k.evolucoes.push({ id: A.novoId() + i, texto: t[1], autor: k.responsaveis[0], em: iso(t[0], '11:' + (10 + i)) }); });
     return K.salvar(k);
   }
+  /* 11/12/2026 (FIN-46): honorários e valor do cliente são lançados direto no financeiro, como o botão "Nova conta a receber" do caso */
+  var NATUREZA = { contratual: 'Honorário contratual', exito: 'Honorário de êxito', sucumbencia: 'Honorário sucumbencial', cliente: 'Valor destinado ao cliente' };
   function honorario(k, gid, o) {
-    k = K.obter(k.id); var g = K.grupo(k, gid);
-    if (o === false) { g.aplica = false; return K.salvar(k); }
-    g.aplica = true; g.forma = o.forma || 'parcelado'; g.formaPagamento = o.formaPagamento || 'Pix';
-    if (g.forma === 'recorrente') g.rec = { valor: o.valor, periodicidade: 'mensal', dia: o.dia || 10, inicio: o.inicio, fim: o.fim || '' };
-    else {
-      g.total = o.total; g.qtd = o.qtd || 1; g.primeiroVencimento = o.venc; if (o.percentual) g.percentual = o.percentual;
-      g.parcelas = K.gerarParcelas(o.total, g.forma === 'avista' ? 1 : g.qtd, o.venc, o.recebedor || K.meta(gid).recebedor);
+    if (!o || o.enviar === false) return K.obter(k.id);           /* "não se aplica" e "planejado sem enviar" não existem mais */
+    k = K.obter(k.id);
+    var cli = C.obter(k.clienteId), nome = cli ? C.nomeProprio(cli.nome) : '';
+    var base = { fluxo: 'receber', pessoa: nome, pessoaClienteId: k.clienteId, clienteId: k.clienteId, origem: K.origem(k), natureza: NATUREZA[gid], area: k.area || '' };
+    if (o.forma === 'recorrente') {
+      var dia = String(o.dia || 10).padStart(2, '0'), primeiro = o.inicio.slice(0, 8) + dia;
+      if (primeiro < o.inicio) primeiro = F.consulta.somarMeses(primeiro, 1);
+      var rasc = { fluxo: 'receber', primeiroVencimento: primeiro, periodicidade: 'Mensal', terminoVigencia: o.fim || '' };
+      ok(F.criarRecorrencia(Object.assign({}, base, { descricao: 'Honorário contratual mensal', valor: o.valor, primeiroVencimento: primeiro, periodicidade: 'Mensal',
+        terminoVigencia: o.fim || '', modalidade: 'Assessoria mensal', retroativas: F.consulta.retroativas(rasc).map(function (x) { return { venc: x.venc }; }) })), 'recorrência ' + k.titulo);
+    } else {
+      var parcelas = K.gerarParcelas(o.total, o.forma === 'avista' ? 1 : (o.qtd || 1), o.venc).map(function (x) { return { valor: x.valor, vencimento: x.vencimento }; });
+      ok(F.criarConta(Object.assign({}, base, { descricao: NATUREZA[gid], recebedor: o.recebedor || (gid === 'cliente' ? 'cliente' : 'escritorio'), parcelas: parcelas })), 'conta ' + gid + ' ' + k.titulo);
     }
-    K.salvar(k);
-    if (o.enviar !== false) { k = K.obter(k.id); ok(K.enviarGrupo(k, gid), 'envio ' + gid + ' ' + k.titulo); K.salvar(k); }
     return K.obter(k.id);
   }
   function pagar(k, gid, ate, quantas) {   /* registra recebimento das parcelas vencidas até "ate" */
@@ -118,12 +123,12 @@
     if (o.situacao && o.situacao !== 'ativo') { p.situacao = o.situacao; P.registrar(p, 'Situação: Ativo → ' + P.SITUACOES[o.situacao].rotulo + '.' + (o.motivo ? ' Motivo: ' + o.motivo + '.' : '')); }
     return P.salvar(p);
   }
-  function despesa(k, desc, valor, data) {
+  function despesa(k, desc, valor, data) {          /* FIN-46: só no financeiro */
     k = K.obter(k.id);
-    var d = { id: 'DP-' + A.novoId().slice(1, 9).toUpperCase(), data: data, descricao: desc, valor: valor, contaPagarId: null, em: iso(data, '17:00'), por: k.responsaveis[0] };
-    d.contaPagarId = ok(F.lancarDespesaDoCaso({ origem: K.origem(k), despesaId: d.id, clienteId: k.clienteId, descricao: desc, pessoa: 'Despesa do caso', valor: valor, data: data, area: k.area }), 'despesa').contaId;
-    k.despesas = (k.despesas || []).concat([d]); K.registrar(k, 'Despesa lançada: ' + desc + '.'); return K.salvar(k);
+    ok(F.lancarDespesaDoCaso({ origem: K.origem(k), clienteId: k.clienteId, descricao: desc, pessoa: 'Despesa do caso', valor: valor, data: data, area: k.area }), 'despesa ' + desc);
+    K.registrar(k, 'Despesa lançada: ' + desc + '.'); return K.salvar(k);
   }
+
   function cnj(seq) { var s = String(seq).padStart(7, '0'); return s + '12' + '2026' + '5' + '02' + '0045'; }
 
   /* Caso 1 — trabalhista em andamento, honorários parcelados + êxito, processo ativo */
@@ -228,7 +233,6 @@
 
   /* ---------- 2b) MAIS VALORES DE CLIENTES (FIN-43): vários meses e situações ---------- */
   function valorCliente(k, o) {
-    ['contratual', 'exito', 'sucumbencia'].forEach(function (g) { if (K.grupo(K.obter(k.id), g).aplica == null) k = honorario(k, g, false); });
     return honorario(k, 'cliente', { forma: (o.qtd || 1) > 1 ? 'parcelado' : 'avista', total: o.total, qtd: o.qtd || 1, venc: o.venc, recebedor: o.recebedor || 'escritorio' });
   }
   function titulosCliente(k) { var o = K.origem(k); o.grupo = 'cliente'; return F.consultarPorOrigem(o).sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; }); }
@@ -272,7 +276,6 @@
   var k22 = caso({ cliente: 'Ana Paula', titulo: 'Restituição de valores pagos a construtora', area: 'Imobiliário', resp: [RESP[2]], contrato: 'assinado', assinadoEm: meses(-4, 4), andamento: true, criado: meses(-4, 2), valorAcao: 41000 });
   k22 = valorCliente(k22, { total: 28700, qtd: 5, venc: meses(0, 28), recebedor: 'cliente' });
   /* valor do cliente também no caso 11 (já previsto) e no caso 1 (futuro, depois da sentença) */
-  k1 = K.obter(k1.id); K.grupo(k1, 'cliente').aplica = null; K.salvar(k1);
   k1 = honorario(k1, 'cliente', { forma: 'avista', total: 33600, venc: meses(4, 15), recebedor: 'escritorio' });
 
   /* ---------- 3) FINANCEIRO DO ESCRITÓRIO (fora dos casos) ---------- */

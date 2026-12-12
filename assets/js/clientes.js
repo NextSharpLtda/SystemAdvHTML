@@ -13,9 +13,10 @@
   function copia(o) { return JSON.parse(JSON.stringify(o)); }
   function carregar() {
     var salvos = NJ.store.get(CHAVE, null);
-    return Array.isArray(salvos) ? salvos : copia(NJ_MOCK.clientes);
+    var lista = Array.isArray(salvos) ? salvos : copia(NJ_MOCK.clientes);
+    return NJ.marcarBase ? lista.map(NJ.marcarBase) : lista;   /* GER-09: como estava ao ser lido */
   }
-  function gravar(lista) { return NJ.store.set(CHAVE, lista); }
+  function gravar(lista) { return NJ.store.set(CHAVE, NJ.semBase ? lista.map(NJ.semBase) : lista); }   /* "_base" (GER-09) nunca é gravado */
   function obter(id) {
     var n = Number(id);
     return carregar().filter(function (c) { return c.id === n; })[0] || null;
@@ -27,15 +28,17 @@
     if (!cliente.id) {
       cliente.id = lista.reduce(function (m, c) { return Math.max(m, c.id); }, 0) + 1;
       cliente.criadoEm = agora;
-      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, cliente, null);
+      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, cliente);
       lista.push(cliente);
     } else {
       var i = lista.findIndex(function (c) { return c.id === cliente.id; });
-      if (window.NJ && NJ.versionar && !NJ.versionar(CHAVE, cliente, i >= 0 ? lista[i] : null)) return null;   /* GER-09: salvo em outra aba depois de abrir aqui */
+      /* GER-09: junta com o que foi salvo em outra aba; se o mesmo campo mudou nos dois lados, abre a revisão e não grava */
+      if (i >= 0 && NJ.mesclarGravacao && !NJ.mesclarGravacao(CHAVE, cliente, lista[i], { colecoes: ['arquivos', 'historico'], ignorar: {}, salvar: salvar })) return null;
+      if (i < 0 && NJ.versionar) NJ.versionar(CHAVE, cliente);
       if (i < 0) lista.push(cliente); else lista[i] = cliente;
     }
-    cliente.atualizadoEm = agora;
-    return gravar(lista) ? cliente : null;
+    cliente.atualizadoEm = agora; delete cliente._mesclado;
+    return gravar(lista) ? NJ.marcarBase(cliente) : null;
   }
   function vazio() {
     return {
@@ -306,6 +309,35 @@
     return (lista || carregar()).filter(function (c) { return d && NJ.fmt.digitos(c.documento) === d; })[0] || null;
   }
 
+  /* 11/12/2026 (CLI-07): o que continua correndo se o cliente for inativado — casos em andamento e parcelas em aberto */
+  function pendenciasAoInativar(id) {
+    var n = Number(id), out = { casos: [], parcelas: 0, valor: 0 };
+    if (window.NJContratos) out.casos = NJContratos.doCliente(n).filter(function (k) { return !NJContratos.encerrado(k); });
+    if (window.FinanceiroAPI) {
+      var Q = FinanceiroAPI.consulta, cent = 0;
+      Q.titulosDoFluxo('receber').forEach(function (t) {
+        var c = Q.conta(t.contaId);
+        if (c && (c.clienteId === n || c.pessoaClienteId === n) && !t.cancelado && Q.saldo(t) > 0) { out.parcelas++; cent += Math.round(Q.saldo(t) * 100); }
+      });
+      out.valor = cent / 100;
+    }
+    return out;
+  }
+  function textoPendencias(nome, p) {
+    var partes = [];
+    if (p.casos.length) partes.push(p.casos.length + (p.casos.length === 1 ? ' caso em andamento (' : ' casos em andamento (') + p.casos.map(function (k) { return k.numero; }).join(', ') + ')');
+    if (p.parcelas) partes.push(p.parcelas + (p.parcelas === 1 ? ' parcela em aberto' : ' parcelas em aberto') + ' (' + NJ.fmt.dinheiro(p.valor) + ')');
+    return nome + ' tem ' + partes.join(' e ') + '. Inativar não encerra os casos nem cancela as cobranças: eles continuam correndo normalmente. ' +
+      'Se for o caso, conclua ou cancele os casos antes.';
+  }
+  /* Pergunta antes de inativar. Promise<boolean> */
+  function confirmarInativar(c) {
+    var nome = nomeProprio(c.nome), p = pendenciasAoInativar(c.id);
+    if (!p.casos.length && !p.parcelas) return NJ.confirmar({ titulo: 'Inativar cliente?', botao: 'Inativar', perigo: true,
+      texto: nome + ' ficará como inativo. O cadastro e os arquivos continuam guardados e você pode reativar quando quiser.' });
+    return NJ.confirmar({ titulo: 'Este cliente ainda tem pendências', botao: 'Inativar mesmo assim', perigo: true, cancelar: 'Voltar', texto: textoPendencias(nome, p) });
+  }
+
   window.NJClientes = {
     carregar: carregar, gravar: gravar, obter: obter, salvar: salvar, vazio: vazio, copia: copia, agoraISO: agoraISO,
     normalizar: normalizar, nomeProprio: nomeProprio,
@@ -314,7 +346,7 @@
     combina: combina, ordenar: ordenar,
     semelhantes: semelhantes, ocultarDoc: ocultarDoc, ocultarFone: ocultarFone, ocultarEmail: ocultarEmail,
     consultarCep: consultarCep, UFS: UFS, validar: validar,
-    consultarCnpj: consultarCnpj, situacaoComProblema: situacaoComProblema, documentoValido: documentoValido, avisoDocumento: avisoDocumento, porDocumento: porDocumento,
+    consultarCnpj: consultarCnpj, situacaoComProblema: situacaoComProblema, pendenciasAoInativar: pendenciasAoInativar, confirmarInativar: confirmarInativar, documentoValido: documentoValido, avisoDocumento: avisoDocumento, porDocumento: porDocumento,
     /* utilidades de arquivo ficam em arquivos.js (NJArquivos) */
   };
 })();

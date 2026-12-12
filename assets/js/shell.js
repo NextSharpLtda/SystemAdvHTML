@@ -389,25 +389,141 @@
         com edição, aparece uma faixa. Aqui o aviso vem do evento "storage" do navegador; no sistema real,
         do servidor (WebSocket/SignalR ou SSE publicando "caso.atualizado { id, versao, por }").
      ===================================================================== */
+  /* ---------- Módulo único de eventos (GER-09) ----------
+     As telas só fazem NJ.eventos.on('caso.atualizado', fn). Hoje a fonte é o evento "storage" do navegador (outras abas)
+     e a volta para a tela; na fase 2 passa a ser a conexão SignalR, sem mudar as telas:
+       conexao.on('evento', function (e) { NJ.eventos.emitir(e.tipo, e); });
+     Contrato do evento: { tipo, escritorioId, entidade, id, versao, por, em } — nunca os dados do registro. */
+  var EVENTO_DA_CHAVE = { contratos: 'caso.atualizado', processos: 'processo.atualizado', clientes: 'cliente.atualizado', financeiro: 'financeiro.alterado' };
+  var eventos = (function () {
+    var ouvintes = {};
+    function on(tipo, fn) { (ouvintes[tipo] = ouvintes[tipo] || []).push(fn); return function () { ouvintes[tipo] = ouvintes[tipo].filter(function (f) { return f !== fn; }); }; }
+    function emitir(tipo, dados) {
+      (ouvintes[tipo] || []).concat(ouvintes['*'] || []).forEach(function (fn) { try { fn(dados || {}, tipo); } catch (e) { if (window.console) console.error(e); } });
+    }
+    return { on: on, emitir: emitir };
+  })();
+  if (!(AREA && !EMBUTIDA)) {
+    window.addEventListener('storage', function (e) {
+      if (!e.key) { Object.keys(EVENTO_DA_CHAVE).forEach(function (k) { eventos.emitir(EVENTO_DA_CHAVE[k], { origem: 'outra-aba', entidade: k }); }); return; }
+      var k = e.key.indexOf(PREFIX) === 0 ? e.key.slice(PREFIX.length) : '';
+      if (EVENTO_DA_CHAVE[k]) eventos.emitir(EVENTO_DA_CHAVE[k], { origem: 'outra-aba', entidade: k });
+    });
+    window.addEventListener('focus', function () { eventos.emitir('tela.voltou', { origem: 'foco' }); });
+  }
   var ROTULO_REGISTRO = { contratos: 'caso', processos: 'processo', clientes: 'cliente' };
   var versoesGravadas = {}, silencioErro = 0, descartando = false, vigia = null;
   function chaveRegistro(url) { var m = String(url || '').match(/^([^?#]*\.html)\?(?:[^#]*&)?id=(\d+)/); return m ? m[1].replace(/^.*\//, '') + '#' + m[2] : ''; }
-  function versionar(chave, ent, guardado) {
-    if (ent.id && guardado) {
-      var vg = guardado.versao || 0, ve = ent.versao || 0;
-      if (vg !== ve && versoesGravadas[chave + ':' + ent.id] !== vg) { avisarConflito(chave, guardado); return false; }
+  /* ---------- Gravação com versão e mescla de três vias (GER-09, 11/12/2026) ----------
+     Cada registro carregado leva "_base" (como estava ao ser lido; nunca é gravado). Ao salvar:
+     - ninguém mudou desde a leitura → grava direto;
+     - mudou em outro lugar → junta: campo que só eu mudei entra; campo que só o outro mudou fica; itens de coleções
+       (evoluções, arquivos, histórico) são juntados um a um — incluir não conflita com nada;
+     - o MESMO campo (ou o mesmo item) mudou dos dois lados → nada é gravado e abre a revisão "meu valor × valor atual".
+     BACKEND: equivale ao 409 com o registro atual no corpo; a revisão reenvia com a versão nova. */
+  var IGNORAR_NA_MESCLA = { _base: 1, versao: 1, versaoEm: 1, atualizadoEm: 1 };
+  function json(v) { return JSON.stringify(v === undefined ? null : v); }
+  function semBase(o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (k !== '_base') c[k] = o[k]; }); return c; }
+  function marcarBase(o) { if (o && typeof o === 'object') { delete o._base; o._base = JSON.stringify(o); } return o; }
+  function chaveItem(it) { return it && typeof it === 'object' && it.id != null ? 'id:' + it.id : 'j:' + json(it); }
+  function mesclarLista(campo, b, m, g, conflitos) {
+    var mapa = function (l) { var r = {}; (l || []).forEach(function (x) { r[chaveItem(x)] = x; }); return r; };
+    var B = mapa(b), M = mapa(m), G = mapa(g), res = (g || []).slice();
+    (m || []).forEach(function (it) {
+      var k = chaveItem(it);
+      if (!B[k] && !G[k]) { res.push(it); return; }                                   /* incluído por mim */
+      if (B[k] && json(it) !== json(B[k]) && G[k]) {                                  /* editado por mim */
+        if (json(G[k]) === json(B[k])) res[res.indexOf(G[k])] = it;
+        else if (json(G[k]) !== json(it)) conflitos.push({ campo: campo, item: k, meu: it, atual: G[k] });
+      }
+    });
+    Object.keys(B).forEach(function (k) {                                              /* excluído por mim */
+      if (!M[k] && G[k] && json(G[k]) === json(B[k])) res.splice(res.indexOf(G[k]), 1);
+    });
+    return res;
+  }
+  function mesclarGravacao(chave, ent, guardado, op) {
+    op = op || {};
+    var vg = guardado ? guardado.versao || 0 : 0;
+    var semMudancaFora = !guardado || vg === (ent.versao || 0) || versoesGravadas[chave + ':' + ent.id] === vg;
+    if (!semMudancaFora) {
+      var base = null; try { base = ent._base ? JSON.parse(ent._base) : null; } catch (e) { base = null; }
+      var colecoes = op.colecoes || [], ignorar = op.ignorar || {}, conflitos = [], res = semBase(guardado);
+      var chaves = {}; [ent, guardado, base || {}].forEach(function (o) { Object.keys(o).forEach(function (k) { chaves[k] = 1; }); });
+      Object.keys(chaves).forEach(function (k) {
+        if (IGNORAR_NA_MESCLA[k] || ignorar[k]) return;
+        if (colecoes.indexOf(k) >= 0 && base) { res[k] = mesclarLista(k, base[k], ent[k], guardado[k], conflitos); return; }
+        var meuMudou = base ? json(ent[k]) !== json(base[k]) : json(ent[k]) !== json(guardado[k]);
+        var outroMudou = base ? json(guardado[k]) !== json(base[k]) : true;
+        if (!meuMudou) return;
+        if (!outroMudou || json(ent[k]) === json(guardado[k])) { res[k] = ent[k]; return; }
+        conflitos.push({ campo: k, meu: ent[k], atual: guardado[k] });
+      });
+      if (conflitos.length) { revisarConflito(chave, ent, guardado, res, conflitos, op); return null; }
+      Object.keys(ent).forEach(function (k) { if (!(k in res) && k !== '_base') delete ent[k]; });
+      Object.keys(res).forEach(function (k) { ent[k] = res[k]; });
+      ent._mesclado = true;
     }
-    ent.versao = (guardado ? guardado.versao || 0 : 0) + 1;
+    ent.versao = vg + 1;
     ent.versaoEm = new Date().toISOString();
     if (ent.id) versoesGravadas[chave + ':' + ent.id] = ent.versao;
-    return true;
+    return ent;
   }
-  function avisarConflito(chave, g) {
+  /* Registro novo: começa na versão 1 */
+  function versionar(chave, ent) { ent.versao = 1; ent.versaoEm = new Date().toISOString(); if (ent.id) versoesGravadas[chave + ':' + ent.id] = 1; return true; }
+
+  var ROTULO_CAMPO = { titulo: 'Título', area: 'Área jurídica', descricao: 'Descrição', observacoes: 'Observações', responsaveis: 'Responsáveis',
+    prioridade: 'Prioridade', situacao: 'Situação', clienteId: 'Cliente', envolvidos: 'Outros envolvidos', etiquetas: 'Etiquetas', cobranca: 'Cobrança do caso',
+    assinado: 'Contrato assinado', motivoCancelamento: 'Motivo do cancelamento', evolucoes: 'Evolução', arquivos: 'Arquivo', historico: 'Histórico',
+    nome: 'Nome', fantasia: 'Nome fantasia', documento: 'CPF/CNPJ', tipo: 'Tipo de pessoa', email: 'E-mail', celular: 'Celular', telefone: 'Telefone',
+    cep: 'CEP', logradouro: 'Endereço', numero: 'Número', bairro: 'Bairro', cidade: 'Cidade', uf: 'UF', status: 'Status', dataNascimento: 'Data de nascimento',
+    numeroProcesso: 'Número do processo', tribunal: 'Tribunal', vara: 'Vara', comarca: 'Comarca', instancia: 'Instância', parteContraria: 'Parte contrária',
+    clienteQualificacao: 'Qualificação do cliente', casoId: 'Caso', juizo: 'Juízo' };
+  function valorLegivel(v) {
+    if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '(vazio)';
+    if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
+    if (Array.isArray(v)) return v.map(valorLegivel).join(', ');
+    if (typeof v === 'object') {
+      var t = v.texto || v.nome || v.titulo || v.descricao;
+      if (t) return String(t).slice(0, 160) + (v.em ? ' (' + fmt.dataHora(v.em) + ')' : '');
+      return Object.keys(v).length + ' informação(ões) alterada(s)';
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(v))) return String(v).length > 10 ? fmt.dataHora(v) : fmt.data(v);
+    return String(v).slice(0, 200);
+  }
+  function revisarConflito(chave, ent, guardado, res, conflitos, op) {
     silencioErro = Date.now() + 2500;
     var r = ROTULO_REGISTRO[chave] || 'registro';
-    confirmar({ titulo: 'Este ' + r + ' foi alterado em outra aba', botao: 'Recarregar agora', cancelar: 'Fechar',
-      texto: 'Ele foi salvo' + (g.versaoEm ? ' em ' + fmt.dataHora(g.versaoEm) : '') + ', depois que esta tela foi aberta. Para não apagar essa alteração, ' +
-        'nada foi salvo aqui. Recarregue a tela e refaça a sua alteração.' }).then(function (ok) { if (ok) recarregarTela(); });
+    var fundo = el('div', { class: 'nj-modal-backdrop is-open', role: 'dialog', 'aria-modal': 'true' });
+    var linhas = conflitos.map(function (c, i) {
+      var rot = (ROTULO_CAMPO[c.campo] || c.campo) + (c.item ? ' (item já existente)' : '');
+      return '<div class="nj-conflito-linha"><div class="nj-conflito-campo">' + esc(rot) + '</div>' +
+        '<label class="nj-conflito-op"><input type="radio" name="cf' + i + '" value="meu"><span><b>Manter o meu</b><span>' + esc(valorLegivel(c.meu)) + '</span></span></label>' +
+        '<label class="nj-conflito-op"><input type="radio" name="cf' + i + '" value="atual"><span><b>Manter o atual</b><span>' + esc(valorLegivel(c.atual)) + '</span></span></label></div>';
+    }).join('');
+    fundo.innerHTML = '<div class="nj-modal" role="document"><div class="nj-modal-header"><div class="nj-modal-heading"><div class="nj-modal-title">Este ' + r + ' foi alterado em outra aba</div>' +
+      '<div class="nj-modal-subtitle">Salvo ' + (guardado.versaoEm ? 'em ' + esc(fmt.dataHora(guardado.versaoEm)) : 'depois que esta tela foi aberta') + '. Nada foi gravado ainda.</div></div></div>' +
+      '<div class="nj-modal-body"><p class="nj-field-help" style="margin:0 0 12px">As alterações que não se cruzam já foram juntadas. ' +
+        (conflitos.length === 1 ? 'Este campo foi alterado' : 'Estes ' + conflitos.length + ' campos foram alterados') + ' nos dois lugares: escolha o que fica.</p>' + linhas + '</div>' +
+      '<div class="nj-modal-footer"><button class="nj-btn nj-btn--secondary" type="button" data-cf-voltar>Voltar e continuar editando</button><span class="nj-spacer"></span>' +
+        '<button class="nj-btn nj-btn--primary" type="button" data-cf-salvar disabled>Salvar com estas escolhas</button></div></div>';
+    document.body.appendChild(fundo);
+    var btn = fundo.querySelector('[data-cf-salvar]');
+    fundo.addEventListener('change', function () { btn.disabled = conflitos.some(function (c, i) { return !fundo.querySelector('input[name=cf' + i + ']:checked'); }); });
+    fundo.querySelector('[data-cf-voltar]').onclick = function () { fundo.remove(); toast('Nada foi salvo. Suas alterações continuam na tela.', 'info'); };
+    btn.onclick = function () {
+      conflitos.forEach(function (c, i) {
+        var meu = fundo.querySelector('input[name=cf' + i + ']:checked').value === 'meu';
+        if (!c.item) { res[c.campo] = meu ? c.meu : c.atual; return; }
+        if (meu) { var l = res[c.campo] || []; var j = l.indexOf(c.atual); if (j >= 0) l[j] = c.meu; }
+      });
+      res.versao = guardado.versao || 0; res._base = JSON.stringify(semBase(guardado));
+      var salvo = op.salvar ? op.salvar(res) : null;
+      fundo.remove();
+      if (!salvo) return;
+      try { sessionStorage.setItem('nj-salvo-revisao:' + chaveRegistro(relativoAtual()), r); } catch (e) { /* ignora */ }
+      recarregarTela();
+    };
   }
   function recarregarTela() { descartando = true; location.reload(); }
   /* A tela tem alterações não salvas? Pergunta aos avisos de "sair da página" que as telas já têm */
@@ -432,7 +548,7 @@
     var main = document.querySelector('main') || document.body, velha = document.getElementById('nj-faixa-conflito'); if (velha) velha.remove();
     var faixa = el('div', { class: 'nj-strip nj-strip--warning nj-faixa-conflito', id: 'nj-faixa-conflito', role: 'alert' }, [icon('sync_problem'),
       el('div', { style: 'flex:1' }, [el('span', { class: 'nj-strip-title', text: 'Este ' + r + ' foi alterado em outra aba' + (g.versaoEm ? ' (' + fmt.dataHora(g.versaoEm) + ')' : '') + '.' }),
-        el('span', { text: ' Suas alterações aqui ainda não foram salvas. Se salvar agora, o sistema vai bloquear para não apagar a outra alteração. Recarregue para ver a versão atual.' })]),
+        el('span', { text: ' Suas alterações aqui ainda não foram salvas. Ao salvar, o sistema junta as duas; se o mesmo campo mudou nos dois lugares, mostra a comparação para você escolher.' })]),
       el('button', { class: 'nj-btn nj-btn--secondary', type: 'button', text: 'Recarregar e descartar as minhas', onclick: function () { recarregarTela(); } })]);
     main.insertBefore(faixa, main.firstChild);
   }
@@ -687,11 +803,12 @@
         return;
       }
     }
-    window.addEventListener('storage', function (e) { if (vigia && (!e.key || e.key === PREFIX + vigia.chave)) conferirVigia(); });
-    window.addEventListener('focus', conferirVigia);
+    eventos.on('*', function (d, tipo) { if (vigia && (tipo === 'tela.voltou' || tipo === EVENTO_DA_CHAVE[vigia.chave])) conferirVigia(); });
     try {
       var avisoChave = 'nj-atualizado:' + minhaChave, avisoR = minhaChave && sessionStorage.getItem(avisoChave);
       if (avisoR) { sessionStorage.removeItem(avisoChave); setTimeout(function () { toast('Atualizado: este ' + avisoR + ' foi alterado em outra aba.', 'info'); }, 300); }
+      var revChave = 'nj-salvo-revisao:' + minhaChave, revR = minhaChave && sessionStorage.getItem(revChave);
+      if (revR) { sessionStorage.removeItem(revChave); setTimeout(function () { toast('Salvo, juntando as suas alterações com as da outra aba.', 'success'); }, 300); }
     } catch (e) { /* ignora */ }
     var perfilRotulo = PERFIS.filter(function (p) { return p.id === perfilAtual; })[0].rotulo;
     var main = body.querySelector('main.nj-main') || el('main', { class: 'nj-main' });
@@ -728,7 +845,7 @@
       if (d.tipo === 'janela') { html.classList.toggle('nj-janela-estreita', !!d.estreita); agendarAnotacoes(); }
       if (d.tipo === 'anotacoes') { html.classList.toggle('nj-annot', !!d.valor); agendarAnotacoes(); }
       if (d.tipo === 'perguntaSujo') postarTopo({ tipo: 'respostaSujo', pedido: d.pedido, valor: temAlteracoes() });
-      if (d.tipo === 'mostrada') { agendarAnotacoes(); info(); conferirVigia(); }
+      if (d.tipo === 'mostrada') { agendarAnotacoes(); info(); eventos.emitir('tela.voltou', { origem: 'aba' }); }
     });
     /* Links para fora da aba (target=_blank ou Ctrl/clique do meio) abrem uma aba nova na área de trabalho */
     function linkInterno(a) { return a && a.href && a.href.indexOf(ROOT) === 0 && !/^(mailto|tel):/.test(a.getAttribute('href') || ''); }
@@ -1034,6 +1151,10 @@
     embutida: EMBUTIDA,
     area: AREA && !EMBUTIDA,
     versionar: versionar,
+    mesclarGravacao: mesclarGravacao,
+    marcarBase: marcarBase,
+    semBase: semBase,
+    eventos: eventos,
     vigiarRegistro: vigiarRegistro,
     abrirAba: function (url) { if (EMBUTIDA) postarTopo({ tipo: 'novaAba', url: url }); else if (abas) abrirUrl(url, {}); }
   };

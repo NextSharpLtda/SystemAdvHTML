@@ -13,7 +13,10 @@
   <script src="../assets/js/mock-data.js"></script>
   <script src="../assets/js/regras.js"></script>
   <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
   <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/contratos.js"></script>
 </head>
 <body data-page="clientes">
   <main class="nj-main">
@@ -186,9 +189,7 @@
       ];
       if (c.status === 'ativo') {
         itens.push({ icone: 'block', texto: 'Inativar', perigo: true, acao: function () {
-          NJ.confirmar({ titulo: 'Inativar cliente?', botao: 'Inativar', perigo: true,
-            texto: nome + ' ficará como inativo. O cadastro e os arquivos continuam guardados e você pode reativar quando quiser.' })
-            .then(function (ok) { if (ok) mudarStatus(c, 'inativo', 'Cliente inativado.'); });
+          C.confirmarInativar(c).then(function (ok) { if (ok) mudarStatus(c, 'inativo', 'Cliente inativado.'); });   /* avisa casos e parcelas em aberto */
         }});
       } else {
         itens.push({ icone: 'check_circle', texto: 'Reativar', acao: function () {

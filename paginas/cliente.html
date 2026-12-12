@@ -18,6 +18,7 @@
   <script src="../assets/js/financeiro-api.js"></script>
   <script src="../assets/js/financeiro-ui.js"></script>
   <script src="../assets/js/contratos.js"></script>
+  <script src="../assets/js/processos.js"></script>
 </head>
 <!--
   Página do cliente (CLI-10). Endereços:
@@ -46,12 +47,7 @@
       <div class="nj-tab-panel nj-hidden" id="painel-documentos" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-arquivos" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-contratos" role="tabpanel" data-regra="CON-19"></div>
-      <div class="nj-tab-panel nj-hidden" id="painel-processos" role="tabpanel">
-        <div class="nj-empty">
-          <span class="material-icons">gavel</span>
-          <p class="nj-empty-text">Em breve: os processos deste cliente aparecerão aqui.</p>
-        </div>
-      </div>
+      <div class="nj-tab-panel nj-hidden" id="painel-processos" role="tabpanel" data-regra="CLI-29"></div>
     </div>
 
     <div class="nj-card nj-hidden" id="nao-encontrado">
@@ -550,6 +546,11 @@
         var el = $('c-' + campoErro); if (el) el.focus();
         return;
       }
+      /* 11/12/2026: inativando pela edição, avisa casos e parcelas que continuam correndo */
+      if (!novo && rascunho.status === 'inativo' && cliente.status !== 'inativo' && !salvar.confirmouInativar) {
+        C.confirmarInativar(Object.assign({}, cliente, { nome: rascunho.nome })).then(function (ok) { if (ok) { salvar.confirmouInativar = true; salvar(); salvar.confirmouInativar = false; } });
+        return;
+      }
       var avisoDoc = C.avisoDocumento(rascunho.tipo, rascunho.documento);
       if (avisoDoc) NJ.toast(avisoDoc.split(':')[0] + ': salvo assim mesmo. Confira os números quando puder.', 'warning');
       var b = $('btn-salvar');
@@ -685,8 +686,38 @@
       var tr = e.target.closest('[data-contrato]'); if (tr) location.href = 'contrato.html?id=' + tr.getAttribute('data-contrato');
     });
 
+    /* ---------------- Processos do cliente (CLI-29, 11/12/2026): todos os processos dos casos dele ---------------- */
+    function desenharProcessosCliente() {
+      var painel = $('painel-processos');
+      if (novo) { painel.innerHTML = ''; return; }
+      if (!NJ.pode('contratos') || !window.NJProcessos) {
+        painel.innerHTML = '<div class="nj-empty"><span class="material-icons">lock</span><p class="nj-empty-text">Seu perfil não tem acesso a casos e processos.</p></div>';
+        return;
+      }
+      var K = NJContratos, P = NJProcessos, casos = {};
+      K.doCliente(cliente.id).forEach(function (k) { casos[k.id] = k; });
+      var lista = P.carregar().filter(function (p) { return casos[p.casoId]; })
+        .sort(function (a, b) { var ea = P.emAndamento(a) ? 0 : 1, eb = P.emAndamento(b) ? 0 : 1; return ea - eb || (a.criadoEm < b.criadoEm ? 1 : -1); });
+      painel.innerHTML = '<div class="nj-files-bar"><span class="nj-field-help">' + lista.length + ' processo(s) nos casos deste cliente</span></div>' +
+        (lista.length
+          ? '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Número</th><th>Título</th><th>Caso</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>' +
+            lista.map(function (p) {
+              var k = casos[p.casoId], num = P.rotuloNumero(p);
+              return '<tr class="is-clickable" data-processo="' + p.id + '"><td data-label="Número"><span class="nj-cell-main">' + esc(num || 'Sem número') + '</span></td>' +
+                '<td data-label="Título"><div><div>' + esc(p.titulo) + '</div>' + (p.vara || p.foro ? '<div class="nj-cell-sub">' + esc([p.vara, p.foro].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></td>' +
+                '<td data-label="Caso"><a href="contrato.html?id=' + k.id + '" data-caso-link>Caso ' + esc(k.numero) + '</a><div class="nj-cell-sub">' + esc(k.titulo || '') + '</div></td>' +
+                '<td data-label="Tipo">' + (p.tipo === 'extrajudicial' ? 'Extrajudicial' : 'Judicial') + '</td>' +
+                '<td data-label="Situação">' + P.chip(p.situacao) + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+          : '<div class="nj-empty"><span class="material-icons">gavel</span><p class="nj-empty-text">Nenhum processo nos casos deste cliente. Os processos são cadastrados dentro de cada caso.</p></div>');
+    }
+    $('painel-processos').addEventListener('click', function (e) {
+      if (e.target.closest('[data-caso-link]')) return;
+      var tr = e.target.closest('[data-processo]'); if (tr) location.href = 'processo.html?id=' + tr.getAttribute('data-processo');
+    });
+
     /* ---------------- Início ---------------- */
-    function desenharTudo() { desenharTopo(); desenharAbas(); desenharDados(); desenharContratos(); if (aba === 'arquivos') desenharArquivos(); }
+    function desenharTudo() { desenharTopo(); desenharAbas(); desenharDados(); desenharContratos(); desenharProcessosCliente(); if (aba === 'arquivos') desenharArquivos(); }
     if (novo && aba !== 'dados' && aba !== 'documentos') aba = 'dados';
     if (modo === 'edicao') entrarEdicao(); else desenharTudo();
     if (novo) setTimeout(function () { var n = $('c-nome'); if (n) n.focus(); }, 50);

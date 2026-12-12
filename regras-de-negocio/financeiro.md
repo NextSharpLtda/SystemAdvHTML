@@ -38,7 +38,7 @@ Menu lateral, grupo **Financeiro** (permissão `financeiro`, ACE-04 — Administ
 - **Recebimento** é registro próprio, ligado a um título. Um título aceita vários recebimentos e recebimentos parciais.
 - Um lançamento enviado pelo caso vira **uma conta**; cada parcela, **um título** (o "lote" do caso é o id da conta).
 
-### FIN-13 — Totais e situações calculados, nunca digitados (DOM-03, DOM-04, DOM-06) — *substitui FIN-02*
+### FIN-13 — Totais e situações calculados, nunca digitados (DOM-03, DOM-04, DOM-06)
 - **Recebido** do título = soma dos recebimentos não estornados. **Saldo** = valor − recebido (0 se cancelado).
 - **Total ativo** da conta = soma dos títulos **não cancelados** (quitados continuam no total). A conta não guarda "valor original".
 - Situação do **título**: **Cancelado** → **Quitado** (saldo zero) → **Parcial** (já recebeu parte) → **Vencido** (vencimento antes de hoje,
@@ -55,8 +55,10 @@ recebido → **pago**, recebimento → **pagamento**, "a receber" → "a pagar".
 ### FIN-43 — Valores de clientes (definida em 09/12/2026)
 Tela **Financeiro › Valores de clientes**: um **calendário** só do dinheiro que é do cliente, para facilitar o repasse. Não é receita
 do escritório e **não faz cálculo automático** (não divide honorários nem despesas): só mostra e registra o que aconteceu.
-- **De onde vêm os valores:** dos lançamentos "Valor destinado ao cliente" enviados pelo caso (data prevista e valor de cada parcela).
-- **Calendário do mês:** cada valor aparece no dia previsto, com cor pela situação; clicar no dia filtra a lista. Navega por mês
+- **De onde vêm os valores:** das contas "Valor destinado ao cliente", lançadas pelo caso ou direto em Contas a receber (data prevista e
+  valor de cada parcela). O cliente é obrigatório nesse tipo de lançamento.
+- **Calendário do mês:** cada valor aparece no dia previsto, com cor pela situação; clicar no dia abre a **gaveta lateral** com os
+  valores daquele dia e as ações (a lista do mês continua inteira). Navega por mês
   (‹ ›, "Mês atual"); o mês escolhido fica lembrado.
 - **Como recebe** (vem do caso, "recebedor material"): **Pelo escritório** — o dinheiro cai na conta do escritório e depois é repassado;
   **Direto ao cliente** — só se registra que o cliente recebeu, não há repasse.
@@ -70,8 +72,8 @@ do escritório e **não faz cálculo automático** (não divide honorários nem 
 - **Só visualização fora desta tela (09/12/2026):** em Contas a receber (listas, gaveta da conta e do título) e na aba do caso, o valor do
   cliente aparece **só para consulta** — sem registrar recebimento, editar, desconto, adicionar título, alterar modalidade, cancelar ou
   estornar. A gaveta mostra o aviso "Valor do cliente: só visualização" com o atalho **Abrir Valores de clientes** e lista os repasses.
-  Entrada, repasse, desfazer repasse e **estornar entrada** ficam só no ⋮ da linha em Valores de clientes. Corrigir o lançamento em si
-  (valores, parcelas, cancelar) continua no caso (Honorários e financeiro › Cancelar lançamento).
+  Entrada, repasse, desfazer repasse e **estornar entrada** ficam em Valores de clientes (⋮ da linha ou gaveta do dia). Lançado por
+  engano: **Cancelar conta** no painel da conta, na aba Financeiro do caso (só enquanto não houver entrada registrada).
 - **Travas para não desencontrar:** não dá para estornar a entrada nem cancelar o valor se já houver repasse registrado — desfaça o repasse antes.
 - Tudo fica na auditoria do título ("Repasse ao cliente registrado/desfeito"). Futuro: conferir entradas e repasses pelo extrato
   bancário (Open Finance).
@@ -80,8 +82,9 @@ do escritório e **não faz cálculo automático** (não divide honorários nem 
 - Despesa lançada no caso (CON-45) vira, na hora, uma **conta a pagar já paga**: um título com vencimento na data do gasto e o
   pagamento registrado nessa mesma data. Natureza "Despesa do caso", modalidade "Despesas de processo", credor "Despesa do caso",
   área jurídica do caso. Aparece em Contas a pagar com a coluna **Caso** (e o agrupamento por caso, FIN-40).
-- Excluir a despesa no caso cancela a conta a pagar e estorna o pagamento, com o motivo.
-- **Sem reembolso automático por enquanto:** a cobrança ao cliente, quando houver, é lançada direto em Contas a receber.
+- A despesa existe **só aqui** (FIN-46); a aba Despesas do caso apenas consulta. Excluir no caso ou cancelar em Contas a pagar
+  cancelam a conta e estornam o pagamento, com o motivo, e a despesa sai do total do caso.
+- **Sem reembolso automático:** a cobrança ao cliente, quando houver, é uma conta a receber "Reembolso de despesas".
 
 ### FIN-41 — Área jurídica no lançamento (definida em 08/12/2026)
 - **Nova conta** e **Nova recorrência**, a receber e a pagar, têm o campo **Área jurídica** (opcional), com as mesmas opções do caso:
@@ -122,27 +125,27 @@ do escritório e **não faz cálculo automático** (não divide honorários nem 
 - **Alterar modalidade** da conta: aplica a todos os títulos ativos (inclusive quitados), vira padrão para os próximos; cancelados ficam como estão.
 
 ### FIN-17 — Adicionar título
-Valor e vencimento. Não é possível em conta cancelada. Herda a modalidade da conta. Pelo caso, é o "Adicionar parcela" (FIN-09).
+Valor e vencimento. Não é possível em conta cancelada. Herda a modalidade da conta. Pelo caso e pelo processo, é o "Adicionar parcela" do painel da conta (CON-29).
 
-### FIN-18 — Editar título e aplicar desconto (PEN-01, A01) — *substitui FIN-05 e FIN-06*
+### FIN-18 — Editar título e aplicar desconto (PEN-01, A01)
 - Qualquer título **não cancelado**, **inclusive quitado**, pode ter valor e vencimento alterados.
 - O valor deve ser positivo e **pelo menos igual ao já recebido**. Para baixar mais, estorne antes:
   "O valor deve ser igual ou superior ao total recebido (R$ X). Estorne recebimentos antes de reduzir abaixo desse total."
 - Se, depois da edição, sobrar saldo num título que estava quitado, ele volta para Parcial/Aberto/Vencido sozinho.
 - **Desconto**: valor positivo, subtraído do título, com as mesmas travas. Auditoria registra antes, depois e o desconto.
 
-### FIN-19 — Registrar recebimento (DOM-05, PEN-08) — *substitui FIN-03*
+### FIN-19 — Registrar recebimento (DOM-05, PEN-08)
 - Valor (> 0 e **até o saldo**), **data efetiva** (até hoje) e **método** (opcional): Pix, Transferência bancária, Boleto,
   Cartão de crédito, Cartão de débito, Dinheiro, Cheque, Depósito judicial / alvará.
 - Valor menor que o saldo = recebimento parcial. Não há crédito/sobra nem compensação entre títulos no MVP.
 - O "recebido no período" conta pela **data efetiva**, não pelo vencimento.
 
-### FIN-20 — Estorno integral (INT-05) — *substitui FIN-04*
+### FIN-20 — Estorno integral (INT-05)
 - Cada recebimento pode ser estornado **uma única vez**, por inteiro, com **justificativa obrigatória**. Data do estorno = hoje.
 - O recebimento continua na lista, riscado, com o selo **Estornado** e os dados do estorno. O saldo é recalculado na hora.
 - É correção de lançamento no NextJuri, **não** devolução de dinheiro (devolução é feita fora do sistema).
 
-### FIN-21 — Cancelar título ou conta (A02, PEN-06) — *substitui FIN-07*
+### FIN-21 — Cancelar título ou conta (A02, PEN-06)
 - Justificativa obrigatória. Os recebimentos vigentes dos títulos cancelados são **estornados no mesmo ato**.
 - **Aceite explícito** ("Estou ciente…"): sempre no cancelamento da conta; no do título, quando houver recebimento a estornar.
 - Cancelar o **último título ativo** cancela a conta (evento próprio "Conta cancelada").
@@ -250,7 +253,7 @@ início da última reprogramação e "Informações adicionais"), **Contas gerad
   falta receber (pagar) até o fim do período.
 - Contas futuras **não são criadas** só para a previsão. Filtros por cliente e modalidade ficam para um relatório próprio.
 
-### FIN-38 — Valor de terceiros fora da projeção (CON-26)
+### FIN-38 — Valor de terceiros fora da projeção
 Contas de **valor destinado ao cliente** (repasse) ficam no financeiro para controle, com o selo "valor de terceiros", mas **não
 entram na projeção**: não são receita do escritório.
 
@@ -258,7 +261,7 @@ entram na projeção**: não são receita do escritório.
 
 ## Auditoria e segurança
 
-### FIN-36 — Auditoria (A06, INT-04, PEN-06) — *substitui FIN-11*
+### FIN-36 — Auditoria (A06, INT-04, PEN-06)
 - Toda ação grava **ação, data/hora (Brasília), usuário e detalhe**, ligada à conta, ao título e/ou à recorrência.
 - Cada gaveta tem a aba **Auditoria**, do mais novo para o mais antigo. A conta reúne os eventos dos seus títulos
   (indicando "Título T-…") e tem o marco "Conta cancelada". A recorrência mostra criação, edições campo a campo, mudanças
@@ -273,42 +276,25 @@ No sistema real, contas e registros respeitam o escritório (tenant) e as permis
 ## Porta do caso (`financeiro-api.js`)
 
 ### FIN-01 — Origem
-Conta lançada por outro módulo guarda a **origem** (tipo, id, grupo, descrição), a **natureza**, o **recebedor** de cada título
-(Escritório ou Cliente) e o **tipo de valor** (receita ou valor de terceiros). A modalidade do título vem da natureza; a área
-jurídica do caso fica guardada na conta.
+Conta lançada pelo caso ou pelo processo guarda a **origem** (`tipo: "Caso"`, id, grupo, descrição e, se houver, `processoId`), a
+**natureza** (tipo de lançamento), o **recebedor** de cada título (Escritório ou Cliente) e o **tipo de valor** (receita, despesa ou
+terceiros, FIN-46). A modalidade do título vem da natureza; a área jurídica do caso fica guardada na conta.
 
-### FIN-08 — Cancelar lançamento (tudo ou nada)
-Cancela todos os títulos vivos da conta enviada pelo caso, com motivo — **só se nenhum tiver recebimento**. Se algum tiver,
-recusa e diz quais ("a parcela 2/6 já tem recebimento…"). É regra do caso para refazer um envio errado.
-
-### FIN-09 — Adicionar parcela pelo caso
-Vira um novo título da mesma conta (FIN-17), com o próximo número; o "de N" das demais acompanha. Motivo obrigatório (vai para a auditoria).
-
-### FIN-10 — Cancelar pela origem (cancelamento do caso)
-Cancela só os títulos abertos **e sem recebimento**; os parcialmente recebidos continuam com o saldo.
+### FIN-10 — Encerrar pela origem (cancelamento do caso)
+Ao cancelar o caso, o financeiro mostra antes uma **prévia**: as recorrências do caso param de gerar; títulos quitados, parciais e
+cancelados ficam como estão; os **títulos futuros em aberto** são **preservados** ou **cancelados**, conforme a escolha. A operação usa
+chave de idempotência e confere que a prévia não mudou antes de aplicar.
 
 ### Funções
 | Para | Funções |
 |---|---|
-| Caso | `gerarContasReceber`, `consultarPorOrigem`, `cancelarAbertasDaOrigem`, `cancelarLancamento`, `adicionarParcela` (e as antigas `registrarBaixa`, `estornarBaixa`, `editarConta`, `cancelarConta`, `historico`, `obterConta`, mantidas por compatibilidade) |
-| Telas | `criarConta`, `adicionarTitulo`, `alterarModalidadeConta`, `editarTitulo`, `aplicarDesconto`, `registrarRecebimento`, `estornarRecebimento`, `cancelar`, `criarRecorrencia`, `editarRecorrencia`, `reprogramarVencimento`, `alterarPeriodicidade`, `encerrarRecorrencia`, `cancelarEncerramentoProgramado`, `anteciparOcorrencia` |
-| Leitura | `FinanceiroAPI.consulta.*` (projeção, prévias, situações, auditoria) — nunca altera dados |
+| Caso e processo | `criarConta`, `criarRecorrencia`, `lancarDespesaDoCaso`, `consultarCobrancasPorOrigem`, `consultarPorOrigem`, `consulta.despesasDaOrigem`, `consulta.abertasDaOrigem`, `alterarAreaPorOrigem`, `preverEncerramentoPorOrigem`, `encerrarPorOrigem` |
+| Telas | `criarConta`, `adicionarTitulo`, `alterarModalidadeConta`, `editarTitulo`, `aplicarDesconto`, `registrarRecebimento`, `estornarRecebimento`, `cancelar`, `criarRecorrencia`, `editarRecorrencia`, `reprogramarVencimento`, `alterarPeriodicidade`, `encerrarRecorrencia`, `cancelarEncerramentoProgramado`, `anteciparOcorrencia`, `registrarRepasse`, `desfazerRepasse` |
+| Leitura | `FinanceiroAPI.consulta.*` (projeção, prévias, situações, auditoria, valores de clientes) — nunca altera dados |
 
-Dados em `localStorage` → `nextjuri.financeiro` (contas, títulos, recebimentos, recorrências, eventos). As contas do formato
-antigo (`nextjuri.contasReceber`) são convertidas na primeira abertura.
+Dados em `localStorage` → `nextjuri.financeiro` (contas, títulos, recebimentos, recorrências, eventos).
 
 ---
-
-## Regras revogadas em 07/12/2026
-| Código | Era | Agora |
-|---|---|---|
-| FIN-02 | Situação Aberta/Vencida/Parcialmente recebida/Recebida/Cancelada | FIN-13 (Aberto/Vencido/Parcial/Quitado/Cancelado) |
-| FIN-03 | Forma de pagamento obrigatória | FIN-19 (método opcional, como no laboratório) |
-| FIN-04 | Estorno | FIN-20 (mesma ideia, com uma única vez e data de confirmação) |
-| FIN-05 | Trava: com recebimento não altera nem cancela | **Revogada** — FIN-18 e FIN-21 |
-| FIN-06 | Alterar com motivo | FIN-18 (sem motivo; auditoria registra antes → depois) |
-| FIN-07 | Cancelar parcela (motivo 5–500) | FIN-21 (justificativa + estorno no mesmo ato + aceite) |
-| FIN-11 | Histórico por conta | FIN-36 |
 
 ## Correspondência com o laboratório
 | Laboratório | NextJuri |
@@ -342,7 +328,42 @@ feito por este arquivo, pelas etiquetas **Mostrar anotações** (`regras.js`), p
 
 ## Pendências
 - [x] Repasse ao cliente: calendário de Valores de clientes com entrada e repasse (FIN-43, 09/12/2026).
-- [x] Caso mensalista (CON-08): o caso manda só os dados da recorrência e o Financeiro gera as cobranças (08/12/2026).
+- [x] Caso mensalista (CON-08): a recorrência é cadastrada pelo caso, direto no financeiro (11/12/2026).
 - [ ] Recebimentos em lote e reclassificação de modalidade (sistema antigo).
 - [ ] Relatório por cliente e modalidade (saiu da projeção — PEN-04).
 - [ ] Rotina do servidor de geração mensal e reconciliação (FIN-25) e contratos técnicos (banco, API, worker).
+
+### FIN-44 — Devedor que é cliente acompanha o cadastro (11/12/2026)
+- Cada conta e recorrência a receber guarda se o **devedor é um cliente cadastrado** (`pessoaClienteId`). Isso é diferente do
+  **cliente do caso** (`clienteId`): a seguradora pode pagar pelo cliente, por exemplo.
+- Quando o cadastro do cliente é **renomeado**, o devedor dessas contas e a descrição da origem ("Caso 0001 · Nome do cliente")
+  passam a mostrar o **nome atual**, nas listas, na busca e na gaveta. O nome antigo fica na **auditoria da conta**
+  ("Devedor atualizado: "Ana Paula Ribeiro Costa" → "Ana Paula Ribeiro Costa Silva"").
+- Devedor que **não é cliente** (texto livre) não muda.
+- Contas antigas: na primeira leitura, o sistema marca como "devedor é o cliente" as contas em que o devedor tem o mesmo nome do
+  cliente do caso.
+- **Sistema real:** o devedor-cliente é uma chave estrangeira; o nome é lido do cadastro (não precisa copiar).
+
+### FIN-45 — Área jurídica das contas acompanha o caso só no que está em aberto (11/12/2026)
+- A área de cada conta é gravada no lançamento. Se a área do caso mudar, o caso pergunta (CON-46) e, se a pessoa aceitar,
+  o financeiro aplica a nova área **só às contas com parcela em aberto e às recorrências ativas** daquele caso.
+- Contas quitadas e canceladas mantêm a área original, para relatórios do passado não mudarem.
+- Cada alteração fica na auditoria da conta ou da recorrência.
+
+### FIN-46 — Modelo de dados: uma tabela financeira só (decidido em 11/12/2026)
+- Todo lançamento com dinheiro fica no **módulo financeiro**, numa **mesma estrutura de tabelas** (contas, títulos, recebimentos),
+  seja do **escritório** (honorários, sucumbência, despesas, contas do escritório) ou do **cliente** (valor destinado ao cliente,
+  alvará, acordo). Não há tabela separada para o dinheiro do cliente.
+- O que diferencia é a coluna **`tipo_valor`**: `receita` (do escritório), `despesa` (gasto do escritório) ou `terceiros` (dinheiro
+  do cliente que passa pelo escritório). Campos que só um tipo usa entram como **colunas opcionais** na mesma tabela
+  (ex.: `recebedor`, repasses).
+- **Despesas do caso** também são só registros do financeiro, ligados ao caso por `caso_id` (e `processo_id` opcional). O caso
+  apenas consulta. (Feito no protótipo em 11/12/2026: as despesas antigas guardadas no caso são migradas sozinhas.)
+- **Cuidados para a tabela única não misturar os dinheiros:**
+  - relatórios e indicadores do escritório (faturamento, receita por área, inadimplência) **excluem `terceiros` por padrão**;
+    no banco, usar consultas prontas (views) como `financeiro_escritorio` e `valores_clientes`, em vez de repetir o filtro em
+    cada tela;
+  - regras de integridade no banco: `terceiros` exige `cliente_id` e `recebedor`; `despesa` é sempre fluxo a pagar;
+  - o saldo do cliente em poder do escritório (entradas − repasses) é calculado por consulta, por cliente e por caso.
+- **Futuro:** integrações (Open Finance, extrato bancário, outra API) ganham **tabelas próprias** só para os dados que trazem
+  (ex.: linhas do extrato) e se **ligam** aos lançamentos desta tabela pela conciliação. O núcleo continua sendo esta tabela.

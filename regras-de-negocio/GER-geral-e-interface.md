@@ -67,15 +67,114 @@ substituindo a primeira). Vale para **casos** (contrato, evoluções, arquivos, 
 - **Atualização automática:** se o registro for salvo em outra aba e esta tela **não tiver edição em andamento**, ela recarrega
   sozinha e avisa "Atualizado: este caso foi alterado em outra aba.".
 - **Com edição em andamento:** aparece no topo a faixa "Este caso foi alterado em outra aba (data e hora). Suas alterações aqui
-  ainda não foram salvas…", com o botão **Recarregar e descartar as minhas**.
-- **Trava ao salvar (versão):** cada registro tem um número de **versão**, que sobe a cada gravação. Salvar a partir de uma versão
-  antiga é **bloqueado**: nada é gravado por cima, e o aviso "Este caso foi alterado em outra aba" oferece **Recarregar agora**.
+  ainda não foram salvas. Ao salvar, o sistema junta as duas…", com o botão **Recarregar e descartar as minhas** para quem prefere
+  começar de novo.
+- **Ao salvar, junta as alterações (11/12/2026):** cada registro tem um número de **versão**. Se ele foi salvo em outro lugar
+  depois que esta tela foi aberta, o sistema **junta** as duas alterações: campo que só esta tela mudou entra; campo que só a outra
+  mudou fica; evoluções, arquivos e histórico são juntados item a item (incluir nunca conflita).
+- **Mesmo campo alterado nos dois lugares:** nada é gravado e abre a revisão **"Este caso foi alterado em outra aba"**, com cada
+  campo em conflito mostrando **Manter o meu** e **Manter o atual**. "Salvar com estas escolhas" só fica disponível depois de escolher
+  todos; "Voltar e continuar editando" fecha sem perder nada do que foi digitado. Depois de salvar, a tela recarrega e avisa
+  "Salvo, juntando as suas alterações com as da outra aba.".
 - **Financeiro:** cada ação já confere os dados atuais na hora. Quando o financeiro muda em outra aba, as listas, a gaveta aberta e a
   aba Financeiro do caso se atualizam; um formulário aberto ganha o aviso "O financeiro mudou em outra aba".
-- **No sistema real (várias pessoas):** o PUT envia a versão lida (If-Match ou campo `versao`); se a do banco for outra, a API
-  responde **409 Conflict**. O aviso em tempo real vem do servidor (WebSocket/SignalR ou SSE), publicando
-  `caso.atualizado { id, versao, por }` para quem está com o registro aberto. Com mais de um servidor da API, um Redis pub/sub
-  (ou broker) distribui o evento entre eles. Não precisa de job periódico.
+- **No protótipo:** o caso guarda dentro dele as evoluções, os arquivos e o histórico, mas a gravação os trata como entidades
+  separadas (junta item a item), como fará o sistema real com tabelas próprias. Anexar um arquivo numa janela e adicionar uma
+  evolução em outra não gera conflito.
+
+### GER-09 · Arquitetura no sistema real (decidida em 10/12/2026)
+Prioridades, nesta ordem: **integridade dos dados**, **segurança**, **escalabilidade** e **infraestrutura simples**.
+Fica fora por enquanto: polling periódico, Redis e serviços externos (Azure SignalR, Ably, Pusher etc.).
+
+**1. Versão por entidade, não por tela**
+- Cada tabela que pode ser editada por mais de uma pessoa tem a coluna `versao integer not null default 1`, além de
+  `atualizado_em` e `atualizado_por`.
+- Caso, processo, cliente, evolução, arquivo, conta, título e recorrência são **entidades separadas**, cada uma com a sua versão.
+  A versão do caso cobre só os campos do caso (título, área, responsáveis, situação etc.).
+- **Operações independentes não conflitam entre si:**
+  - **incluir** uma evolução, anexar um arquivo, registrar histórico ou um recebimento é um INSERT novo e não confere
+    nem altera a versão do caso;
+  - **editar ou excluir** uma evolução ou um arquivo confere só a versão daquela evolução ou daquele arquivo;
+  - mudar a **situação** do caso (concluir, cancelar, reativar) é edição do caso e confere a versão dele.
+- Gravação com conferência atômica, sem bloqueio de linha:
+  `UPDATE casos SET ..., versao = versao + 1, atualizado_em = now(), atualizado_por = $usuario WHERE id = $id AND escritorio_id = $esc AND versao = $versaoLida`.
+  Nenhuma linha afetada significa conflito (ou registro inexistente ou de outro escritório: nesse caso a resposta é 404).
+- O front envia a versão lida (cabeçalho `If-Match` com ETag `"v7"` ou campo `versao` no corpo). Sem versão, a API recusa
+  a edição com 428 Precondition Required, para nenhuma tela gravar "às cegas".
+- O histórico do caso (CON) e a auditoria do financeiro (FIN-36) registram quem mudou o quê, com a versão antes e depois.
+
+**2. Conflito (HTTP 409) sem perder o que o usuário digitou**
+- Resposta 409 com corpo padronizado:
+  `{ erro: "conflito_versao", entidade: "caso", id: 1, versaoAtual: 8, alteradoPor: "Ivo Neto", alteradoEm: "...", atual: { ...campos atuais... } }`.
+- O front **não descarta o rascunho**. Ele continua na tela e fica guardado no navegador (sessionStorage, por entidade e id)
+  até ser salvo ou descartado de propósito, então sobrevive a um recarregamento.
+- Tela de revisão "Este caso foi alterado por Ivo Neto às 21:41". Para cada campo que mudou dos dois lados, mostra
+  **o meu valor** ao lado do **valor atual** e permite escolher qual fica. Campos que só um dos dois mudou entram sem perguntar.
+- Ao confirmar, o front reenvia com a **versão nova (8)**. Se outra pessoa salvar no meio, o ciclo se repete, e nada é
+  sobrescrito em silêncio.
+- **Não existe "sobrescrever mesmo assim"** sem passar pela revisão (decisão de 10/12/2026).
+- Faixa durante a edição (quando a fase 2 avisar antes de salvar): "Este caso foi alterado por Ivo Neto. Revise antes de
+  salvar." O botão **Revisar diferenças** substitui o atual "Recarregar e descartar as minhas".
+
+**3. Notificações persistidas no PostgreSQL**
+- Tabela `notificacoes`: `id, escritorio_id, usuario_id, tipo, prioridade, entidade, entidade_id, titulo, mensagem, criada_em,
+  lida_em, criada_por`. Fica indexada por `(usuario_id, lida_em)` para o contador do sino.
+- A notificação é gravada **na mesma transação** da alteração que a gerou (ex.: prazo alterado e notificação ao responsável).
+  Se a alteração falhar, a notificação não existe; se der certo, ela existe mesmo que o destinatário esteja desconectado.
+- O sino lê do banco por REST (`GET /notificacoes?nao_lidas=1`) ao entrar no sistema e ao reconectar. O tempo real só
+  **antecipa** a entrega; nunca é o único caminho.
+- Marcar como lida: `PATCH /notificacoes/{id}` (só o próprio usuário). Antes de apagar, existe uma política de retenção
+  (ex.: lidas há mais de 12 meses), a definir.
+- O texto não leva dado sensível além do necessário ("Novo prazo no Caso 0003"); o conteúdo é aberto dentro do sistema, com a
+  permissão do usuário.
+
+**4. Eventos centralizados, prontos para o SignalR**
+- **Contrato único de evento:**
+  `{ tipo: "caso.atualizado", escritorioId, entidade: "caso", id: 1, versao: 8, por: "Ivo Neto", em: "...", casoId: 1 }`.
+  Tipos previstos: `caso.atualizado`, `processo.atualizado`, `cliente.atualizado`, `evolucao.criada`, `arquivo.criado`,
+  `financeiro.alterado`, `notificacao.criada`.
+  O evento **nunca carrega dados do registro**, só a identificação e a versão. Quem recebe busca o restante pela API, com a
+  própria permissão.
+- **Backend:** toda gravação passa por um único ponto, `IPublicadorDeEventos`. Ele grava o evento numa tabela de saída
+  (`eventos_saida`, padrão *transactional outbox*) **na mesma transação** da alteração. Isso garante que nenhum evento se refere
+  a uma gravação que não aconteceu, e nenhuma gravação fica sem evento.
+- **Entrega:**
+  - na **fase 1**, um serviço em segundo plano **dentro do próprio processo da API** (`BackgroundService`, sem servidor nem
+    serviço extra) só marca os eventos como processados;
+  - na **fase 2**, o mesmo serviço entrega pelo **SignalR**, também dentro da API.
+  Nenhum código de tela ou de regra de negócio muda entre as fases.
+  A entrega é **pelo menos uma vez**: o mesmo evento pode chegar repetido, então o front ignora eventos com versão menor ou igual
+  à que já tem na tela.
+- **Frontend:** um único módulo de eventos (`eventos.on("caso.atualizado", ...)`) que as telas usam.
+  - **Hoje** a fonte é o evento `storage` do navegador (entre abas).
+  - **Na fase 2** passa a ser a conexão SignalR.
+  As telas não sabem de onde o evento vem.
+- **Segurança no SignalR:**
+  - conexão autenticada com o mesmo token da API;
+  - grupos por escritório (`esc:{id}`) e por registro aberto (`caso:{id}`);
+  - entrar num grupo de registro passa pela mesma checagem de permissão da API (ACE);
+  - um escritório nunca recebe evento de outro.
+- **Escala sem Redis:** com uma instância da API, o hub em memória basta. Se for preciso mais de uma instância, a primeira opção
+  é usar o **próprio PostgreSQL** (`LISTEN/NOTIFY` sobre a tabela de saída) para distribuir os eventos entre elas, antes de
+  considerar Redis ou um serviço gerenciado.
+- **Sem polling periódico.** Ao reconectar ou ao voltar para a aba, a tela faz **uma** conferência de versão (`HEAD` com
+  `If-None-Match`, resposta 304 quando nada mudou) e recarrega as notificações não lidas. É uma requisição única por evento
+  do usuário, não um temporizador.
+
+**5. Fases**
+| Fase | Entrega | Infraestrutura |
+|---|---|---|
+| **1 — MVP** | Versão por entidade e 409 com revisão do rascunho. Notificações no PostgreSQL lidas por REST. Tabela de saída de eventos gravada na transação. Módulo único de eventos no front. Conferência de versão ao reconectar ou voltar para a aba. | API + PostgreSQL |
+| **2 — Tempo real** | Hub SignalR na própria API: sino em tempo real e avisos de alteração nos registros abertos, a partir da tabela de saída. | API + PostgreSQL (mesmo servidor) |
+| **3 — Sob demanda** | Presença ("Ivo está editando este caso"). Várias instâncias da API com `LISTEN/NOTIFY`. Só então avaliar Redis ou um serviço gerenciado. | Conforme o volume |
+
+**No protótipo (11/12/2026), alinhado a esta arquitetura:**
+- [x] Versão separada por item: evoluções, arquivos e histórico são juntados item a item; só campos do próprio caso conflitam.
+- [x] Conflito com revisão "meu valor × valor atual", sem perder o que foi digitado (o rascunho continua na tela).
+- [x] Módulo único de eventos (`NJ.eventos.on('caso.atualizado' | 'processo.atualizado' | 'cliente.atualizado' |
+  'financeiro.alterado' | 'tela.voltou')`). Hoje a fonte são as outras abas; na fase 2, a conexão SignalR.
+- Simplificação do protótipo: o rascunho fica na tela, sem cópia no sessionStorage; um recarregamento manual durante o conflito
+  ainda o perde. No sistema real, guardar também no navegador, como descrito no item 2.
 
 ## GER-06 — Painel "Dados para o banco" (só do protótipo)
 Botão fixo no canto inferior direito (ícone `{ }`), em todas as telas. Abre uma gaveta à direita com:
