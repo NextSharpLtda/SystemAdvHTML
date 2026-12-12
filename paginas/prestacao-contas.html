@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prestação de contas · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/financeiro-ui.js"></script>
+  <script src="../assets/js/contratos.js"></script>
+  <script src="../assets/js/processos.js"></script>
+  <style>
+    .nj-pc { max-width: 960px; }
+    .nj-pc-folha { background: var(--nj-surface); border: 1px solid var(--nj-border); border-radius: 12px; padding: 32px 36px; }
+    .nj-pc-cab { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--nj-text); padding-bottom: 16px; margin-bottom: 20px; }
+    .nj-pc-cab h1 { font-size: 22px; margin: 0 0 4px; }
+    .nj-pc-cab p { margin: 0; color: var(--nj-text-secondary); font-size: 13px; }
+    .nj-pc-dados { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 13px; margin-bottom: 20px; }
+    .nj-pc-dados span { color: var(--nj-text-secondary); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    .nj-pc h2 { font-size: 15px; margin: 28px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--nj-border); }
+    .nj-pc table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .nj-pc th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--nj-text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--nj-border); }
+    .nj-pc td { padding: 7px 8px; border-bottom: 1px solid var(--nj-border); vertical-align: top; }
+    .nj-pc .num { text-align: right; white-space: nowrap; }
+    .nj-pc tfoot td { font-weight: 600; border-bottom: 0; }
+    .nj-pc-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px; }
+    .nj-pc-resumo div { border: 1px solid var(--nj-border); border-radius: 8px; padding: 10px 12px; }
+    .nj-pc-resumo span { display: block; font-size: 11px; color: var(--nj-text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+    .nj-pc-resumo b { font-size: 16px; }
+    .nj-pc-nota { font-size: 12px; color: var(--nj-text-secondary); margin: 8px 0 0; }
+    .nj-pc-vazio { font-size: 13px; color: var(--nj-text-secondary); margin: 6px 0; }
+    .nj-pc-assin { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; font-size: 13px; }
+    .nj-pc-assin div { border-top: 1px solid var(--nj-text); padding-top: 6px; text-align: center; }
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #fff !important; }
+      .nj-pc-acoes, .nj-breadcrumb, .nj-annot-layer, .nj-dev-fab, #nj-dev-botao { display: none !important; }
+      .nj-main { padding: 0 !important; }
+      .nj-pc-folha { border: 0; padding: 0; }
+      .nj-pc tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<!-- Prestação de contas do caso (CON-47, 11/12/2026): extrato do que entrou em nome do cliente, do que foi repassado,
+     dos honorários e das despesas do caso. Só lê o financeiro (FIN-46). "Imprimir / salvar em PDF" usa a impressão do navegador. -->
+<body data-page="contratos">
+  <main class="nj-main nj-pc">
+    <nav class="nj-breadcrumb" aria-label="Trilha">
+      <a href="contratos.html">Casos e Processos</a><span class="material-icons">chevron_right</span>
+      <a id="trilha-caso" href="#">Caso</a><span class="material-icons">chevron_right</span><span>Prestação de contas</span>
+    </nav>
+    <div class="nj-row nj-pc-acoes" style="justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+      <p class="nj-field-help" style="margin:0">Confira e use <b>Imprimir / salvar em PDF</b> para enviar ao cliente.</p>
+      <button class="nj-btn nj-btn--primary" type="button" id="btn-imprimir"><span class="material-icons">print</span>Imprimir / salvar em PDF</button>
+    </div>
+    <div id="conteudo" data-regra="CON-47"></div>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    var K = NJContratos, C = NJClientes, F = FinanceiroAPI, Q = F.consulta, P = window.NJProcessos;
+    var esc = NJ.esc, din = NJ.fmt.dinheiro, dt = function (v) { return v ? NJ.fmt.data(String(v).slice(0, 10)) : '—'; };
+    var $ = function (id) { return document.getElementById(id); };
+    var k = K.obter(new URLSearchParams(location.search).get('caso'));
+    if (!k) { $('conteudo').innerHTML = '<div class="nj-card"><div class="nj-empty"><span class="material-icons">search_off</span><p class="nj-empty-text">Caso não encontrado.</p></div></div>'; return; }
+    if (!NJ.pode('financeiro')) { $('conteudo').innerHTML = '<div class="nj-card"><div class="nj-empty"><span class="material-icons">lock</span><p class="nj-empty-text">Seu perfil não tem acesso ao financeiro.</p></div></div>'; return; }
+    $('trilha-caso').textContent = 'Caso ' + k.numero; $('trilha-caso').href = 'contrato.html?id=' + k.id + '&aba=financeiro';
+    document.title = 'Prestação de contas · Caso ' + k.numero + ' · NextJuri';
+    function cent(v) { return Math.round((Number(v) || 0) * 100); }
+    function soma(l, f) { return l.reduce(function (a, x) { return a + cent(f(x)); }, 0) / 100; }
+
+    var cli = k.clienteId ? C.obter(k.clienteId) : null, origem = K.origem(k);
+    var usuarios = (window.NJ_MOCK && NJ_MOCK.usuarios) || {}, adv = usuarios[NJ.perfil] || usuarios.administrador || { nome: '', cargo: '' };
+    function processoDe(o) { return o && o.processo ? o.processo : ''; }
+
+    /* 1) Valores do cliente (dinheiro que é dele) */
+    var vc = Q.valoresClientes().filter(function (v) { return v.origem && String(v.origem.id) === String(k.id); }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+    var peloEscritorio = vc.filter(function (v) { return !v.direto; }), direto = vc.filter(function (v) { return v.direto; });
+    var entrou = soma(peloEscritorio, function (v) { return v.recebido; });
+    var repassado = soma(peloEscritorio, function (v) { return v.repasses.filter(function (r) { return !r.desfeito; }).reduce(function (a, r) { return a + r.valor; }, 0); });
+    var recebidoDireto = soma(direto, function (v) { return v.recebido; });
+
+    /* 2) Honorários (do escritório) e 3) despesas do caso */
+    var cobr = F.consultarCobrancasPorOrigem(origem).cobrancas.filter(function (c) { return (c.origem && c.origem.grupo) !== 'despesas'; });
+    var honor = [];
+    cobr.forEach(function (cb) {
+      var ts = cb.titulos.filter(function (t) { return t.tipoValor !== 'terceiros' && !t.cancelado; });
+      if (!ts.length) return;
+      var obj = cb.referencia.tipo === 'recorrencia' ? Q.recorrencia(cb.referencia.id) : Q.conta(cb.referencia.id);
+      honor.push({ descricao: String((obj && obj.descricao) || ts[0].natureza || 'Honorários').split(' · Caso ')[0], natureza: (obj && obj.natureza) || ts[0].natureza || '',
+        processo: processoDe(obj && obj.origem), total: soma(ts, function (t) { return t.valor; }), pago: soma(ts, function (t) { return t.recebido || 0; }),
+        aberto: soma(ts, function (t) { return t.saldo || 0; }), parcelas: ts.length });
+    });
+    var desp = Q.despesasDaOrigem(origem).filter(function (d) { return !d.cancelada; }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+
+    var html = '<div class="nj-pc-folha">' +
+      '<div class="nj-pc-cab"><div><h1>Prestação de contas</h1><p>Caso ' + esc(k.numero) + (k.titulo ? ' · ' + esc(k.titulo) : '') + '</p></div>' +
+        '<div style="text-align:right"><p>Emitida em ' + dt(F.hoje()) + '</p><p>' + esc(adv.nome) + (adv.cargo ? ' · ' + esc(adv.cargo) : '') + '</p></div></div>' +
+      '<div class="nj-pc-dados">' +
+        '<div><span>Cliente</span>' + esc(cli ? C.nomeProprio(cli.nome) : K.nomeCliente(k)) + (cli && C.docRotulo ? ' · ' + esc(C.docRotulo(cli)) : '') + '</div>' +
+        '<div><span>Área jurídica</span>' + esc(k.area || '—') + '</div>' +
+        '<div><span>Responsáveis</span>' + esc(K.nomesResponsaveis(k) || '—') + '</div>' +
+        '<div><span>Processos</span>' + esc(P ? P.doCaso(k.id).map(function (p) { return P.rotuloNumero(p) || p.titulo; }).join(' · ') || '—' : '—') + '</div>' +
+      '</div>' +
+      '<div class="nj-pc-resumo">' +
+        '<div><span>Recebido pelo escritório em seu nome</span><b>' + din(entrou) + '</b></div>' +
+        '<div><span>Repassado a você</span><b>' + din(repassado) + '</b></div>' +
+        '<div><span>Saldo a repassar</span><b>' + din(Math.max(0, (cent(entrou) - cent(repassado)) / 100)) + '</b></div>' +
+        '<div><span>Despesas pagas pelo escritório</span><b>' + din(soma(desp, function (d) { return d.valor; })) + '</b></div>' +
+      '</div>';
+
+    html += '<h2>1. Valores recebidos em seu nome</h2>';
+    if (!vc.length) html += '<p class="nj-pc-vazio">Nenhum valor destinado ao cliente neste caso.</p>';
+    else {
+      html += '<table><thead><tr><th>Previsto</th><th>Descrição</th><th class="num">Valor</th><th>Entrada no escritório</th><th>Repasse a você</th><th>Situação</th></tr></thead><tbody>' +
+        vc.map(function (v) {
+          var reps = v.repasses.filter(function (r) { return !r.desfeito; });
+          var parc = v.totalParcelas > 1 ? ' (parcela ' + v.numero + '/' + v.totalParcelas + ')' : '';
+          return '<tr><td>' + dt(v.data) + '</td><td>Valor destinado ao cliente' + parc + (v.pessoa && cli && v.pessoa !== C.nomeProprio(cli.nome) ? '<div class="nj-pc-nota" style="margin:0">Pago por ' + esc(v.pessoa) + '</div>' : '') + '</td>' +
+            '<td class="num">' + din(v.valor) + '</td>' +
+            '<td>' + (v.direto ? '<span class="nj-pc-nota" style="margin:0">Pago direto a você</span>' : v.entradas.length ? v.entradas.map(function (e) { return dt(e.data) + ' · ' + din(e.valor); }).join('<br>') : '—') + '</td>' +
+            '<td>' + (v.direto ? '—' : reps.length ? reps.map(function (r) { return dt(r.data) + ' · ' + din(r.valor) + (r.forma ? ' (' + esc(r.forma) + ')' : ''); }).join('<br>') : '—') + '</td>' +
+            '<td>' + esc(v.situacao) + '</td></tr>';
+        }).join('') +
+        '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + din(soma(vc, function (v) { return v.valor; })) + '</td><td>' + din(entrou) + '</td><td>' + din(repassado) + '</td><td></td></tr></tfoot></table>' +
+        (recebidoDireto > 0 ? '<p class="nj-pc-nota">Além disso, ' + din(recebidoDireto) + ' foram pagos diretamente a você, sem passar pelo escritório.</p>' : '');
+    }
+
+    html += '<h2>2. Honorários do escritório</h2>';
+    if (!honor.length) html += '<p class="nj-pc-vazio">Nenhum honorário lançado neste caso.</p>';
+    else html += '<table><thead><tr><th>Descrição</th><th class="num">Parcelas</th><th class="num">Valor</th><th class="num">Pago</th><th class="num">Em aberto</th></tr></thead><tbody>' +
+      honor.map(function (h) {
+        return '<tr><td>' + esc(h.descricao) + (h.processo ? '<div class="nj-pc-nota" style="margin:0">Processo ' + esc(h.processo) + '</div>' : '') + '</td><td class="num">' + h.parcelas + '</td>' +
+          '<td class="num">' + din(h.total) + '</td><td class="num">' + din(h.pago) + '</td><td class="num">' + din(h.aberto) + '</td></tr>';
+      }).join('') +
+      '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + din(soma(honor, function (h) { return h.total; })) + '</td><td class="num">' + din(soma(honor, function (h) { return h.pago; })) +
+      '</td><td class="num">' + din(soma(honor, function (h) { return h.aberto; })) + '</td></tr></tfoot></table>';
+
+    html += '<h2>3. Despesas do caso pagas pelo escritório</h2>';
+    if (!desp.length) html += '<p class="nj-pc-vazio">Nenhuma despesa lançada neste caso.</p>';
+    else html += '<table><thead><tr><th>Data</th><th>Descrição</th><th class="num">Valor</th></tr></thead><tbody>' +
+      desp.map(function (d) { return '<tr><td>' + dt(d.data) + '</td><td>' + esc(d.descricao) + '</td><td class="num">' + din(d.valor) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + din(soma(desp, function (d) { return d.valor; })) + '</td></tr></tfoot></table>';
+
+    html += '<p class="nj-pc-nota" style="margin-top:20px">Os valores recebidos em seu nome não são receita do escritório. Este extrato reúne os lançamentos registrados no sistema até ' + dt(F.hoje()) + '.</p>' +
+      '<div class="nj-pc-assin"><div>' + esc(adv.nome) + (adv.cargo ? '<br><small>' + esc(adv.cargo) + '</small>' : '') + '</div><div>' + esc(cli ? C.nomeProprio(cli.nome) : '') + '<br><small>Ciente</small></div></div>' +
+      '</div>';
+    $('conteudo').innerHTML = html;
+    $('btn-imprimir').addEventListener('click', function () { window.print(); });
+  })();
+  </script>
+</body>
+</html>

@@ -39,9 +39,11 @@
     <div class="nj-card nj-card--tabs" id="cartao-abas">
       <div class="nj-tabs" role="tablist" id="abas">
         <button class="nj-tab is-active" type="button" role="tab" data-aba="dados"><span class="material-icons">assignment</span>Dados</button>
+        <button class="nj-tab" type="button" role="tab" data-aba="financeiro" id="tab-financeiro" data-regra="PRO-13"><span class="material-icons">payments</span>Financeiro</button>
         <button class="nj-tab" type="button" role="tab" data-aba="historico"><span class="material-icons">history</span>Histórico</button>
       </div>
       <div class="nj-tab-panel" id="painel-dados" role="tabpanel"></div>
+      <div class="nj-tab-panel nj-hidden" id="painel-financeiro" role="tabpanel"></div>
       <div class="nj-tab-panel nj-hidden" id="painel-historico" role="tabpanel"></div>
     </div>
 
@@ -68,7 +70,7 @@
     var proc = novo ? P.vazio(params.get('caso')) : P.obter(params.get('id'));
     if (!novo && proc) NJ.vigiarRegistro({ chave: 'processos', id: proc.id, versao: function () { return proc.versao || 0; } });   /* GER-09 */
     var modo = novo || params.get('editar') === '1' ? 'edicao' : 'leitura';
-    var rascunho = null, original = '', erros = {}, aba = params.get('aba') === 'historico' && !novo ? 'historico' : 'dados';
+    var rascunho = null, original = '', erros = {}, aba = ['historico', 'financeiro'].indexOf(params.get('aba')) >= 0 && !novo ? params.get('aba') : 'dados';
     /* PRO-07: "criar caso junto" — só no cadastro novo */
     var casoJunto = null;            /* { clienteId } quando a pessoa escolhe criar o caso agora */
     var combo = { aberto: null, textoCaso: '', textoCliente: '' };
@@ -144,7 +146,9 @@
         t.classList.toggle('is-disabled', bloq);
         if (bloq) t.setAttribute('data-tip', 'Salve o processo para ver o histórico.'); else t.removeAttribute('data-tip');
       });
-      ['dados', 'historico'].forEach(function (id) { $('painel-' + id).classList.toggle('nj-hidden', id !== aba); });
+      $('tab-financeiro').classList.toggle('nj-hidden', novo || !NJ.pode('financeiro'));
+      ['dados', 'financeiro', 'historico'].forEach(function (id) { $('painel-' + id).classList.toggle('nj-hidden', id !== aba); });
+      if (aba === 'financeiro') desenharFinanceiro();
     }
     $('abas').addEventListener('click', function (e) {
       var t = e.target.closest('.nj-tab'); if (!t || t.classList.contains('is-disabled')) return;
@@ -569,6 +573,42 @@
 
     /* ---------------- Início ---------------- */
     function desenharTudo() { desenharTopo(); desenharAbas(); desenharDados(); if (!novo) desenharHistorico(); }
+
+    /* ---------------- Financeiro do processo (PRO-13, 11/12/2026) ----------------
+       Um caso pode ter vários processos; cada conta pertence a no máximo um processo. Aqui aparecem as contas ligadas
+       a ESTE processo — as mesmas que aparecem no caso (com a etiqueta do processo) e em Contas a receber. */
+    var F = window.FinanceiroAPI, FU = window.NJFinUI, paineisAbertos = {};
+    function rotuloProcesso(p) { var n = P.rotuloNumero(p); return (n ? n + ' · ' : '') + p.titulo; }
+    function dadosDoProcesso() {
+      var k = P.caso(proc), cli = k && k.clienteId ? C.obter(k.clienteId) : null;
+      return { origem: K.origem(k), clienteId: k.clienteId, pessoa: cli ? C.nomeProprio(cli.nome) : K.nomeCliente(k), documento: cli ? C.docRotulo(cli) : '',
+        numero: k.numero, area: k.area || '', processo: { id: proc.id, rotulo: rotuloProcesso(proc) } };
+    }
+    function desenharFinanceiro() {
+      var painel = $('painel-financeiro'), k = P.caso(proc);
+      if (novo || !k || !F || !FU || !NJ.pode('financeiro')) { painel.innerHTML = ''; return; }
+      var cobr = F.consultarCobrancasPorOrigem(K.origem(k)).cobrancas.filter(function (c) {
+        return (c.origem && c.origem.grupo) !== 'despesas' && c.origem && Number(c.origem.processoId) === proc.id;
+      });
+      var pode = !K.encerrado(k) && modo === 'leitura';
+      painel.innerHTML = FU.painelOrigem(cobr, { pode: pode, abertos: paineisAbertos,
+        texto: 'Contas ligadas a este processo. Elas aparecem também no <a href="contrato.html?id=' + k.id + '&aba=financeiro">Caso ' + esc(k.numero) + '</a> e em Contas a receber.',
+        botoes: (pode ? '<button class="nj-btn nj-btn--primary" type="button" data-proc-nova-conta><span class="material-icons">add</span>Nova conta a receber</button>' : ''),
+        vazio: 'Nenhuma conta ligada a este processo. Use <b>Nova conta a receber</b> para lançar, por exemplo, o êxito ou a sucumbência deste processo.' });
+    }
+    if (F && FU) {
+      var pfp = $('painel-financeiro');
+      FU.ligar(pfp, function (texto) { var p0 = P.obter(proc.id); if (p0) { P.registrar(p0, 'Financeiro · ' + texto); P.salvar(p0); proc = p0; } desenharFinanceiro(); });
+      pfp.addEventListener('toggle', function (e) { var d = e.target; if (d.matches && d.matches('[data-fin-painel]')) paineisAbertos[d.getAttribute('data-fin-painel')] = d.open; }, true);
+      pfp.addEventListener('click', function (e) {
+        var b;
+        if (e.target.closest('[data-proc-nova-conta]')) { FU.novaConta('receber', dadosDoProcesso()).then(function () { desenharFinanceiro(); }); return; }
+        if ((b = e.target.closest('[data-caso-detalhe]'))) { var pp = b.getAttribute('data-caso-detalhe').split(':'); FU.abrirGaveta(pp[0], pp[1], { nova: true }); return; }
+        if ((b = e.target.closest('[data-caso-addtit]'))) { FU.adicionarTitulo(F.consulta.conta(b.getAttribute('data-caso-addtit'))); return; }
+        if ((b = e.target.closest('[data-caso-cancelar]'))) { FU.cancelar({ tipo: 'conta', id: b.getAttribute('data-caso-cancelar') }); }
+      });
+      NJ.eventos.on('financeiro.alterado', function () { if (aba === 'financeiro') desenharFinanceiro(); });
+    }
     if (modo === 'edicao') entrarEdicao(); else desenharTudo();
     if (novo) setTimeout(function () { var c = $('p-casoId'); if (c) c.focus(); else if ($('p-titulo')) $('p-titulo').focus(); }, 60);
   })();

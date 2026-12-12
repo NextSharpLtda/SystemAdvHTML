@@ -91,3 +91,14 @@ Ao trocar o tipo, os campos que não se aplicam **vão vazios** ao salvar.
 - Andamentos/publicações do tribunal (consulta automática pelo número). **[validar]**
 - Arquivos próprios do processo (hoje ficam nos arquivos do caso).
 - Tarefas e prazos (módulo Tarefas, ligado ao caso e, opcionalmente, ao processo).
+
+### PRO-13 — Financeiro do processo (11/12/2026)
+- Aba **Financeiro** na página do processo (para quem tem acesso ao financeiro). Um caso pode ter **vários processos**, e cada conta
+  pertence **no máximo a um** processo.
+- Mostra só as contas **ligadas a este processo**, no mesmo painel do caso: cards (Recebido, Em aberto, Vencido, Valor do
+  cliente) e um painel expansível por conta, com Detalhes, Adicionar parcela e Cancelar conta.
+- **Nova conta a receber:** abre o mesmo formulário do caso, com o **caso e o processo fixos**. Ex.: êxito ou sucumbência daquele
+  processo.
+- No **caso**, cada conta ligada a um processo mostra a etiqueta do processo. Na gaveta da conta, a origem mostra
+  "Processo 0001234-55.2026...".
+- As contas continuam sendo do caso: aparecem no caso, no processo e em Contas a receber, sem duplicar.

@@ -33,9 +33,10 @@
   }
   function carregar() {
     var salvos = NJ.store.get(CHAVE, null);
-    return (Array.isArray(salvos) ? salvos : copia((window.NJ_MOCK && NJ_MOCK.processos) || [])).map(normalizar);
+    var lista = (Array.isArray(salvos) ? salvos : copia((window.NJ_MOCK && NJ_MOCK.processos) || [])).map(normalizar);
+    return NJ.marcarBase ? lista.map(NJ.marcarBase) : lista;   /* GER-09: como estava ao ser lido */
   }
-  function gravar(lista) { return NJ.store.set(CHAVE, lista); }
+  function gravar(lista) { return NJ.store.set(CHAVE, NJ.semBase ? lista.map(NJ.semBase) : lista); }   /* "_base" (GER-09) nunca é gravado */
   function obter(id) { var n = Number(id); return carregar().filter(function (p) { return p.id === n; })[0] || null; }
   function doCaso(casoId) { var n = Number(casoId); return carregar().filter(function (p) { return p.casoId === n; }); }
   function salvar(p) {
@@ -43,14 +44,17 @@
     if (!p.id) {
       p.id = lista.reduce(function (m, x) { return Math.max(m, x.id); }, 0) + 1;
       p.criadoEm = K.agoraISO();
-      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, p, null);
+      if (window.NJ && NJ.versionar) NJ.versionar(CHAVE, p);
       lista.push(p);
     } else {
       var i = lista.findIndex(function (x) { return x.id === p.id; });
-      if (window.NJ && NJ.versionar && !NJ.versionar(CHAVE, p, i >= 0 ? lista[i] : null)) return null;   /* GER-09: salvo em outra aba depois de abrir aqui */
+      /* GER-09: junta com o que foi salvo em outra aba; se o mesmo campo mudou nos dois lados, abre a revisão e não grava */
+      if (i >= 0 && NJ.mesclarGravacao && !NJ.mesclarGravacao(CHAVE, p, lista[i], { colecoes: ['historico', 'evolucoes', 'arquivos'], ignorar: {}, salvar: salvar })) return null;
+      if (i < 0 && NJ.versionar) NJ.versionar(CHAVE, p);
       if (i < 0) lista.push(p); else lista[i] = p;
     }
-    return gravar(lista) ? p : null;
+    delete p._mesclado;
+    return gravar(lista) ? NJ.marcarBase(p) : null;
   }
   function vazio(casoId) {
     var caso = casoId ? K.obter(casoId) : null;

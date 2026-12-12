@@ -289,7 +289,7 @@
         html = '<div class="nj-form-grid nj-form-grid--3" data-regra="CON-36">' +
           '<div class="nj-form-section">Caso</div>' +
           campo('clienteId', 'Cliente', comboCliente(cli, lancado), { span: 'nj-span-2', regra: 'CON-04',
-            ajuda: lancado ? 'O cliente não pode ser trocado depois que a cobrança foi lançada no financeiro.' : '' }) +
+            ajuda: lancado ? 'O cliente não pode ser trocado depois que houver lançamento no financeiro deste caso.' : '' }) +
           campo('area', 'Área jurídica', select('area', k.area, NJ.areasJuridicas().concat(k.area && k.area !== NOVA_AREA && NJ.areasJuridicas().indexOf(k.area) < 0 ? [k.area] : []).concat([[NOVA_AREA, 'Cadastrar nova área…']]), 'Selecione') +
             '<input class="nj-input" id="k-areaNova" maxlength="60" placeholder="Nome da nova área jurídica" autocomplete="off" style="margin-top:6px' + (k.area === NOVA_AREA ? '' : ';display:none') + '" value="' + esc(areaNovaTexto) + '">', { opcional: true, ajuda: k.area === NOVA_AREA ? 'A nova área fica disponível também no financeiro (FIN-41).' : '' }) +
           campo('titulo', 'Título', texto('titulo', k.titulo, 'maxlength="200" placeholder="Ex.: Aposentadoria especial por exposição a ruído"'), { span: 'nj-span-2',
@@ -485,7 +485,7 @@
     function desfazerAceite() {
       A.dialogo({ titulo: 'Desfazer a confirmação?', rotulo: 'Motivo', botao: 'Desfazer', perigo: true,
         antes: '<p style="margin:0 0 12px">O caso volta para <b>"Aguardando contrato"</b>' + (contrato.situacao === 'em_andamento' ? ' (o atendimento continua em andamento)' : '') + '. ' +
-          (K.lancado(contrato) ? 'A cobrança já enviada ao financeiro não muda.' : '') + '</p>',
+          (K.lancado(contrato) ? 'O que já foi lançado no financeiro não muda.' : '') + '</p>',
         controle: '<textarea class="nj-textarea" id="dlg-in" maxlength="500" rows="3" placeholder="Ex.: confirmei no caso errado"></textarea>',
         validar: function (v) { if (v.trim().length < 5) return 'Informe o motivo (pelo menos 5 caracteres).'; }
       }).then(function (motivo) {
@@ -546,7 +546,7 @@
         antes: '<p style="margin:0 0 12px">O arquivo <b>' + esc(arq ? arq.nome : 'do contrato assinado') + '</b> será apagado e o contrato deixa de constar como assinado' +
           (voltaSituacao ? ', voltando para <b>"Aguardando contrato"</b>' : '') + '. Depois você pode anexar o arquivo correto.</p>' +
           '<p class="nj-field-help" style="margin:0 0 12px">Fica registrado no histórico: qual arquivo era, quando e por quem foi anexado, quem excluiu, quando e o motivo.' +
-          (K.lancado(contrato) ? ' A cobrança já enviada ao financeiro não muda.' : '') + '</p>',
+          (K.lancado(contrato) ? ' O que já foi lançado no financeiro não muda.' : '') + '</p>',
         controle: '<textarea class="nj-textarea" id="dlg-in" maxlength="500" rows="3" placeholder="Ex.: anexei o arquivo errado (versão sem assinatura)"></textarea>',
         validar: function (v) { if (v.trim().length < 5) return 'Informe o motivo (pelo menos 5 caracteres).'; }
       }).then(function (motivo) {
@@ -639,354 +639,16 @@
       }
     }
 
-    /* ---------------- Aba Honorários e cobrança (CON-22 a CON-26) ----------------
-       Quatro lançamentos: contratual, êxito, sucumbência e valor do cliente.
-       Antes de enviar: edição livre aqui. Depois de enviar: trava, e cada parcela
-       passa a usar as ações do financeiro (NJFinUI, as mesmas da tela Contas a receber). */
+    /* CON-39 (11/12/2026): o caso não guarda plano de cobrança — o financeiro do caso é lançado e lido no módulo financeiro (FIN-46). */
     var FU = NJFinUI;
-    var grupoAtual = params.get('grupo') || null;
-    var gEd = null, gEdDe = null, gEdOriginal = '';        /* rascunho do grupo em edição */
-
-    function grupoInicial() {
-      var pend = K.GRUPOS.filter(function (m) { var s = K.statusGrupo(contrato, m.id); return s === 'pendente' || s === 'configurado'; })[0];
-      return (pend || K.GRUPOS[0]).id;
-    }
-    function editavel(gid) { return !novo && modo === 'leitura' && !encerrado(contrato) && !K.grupo(contrato, gid).envio; }
-    function prepararRascunho(gid) {
-      if (gEdDe === gid && gEd) return;
-      gEd = K.copia(K.grupo(contrato, gid)); gEdDe = gid; gEdOriginal = JSON.stringify(gEd);
-      preencherSugestoes();
-    }
-    /* Êxito pelo % e valor do cliente pela sugestão, quando ainda estão vazios */
-    function preencherSugestoes() {
-      if (!gEd || gEd.aplica !== true || gEd.total > 0) return;
-      var va = K.valorAcao(contrato);
-      if (K.usaPercentual(gEd, gEdDe) && gEd.percentual > 0 && va > 0) { K.calcularPeloPercentual(gEd, gEdDe, va); K.regenerar(gEd, gEdDe); }
-      if (gEdDe === 'cliente') { var sug = K.sugestaoCliente(contrato); if (sug) { gEd.total = sug; gEd.manual = false; K.regenerar(gEd, 'cliente'); } }
-    }
-    function rascunhoAlterado() { return !!gEd && JSON.stringify(gEd) !== gEdOriginal; }
-    function descartarRascunho() { gEd = null; gEdDe = null; gEdOriginal = ''; }
-
-    function desenharHonorarios() {
-      if (novo) { $('painel-honorarios').innerHTML = ''; return; }
-      if (!grupoAtual) grupoAtual = grupoInicial();
-      var aviso = modo === 'edicao' ? '<div class="nj-strip nj-strip--info"><span class="material-icons">info</span><div>Você está editando os dados do caso. Salve ou cancele a edição para mexer na cobrança.</div></div>' : '';
-      var semCt = '';                                        /* 08/12/2026: enviar não exige contrato (CON-23) */
-      $('painel-honorarios').innerHTML = aviso + semCt + '<div class="nj-cob" data-regra="CON-22">' + resumoEtapas() + '<section class="nj-cob-painel" id="cob-painel"></section></div>';
-      desenharGrupo();
-    }
-
-    /* Coluna da esquerda: resumo das etapas */
-    function resumoEtapas() {
-      var totais = 0;
-      var itens = K.GRUPOS.map(function (m, i) {
-        var g = gEdDe === m.id && gEd ? gEd : K.grupo(contrato, m.id);
-        var st = K.statusGrupo(contrato, m.id, g), info = K.STATUS[st];
-        var t = K.totalGrupo(g);
-        if (g.aplica && t > 0 && m.id !== 'cliente') totais += K.centavos(t);
-        var unid = { mensal: 'mês', bimestral: 'bimestre', trimestral: 'trimestre', semestral: 'semestre', anual: 'ano' }[g.rec.periodicidade] || 'mês';
-        var valor = g.aplica === false ? '' : (g.forma === 'recorrente' && g.rec.valor > 0 ? din(g.rec.valor) + '/' + unid : (t > 0 ? din(t) : ''));
-        if (valor && K.usaPercentual(g, m.id) && g.percentual > 0) valor += ' · ' + String(g.percentual).replace('.', ',') + '%';
-        return '<button type="button" class="nj-cob-etapa nj-cob-etapa--' + (info.tom || 'neutro') + (m.id === grupoAtual ? ' is-active' : '') + '" data-grupo="' + m.id + '">' +
-          '<span class="nj-cob-etapa-num">' + (i + 1) + '</span><span class="nj-cob-etapa-txt"><b>' + m.curto + ':</b> ' + info.rotulo +
-          (valor ? '<small>' + valor + '</small>' : '') + '</span>' + (st === 'enviado' ? '<span class="material-icons">check_circle</span>' : '') + '</button>';
-      }).join('');
-      /* Etapa 0 (opcional): valor total da ação — só importa quando há êxito, sucumbência em % ou valor do cliente (CON-27) */
-      var va = K.valorAcao(contrato);
-      var etapa0 = '<button type="button" class="nj-cob-etapa nj-cob-etapa--opcional' + (va > 0 ? ' has-valor' : '') + (grupoAtual === 'acao' ? ' is-active' : '') + '" data-grupo="acao" data-regra="CON-27">' +
-        '<span class="nj-cob-etapa-num">0</span><span class="nj-cob-etapa-txt"><b>Valor da ação:</b> ' + (va > 0 ? 'informado' : 'opcional') +
-        '<small>' + (va > 0 ? din(va) : 'Só para êxito, sucumbência em % ou valor do cliente') + '</small></span></button>';
-      var prontos = K.GRUPOS.filter(function (m) { return K.statusGrupo(contrato, m.id) === 'configurado'; }).length;
-      var enviados = K.GRUPOS.filter(function (m) { return K.statusGrupo(contrato, m.id) === 'enviado'; }).length;
-      itens += '<button type="button" class="nj-cob-etapa nj-cob-etapa--envio' + (prontos ? ' has-prontos' : '') + (grupoAtual === 'resumo' ? ' is-active' : '') + '" data-grupo="resumo" data-regra="CON-23">' +
-        '<span class="nj-cob-etapa-num">' + (K.GRUPOS.length + 1) + '</span><span class="nj-cob-etapa-txt"><b>Resumo e envio</b>' +
-        (prontos ? prontos + ' pronto(s) para enviar' : (enviados ? enviados + ' enviado(s) ao financeiro' : 'nada pronto ainda')) + '</span><span class="material-icons">send</span></button>';
-      return '<aside class="nj-cob-resumo"><div class="nj-readonly-label" style="margin:0 0 4px">Resumo das etapas</div>' + etapa0 + itens +
-        '<div class="nj-cob-total"><span>Honorários do escritório</span><b>' + din(totais / 100) + '</b><small>Contratual + êxito + sucumbência (sem o valor do cliente e sem mensalidades).</small></div></aside>';
-    }
-    function trocarGrupo(gid) {
-      if (gid === grupoAtual) return;
-      var ir = function () {
-        descartarRascunho(); grupoAtual = gid; selecionados = null;
-        var p = new URLSearchParams(location.search); p.set('grupo', gid); history.replaceState(null, '', '?' + p.toString());
-        desenharHonorarios();
-      };
-      if (!rascunhoAlterado()) return ir();
-      NJ.confirmar({ titulo: 'Descartar alterações?', texto: 'O que você alterou em "' + K.meta(gEdDe).rotulo + '" ainda não foi salvo.', botao: 'Descartar', perigo: true, cancelar: 'Continuar editando' })
-        .then(function (ok) { if (ok) ir(); });
-    }
-
-    /* Coluna da direita: o grupo escolhido */
-    function desenharGrupo() {
-      if (grupoAtual === 'acao') { $('cob-painel').innerHTML = painelAcao(); return; }
-      if (grupoAtual === 'resumo') { $('cob-painel').innerHTML = painelResumo(); return; }
-      var gid = grupoAtual, m = K.meta(gid), idx = K.GRUPOS.indexOf(m) + 1;
-      var g = K.grupo(contrato, gid);
-      var cab = '<div class="nj-cob-etapa-label">Etapa ' + idx + ' de ' + (K.GRUPOS.length + 1) + '</div><h3 class="nj-cob-titulo">' + m.rotulo + '</h3>';
-      var html;
-      if (g.envio) html = cab + grupoEnviado(gid, g);
-      else if (editavel(gid)) { prepararRascunho(gid); html = cab + grupoEditor(gid, gEd); }
-      else html = cab + grupoLeitura(gid, g);
-      $('cob-painel').innerHTML = html;
-      if (!g.envio && editavel(gid)) desenharTabelaRascunho();
-    }
-
-    function totalPlanejarHtml(g) {
-      if (g.aplica === false) return '';
-      if (g.forma === 'recorrente') return '<div class="nj-cob-planejar">Mensalidade: <b>' + (g.rec.valor > 0 ? din(g.rec.valor) : '—') + '</b></div>';
-      return '<div class="nj-cob-planejar" id="cob-planejar">Total a planejar: <b>' + (g.total > 0 ? din(g.total) : '—') + '</b></div>';
-    }
-    function notaGrupo(gid) {
-      if (gid === 'cliente') return '<div class="nj-strip nj-strip--info" data-regra="CON-26"><span class="material-icons">info</span><div>Valor que pertence ao cliente. Vai ao financeiro só para controle de recebimento e repasse: <b>não entra como receita do escritório</b>.</div></div>';
-      if (gid === 'exito') return '<p class="nj-field-help" style="margin:0 0 12px">O êxito costuma ser conhecido só no fim do processo. Deixe pendente até lá ou preencha a base de cálculo para o sistema calcular o valor.</p>';
-      if (gid === 'sucumbencia') return '<p class="nj-field-help" style="margin:0 0 12px">Honorários pagos pela parte contrária, definidos na sentença ou no acordo.</p>';
-      return '';
-    }
-
-    /* --- Grupo ainda não enviado: edição --- */
-    function grupoEditor(gid, g) {
-      var html = totalPlanejarHtml(g) + notaGrupo(gid) +
-        '<div class="nj-cob-aplica"><span class="nj-label" style="margin:0">Este valor se aplica a este caso?</span><div class="nj-segmented" role="radiogroup">' +
-          ['sim', 'nao'].concat(gid === 'contratual' ? [] : ['adefinir']).map(function (v) {
-            var on = (v === 'sim' && g.aplica === true) || (v === 'nao' && g.aplica === false) || (v === 'adefinir' && g.aplica == null);
-            return '<button type="button" class="nj-segment' + (on ? ' is-active' : '') + '" data-aplica="' + v + '">' + { sim: 'Sim', nao: 'Não se aplica', adefinir: 'A definir' }[v] + '</button>';
-          }).join('') + '</div></div>';
-      if (g.aplica !== true) return html + acoesRascunho(gid);
-
-      html += '<div class="nj-form-grid nj-form-grid--3">';
-      if (gid === 'exito') {
-        html += roAcao() + campo('g-percentual', 'Percentual de êxito', inputPercentual('percentual', g.percentual), { regra: 'CON-27' }) +
-          campo('g-total', 'Valor do êxito', moedaG('total', g.total), { ajuda: ajudaPercentual() });
-      } else if (gid === 'sucumbencia') {
-        html += campo('g-sucTipo', 'Tipo', selectG('sucTipo', g.sucTipo, [['percentual', 'Percentual'], ['valor', 'Valor fixo']]));
-        if (g.sucTipo === 'percentual') html += campo('g-percentual', 'Percentual', inputPercentual('percentual', g.percentual)) +
-          campo('g-total', 'Valor da sucumbência', moedaG('total', g.total), { ajuda: ajudaPercentual() }) + roAcao();
-        else html += campo('g-total', 'Valor da sucumbência', moedaG('total', g.total));
-      } else if (g.forma !== 'recorrente') {
-        html += campo('g-total', gid === 'contratual' ? 'Valor fixo' : 'Valor destinado ao cliente', moedaG('total', g.total));
-      }
-      if (gid === 'cliente') html += sugestaoClienteHtml();
-      html += campo('g-pagador', 'Quem paga', selectG('pagador', g.pagador, K.PAGADORES)) +
-        campo('g-formaPagamento', 'Forma de pagamento', selectG('formaPagamento', g.formaPagamento, F.FORMAS, 'Não definida'), { opcional: true }) + '</div>';
-
-      var formas = [['avista', 'À vista'], ['parcelado', 'Parcelado']].concat(gid === 'contratual' ? [['recorrente', 'Recorrente (mensalista)']] : []);
-      html += '<div class="nj-cob-formas" role="radiogroup" data-regra="CON-07 CON-08">' + formas.map(function (f) {
-        return '<label class="nj-radio"><input type="radio" name="g-forma" value="' + f[0] + '"' + (g.forma === f[0] ? ' checked' : '') + '> ' + f[1] + '</label>';
-      }).join('') + '</div><div class="nj-form-grid nj-form-grid--3">';
-      if (g.forma === 'recorrente') {
-        html += campo('g-rec.valor', 'Valor de cada cobrança', moedaG('rec.valor', g.rec.valor)) +
-          campo('g-rec.periodicidade', 'Periodicidade', selectG('rec.periodicidade', g.rec.periodicidade, Object.keys(K.PERIODICIDADES).map(function (x) { return [x, K.PERIODICIDADES[x].rotulo]; }))) +
-          campo('g-rec.dia', 'Dia de vencimento', '<input class="nj-input" type="number" min="1" max="31" id="k-g-rec.dia" data-g="rec.dia" value="' + esc(g.rec.dia || '') + '">', { ajuda: 'Em meses mais curtos, vence no último dia.' }) +
-          campo('g-rec.inicio', 'Início da cobrança', '<input class="nj-input" type="date" id="k-g-rec.inicio" data-g="rec.inicio" value="' + esc(g.rec.inicio || '') + '">') +
-          campo('g-rec.fim', 'Fim da cobrança', '<input class="nj-input" type="date" id="k-g-rec.fim" data-g="rec.fim" value="' + esc(g.rec.fim || '') + '">', { opcional: true });
-      } else {
-        if (g.forma === 'parcelado') html += campo('g-qtd', 'Quantidade de parcelas', '<input class="nj-input" type="number" min="1" max="60" id="k-g-qtd" data-g="qtd" value="' + esc(g.qtd || '') + '">', { ajuda: 'De 1 a 60.' });
-        html += campo('g-primeiroVencimento', g.forma === 'avista' ? 'Vencimento' : 'Primeiro vencimento', '<input class="nj-input" type="date" id="k-g-primeiroVencimento" data-g="primeiroVencimento" value="' + esc(g.primeiroVencimento || '') + '">',
-          g.forma === 'parcelado' ? { ajuda: 'As demais vencem no mesmo dia dos meses seguintes.' } : {});
-      }
-      html += '</div><div id="cob-tabela" style="margin-top:16px"></div>' + acoesRascunho(gid);
-      return html;
-    }
-    function roAcao() {
-      var va = K.valorAcao(contrato);
-      return '<div><div class="nj-readonly-label">Valor total da ação</div><div class="nj-readonly-value' + (va > 0 ? '' : ' is-empty') + '">' + (va > 0 ? din(va) : '—') +
-        ' <a href="#" data-grupo="acao" style="font-size:12px;margin-left:6px">' + (va > 0 ? 'alterar' : 'informar') + '</a></div></div>';
-    }
-    function ajudaPercentual() {
-      return K.valorAcao(contrato) > 0 ? 'Digite o % ou o valor: um calcula o outro sobre o valor da ação.' : 'Informe o valor total da ação para calcular pelo %.';
-    }
-    function sugestaoClienteHtml() {
-      var sug = K.sugestaoCliente(contrato), ex = K.grupo(contrato, 'exito');
-      if (!sug) return '<div class="nj-span-full nj-field-help">Informe o valor total da ação para o sistema sugerir o valor do cliente (valor da ação − êxito).</div>';
-      var igual = K.centavos(sug) === K.centavos(gEd.total);
-      return '<div class="nj-span-full nj-cob-sugestao" data-regra="CON-27"><span class="material-icons">calculate</span><span>Valor da ação ' + din(K.valorAcao(contrato)) +
-        ' − êxito ' + din(ex.aplica === true && ex.total > 0 ? ex.total : 0) + ' = <b>' + din(sug) + '</b></span>' +
-        (igual ? '<span class="nj-chip nj-chip--success">Usando a sugestão</span>' : '<button class="nj-btn nj-btn--text" type="button" data-sugestao>Usar este valor</button>') + '</div>';
-    }
-
-    /* Conferência informativa (nunca em vermelho: não é erro e não bloqueia nada) */
-    function conferenciaAcao(va, distribuido) {
-      if (!(va > 0)) return '';
-      var falta = K.centavos(va) - K.centavos(distribuido);
-      if (falta === 0) return '<div class="nj-cob-conferencia is-ok"><span class="material-icons">check_circle</span>Êxito + valor do cliente = valor total da ação.</div>';
-      if (falta > 0) return '<div class="nj-cob-conferencia"><span class="material-icons">info</span>' +
-        (distribuido > 0 ? 'Ainda há ' + din(falta / 100) + ' do valor da ação sem destino.' : 'Distribua o valor nas etapas Êxito e Valor do cliente, se houver.') +
-        ' É só um acompanhamento: não impede salvar nem enviar.</div>';
-      return '<div class="nj-cob-conferencia is-atencao"><span class="material-icons">warning</span>Êxito + valor do cliente passam o valor da ação em ' + din(-falta / 100) + '. Confira os valores; não impede salvar nem enviar.</div>';
-    }
-
-    /* --- Etapa 0: valor total da ação (CON-27) --- */
-    function painelAcao() {
-      var va = K.valorAcao(contrato), pode = !novo && modo === 'leitura' && !encerrado(contrato);
-      var html = '<div class="nj-cob-etapa-label">Etapa 0 · opcional</div><h3 class="nj-cob-titulo">Valor total da ação</h3>' +
-        '<p class="nj-field-help" style="margin:0 0 12px">Valor total do caso (condenação, acordo ou proveito econômico). Só é usado para calcular o <b>êxito</b> e a ' +
-        '<b>sucumbência em %</b> e para sugerir o <b>valor do cliente</b>. Se o caso tem só honorário contratual, pode pular esta etapa.</p>' +
-        (va > 0 ? '' : '<div class="nj-section-actions" style="margin:0 0 16px"><button class="nj-btn nj-btn--secondary" type="button" data-grupo="contratual"><span class="material-icons">arrow_forward</span>Pular e ir para o Contratual</button></div>');
-      html += pode
-        ? '<div class="nj-form-grid nj-form-grid--3">' + campo('acao-valor', 'Valor total da ação', '<div class="nj-input-wrap has-start"><span class="material-icons" style="font-size:14px;width:auto;font-family:inherit;font-weight:600">R$</span>' +
-            '<input class="nj-input" id="k-acao-valor" data-moeda inputmode="numeric" value="' + K.moedaCampo(va) + '" placeholder="0,00" autocomplete="off"></div>', { regra: 'CON-27' }) +
-          '<div style="align-self:end;padding-bottom:2px"><button class="nj-btn nj-btn--primary" type="button" id="cob-acao-salvar"><span class="material-icons">save</span>Salvar</button></div></div>'
-        : '<div class="nj-form-grid nj-form-grid--3" style="margin-bottom:16px">' + ro('Valor total da ação', va > 0 ? din(va) : '') + '</div>';
-      return html;
-    }
-    /* Distribuição do valor da ação: mostrada no Resumo e envio, quando o valor foi informado (CON-27, 08/12/2026) */
-    function distribuicaoAcao() {
-      var va = K.valorAcao(contrato); if (!(va > 0)) return '';
-      var ex = K.grupo(contrato, 'exito'), cl = K.grupo(contrato, 'cliente');
-      var val = function (g) { return g.aplica === true && g.total > 0 ? g.total : 0; };
-      var sug = K.sugestaoCliente(contrato);
-      var linhas = [
-        ['Valor total da ação', din(va), ''],
-        ['(−) Honorário de êxito' + (ex.percentual > 0 ? ' · ' + String(ex.percentual).replace('.', ',') + '%' : ''), din(val(ex)), ex.envio ? 'Enviado' : ''],
-        ['(=) Valor do cliente calculado', sug ? din(sug) : '—', ''],
-        ['Valor do cliente lançado', din(val(cl)), cl.envio ? 'Enviado' : '']
-      ];
-      return '<div class="nj-form-section" style="margin:20px 0 8px" data-regra="CON-27">Distribuição do valor da ação</div>' +
-        '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><tbody>' + linhas.map(function (l) {
-          return '<tr><td>' + l[0] + '</td><td class="nj-num"><b>' + l[1] + '</b></td><td style="width:110px">' + (l[2] ? '<span class="nj-chip nj-chip--success">' + l[2] + '</span>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + conferenciaAcao(va, val(ex) + val(cl));
-    }
-
-    /* --- 5ª etapa: Resumo e envio (CON-23) --- */
-    var selecionados = null;                                /* grupos marcados para envio */
-    function painelResumo() {
-      var html = '<div class="nj-cob-etapa-label">Etapa ' + (K.GRUPOS.length + 1) + ' de ' + (K.GRUPOS.length + 1) + '</div><h3 class="nj-cob-titulo">Resumo e envio</h3>' +
-        '<p class="nj-field-help" style="margin:0 0 12px">Confira os lançamentos e envie de uma vez os que estão prontos. Depois de enviado, o lançamento fica travado.</p>';
-      if (rascunhoAlterado()) html += '<div class="nj-strip nj-strip--warning"><span class="material-icons">warning</span><div>Há alterações não salvas em "' + K.meta(gEdDe).rotulo + '". Elas não entram no envio.</div></div>';
-      var prontos = K.GRUPOS.filter(function (m) { return K.statusGrupo(contrato, m.id) === 'configurado' && !K.bloqueioEnvio(contrato, m.id); }).map(function (m) { return m.id; });
-      if (!selecionados) selecionados = prontos.slice();
-      selecionados = selecionados.filter(function (g) { return prontos.indexOf(g) >= 0; });
-      var total = 0;
-      html += '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table nj-cob-envio"><thead><tr><th style="width:40px"></th><th>Lançamento</th><th class="nj-num">Valor</th><th>Parcelas</th><th>Situação</th><th>Observação</th></tr></thead><tbody>' +
-        K.GRUPOS.map(function (m) {
-          var g = K.grupo(contrato, m.id), st = K.statusGrupo(contrato, m.id), info = K.STATUS[st];
-          var pronto = prontos.indexOf(m.id) >= 0, marcado = selecionados.indexOf(m.id) >= 0;
-          var parcelas = g.aplica === true ? K.parcelasDoGrupo(g, m.id) : [];
-          var valor = g.aplica !== true ? '' : (g.forma === 'recorrente' ? (g.rec.valor > 0 ? din(g.rec.valor) + ' / período' : '') : (g.total > 0 ? din(g.total) : ''));
-          if (marcado && g.forma !== 'recorrente') total += K.centavos(K.somaParcelas(parcelas));
-          var obs = st === 'enviado' ? 'Enviado em ' + NJ.fmt.dataHora(g.envio.em) + ' por ' + esc(g.envio.por)
-            : st === 'nao_aplica' ? '—' : (K.bloqueioEnvio(contrato, m.id) || 'Pronto para enviar');
-          var tom = st === 'enviado' ? 'nj-chip--success' : st === 'pendente' ? 'nj-chip--warning' : st === 'configurado' ? 'nj-chip--success' : '';
-          return '<tr class="' + (st === 'nao_aplica' ? 'is-muted' : '') + '">' +
-            '<td data-label="Enviar">' + (pronto ? '<input type="checkbox" class="nj-check" data-enviar="' + m.id + '"' + (marcado ? ' checked' : '') + ' aria-label="Enviar ' + m.rotulo + '">' : (st === 'enviado' ? '<span class="material-icons nj-text-success" style="font-size:18px">lock</span>' : '')) + '</td>' +
-            '<td data-label="Lançamento"><a href="#" data-grupo="' + m.id + '">' + m.rotulo + '</a></td>' +
-            '<td data-label="Valor" class="nj-num">' + (valor || '—') + '</td>' +
-            '<td data-label="Parcelas">' + (g.forma === 'recorrente' ? 'Recorrência' : parcelas.length ? (g.forma === 'avista' ? 'À vista' : parcelas.length + 'x') : '—') + '</td>' +
-            '<td data-label="Situação"><span class="nj-chip ' + tom + '">' + info.rotulo + '</span></td>' +
-            '<td data-label="Observação" class="nj-cell-sub">' + obs + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + distribuicaoAcao();
-      var bloqueado = !selecionados.length;
-      html += '<div class="nj-cob-acoes"><span class="nj-cob-planejar" style="margin:0">Total de cobranças não recorrentes: <b>' + din(total / 100) + '</b></span><span class="nj-spacer"></span>' +
-        '<span' + (bloqueado ? ' data-tip="' + (prontos.length ? 'Marque ao menos um lançamento.' : 'Nenhum lançamento pronto para enviar.') + '"' : '') + '>' +
-        '<button class="nj-btn nj-btn--primary" type="button" id="cob-enviar"' + (bloqueado ? ' disabled' : '') + '><span class="material-icons">send</span>Enviar ' + (selecionados.length > 1 ? selecionados.length + ' lançamentos' : 'para o financeiro') + '</button></span></div>';
-      return html;
-    }
-
-    function acoesRascunho(gid) {
-      return '<div class="nj-cob-acoes" id="cob-acoes">' +
-        (rascunhoAlterado() ? '<button class="nj-btn nj-btn--text" type="button" id="cob-descartar"><span class="material-icons">undo</span>Descartar alterações</button>' : '') +
-        '<span class="nj-spacer"></span>' +
-        '<button class="nj-btn nj-btn--primary" type="button" id="cob-salvar"><span class="material-icons">save</span>Salvar</button></div>' +
-        '<p class="nj-field-help" style="margin-top:8px;text-align:right">Salvar não envia nada. O envio ao financeiro é feito na etapa <a href="#" data-grupo="resumo">Resumo e envio</a>.</p>';
-    }
-    function atualizarAcoes() {
-      var a = $('cob-acoes'); if (!a) return;
-      a.outerHTML = acoesRascunho(grupoAtual);
-      var r = document.querySelector('.nj-cob-resumo'); if (r) r.outerHTML = resumoEtapas();
-    }
-    function moedaG(ch, valor) {
-      return '<div class="nj-input-wrap has-start"><span class="material-icons" style="font-size:14px;width:auto;font-family:inherit;font-weight:600">R$</span>' +
-        '<input class="nj-input" id="k-g-' + ch + '" data-g="' + ch + '" data-moeda inputmode="numeric" value="' + K.moedaCampo(valor) + '" placeholder="0,00" autocomplete="off"></div>';
-    }
-    function inputPercentual(ch, valor) {
-      return '<div class="nj-input-wrap has-end"><input class="nj-input" id="k-g-' + ch + '" data-g="' + ch + '" type="number" min="0" max="100" step="0.5" value="' + (valor == null ? '' : valor) + '" placeholder="Ex.: 30">' +
-        '<span class="material-icons" style="left:auto;right:12px;font-family:inherit;font-size:14px;width:auto">%</span></div>';
-    }
-    function selectG(ch, valor, ops, vazioTexto) {
-      return '<select class="nj-select" id="k-g-' + ch + '" data-g="' + ch + '">' + (vazioTexto ? '<option value="">' + vazioTexto + '</option>' : '') +
-        ops.map(function (o) { var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(valor) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
-    }
-
-    /* Tabela editável do rascunho (mesmo formato do calendário da conclusão) */
-    function desenharTabelaRascunho() {
-      var alvo = $('cob-tabela'); if (!alvo || !gEd) return;
-      var m = K.meta(grupoAtual), g = gEd;
-      if (g.forma === 'recorrente') {
-        /* CON-08 (08/12/2026): o caso não calcula parcelas de recorrência; só manda os dados e o Financeiro gera as cobranças */
-        alvo.innerHTML = '<div class="nj-strip nj-strip--info" data-regra="CON-08"><span class="material-icons">autorenew</span><div>' +
-          'As cobranças são geradas automaticamente. Depois do envio, acompanhe em <b>Contas no financeiro</b>.</div></div>';
-        return;
-      }
-      if (!g.parcelas.length) { alvo.innerHTML = '<p class="nj-field-help">Informe o valor e o ' + (g.forma === 'avista' ? 'vencimento' : 'primeiro vencimento') + ' para gerar as parcelas.</p>'; return; }
-      alvo.innerHTML = tabelaPlanejada(g.parcelas, m, true) + '<div id="cob-conferencia"></div>' +
-        (g.parcelas.length > 1 ? '<p class="nj-field-help" style="margin-top:4px">Ao digitar o valor de uma parcela, ela fica fixa (alfinete) e as automáticas se reajustam para fechar o total.</p>' : '');
-      atualizarConferencia();
-    }
-    function tabelaPlanejada(parcelas, m, editar) {
-      return '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table nj-cob-tabela"><thead><tr><th>Natureza</th><th>Parcela</th><th>Vencimento</th><th class="nj-num">Valor</th><th>Recebedor material</th></tr></thead><tbody>' +
-        parcelas.map(function (x, i) {
-          return '<tr><td data-label="Natureza">' + FU.chipNatureza(m.natureza, m.id) + '</td><td data-label="Parcela">' + x.numero + '/' + parcelas.length + '</td>' +
-            (editar
-              ? '<td data-label="Vencimento"><input class="nj-input" type="date" data-gp="vencimento" data-i="' + i + '" value="' + esc(x.vencimento) + '" aria-label="Vencimento da parcela ' + x.numero + '"></td>' +
-                '<td data-label="Valor" class="nj-num"><div class="nj-cob-valor' + (x.fixa ? ' is-fixa' : '') + '" data-regra="' + (i === 0 ? 'CON-28' : '') + '">' +
-                  '<input class="nj-input" style="text-align:right" data-gp="valor" data-i="' + i + '" data-moeda inputmode="numeric" value="' + K.moedaCampo(x.valor) + '" aria-label="Valor da parcela ' + x.numero + '">' +
-                  (x.fixa ? '<button class="nj-icon-btn" type="button" data-gp-auto="' + i + '" aria-label="Voltar ao cálculo automático" data-tip="Valor digitado à mão (não é reajustado). Clique para voltar ao automático."><span class="material-icons">push_pin</span></button>'
-                          : '<span class="nj-cob-auto" data-tip="Automático: reajusta para fechar o total">auto</span>') + '</div></td>' +
-                '<td data-label="Recebedor material"><select class="nj-select" data-gp="recebedor" data-i="' + i + '">' +
-                  Object.keys(FU.RECEBEDORES).map(function (r) { return '<option value="' + r + '"' + (x.recebedor === r ? ' selected' : '') + '>' + FU.RECEBEDORES[r] + '</option>'; }).join('') + '</select></td>'
-              : '<td data-label="Vencimento">' + NJ.fmt.data(x.vencimento) + '</td><td data-label="Valor" class="nj-num">' + din(x.valor) + '</td><td data-label="Recebedor material">' + (FU.RECEBEDORES[x.recebedor] || '—') + '</td>') +
-            '</tr>';
-        }).join('') + '</tbody><tfoot><tr><td colspan="3">Soma das parcelas</td><td class="nj-num" id="cob-soma">' + din(K.somaParcelas(parcelas)) + '</td><td></td></tr></tfoot></table></div>';
-    }
-    function atualizarConferencia() {
-      var c = $('cob-conferencia'); if (!c || !gEd) return;
-      var soma = K.somaParcelas(gEd.parcelas), dif = (K.centavos(gEd.total) - K.centavos(soma)) / 100;
-      var livres = gEd.parcelas.filter(function (x) { return !x.fixa; }).length;
-      if ($('cob-soma')) $('cob-soma').textContent = din(soma);
-      c.innerHTML = dif
-        ? '<div class="nj-cob-conferencia is-erro"><span class="material-icons">error</span>Diferença de ' + din(Math.abs(dif)) + (dif > 0 ? ' faltando' : ' sobrando') + ' em relação ao total de ' + din(gEd.total) + '.' +
-          (livres ? '' : ' Todas as parcelas foram digitadas à mão: ajuste uma delas ou clique no alfinete para voltar ao automático.') + '</div>'
-        : '<div class="nj-cob-conferencia is-ok"><span class="material-icons">check_circle</span>Todos os lançamentos estão conferindo.</div>';
-    }
-
-    /* --- Grupo não enviado, sem edição (encerrado ou editando dados) --- */
-    function grupoLeitura(gid, g) {
-      var m = K.meta(gid);
-      if (g.aplica === false) return '<p class="nj-field-help">Não se aplica a este caso.</p>';
-      if (g.aplica == null) return '<p class="nj-field-help">A definir.</p>';
-      var parcelas = K.parcelasDoGrupo(g, gid);
-      return totalPlanejarHtml(g) + '<div class="nj-form-grid nj-form-grid--3" style="margin-bottom:12px">' + ro('Quem paga', esc(g.pagador)) + ro('Forma de pagamento', esc(g.formaPagamento)) +
-        (gid === 'exito' ? ro('Percentual', g.percentual > 0 ? String(g.percentual).replace('.', ',') + '%' : '') : '') + '</div>' +
-        (g.forma === 'recorrente' ? '<p class="nj-field-help">Recorrência: ' + (g.rec.valor > 0 ? din(g.rec.valor) : '—') + ' · ' + esc((K.PERIODICIDADES[g.rec.periodicidade] || {}).rotulo || '—') +
-            ' · dia ' + esc(g.rec.dia || '—') + ' · início ' + (g.rec.inicio ? NJ.fmt.data(g.rec.inicio) : '—') + (g.rec.fim ? ' · fim ' + NJ.fmt.data(g.rec.fim) : ' · sem fim') + '. As cobranças são geradas pelo Financeiro.</p>'
-          : parcelas.length ? tabelaPlanejada(parcelas, m, false) : '<p class="nj-field-help">Nenhuma parcela planejada.</p>') +
-        (encerrado(contrato) ? '' : '<p class="nj-field-help" style="margin-top:8px">Ainda não enviado ao financeiro.</p>');
-    }
-
-    /* --- Grupo enviado: mini financeiro --- */
-    /* Na aba Honorários, o lançamento enviado aparece só como resumo travado; o mini financeiro fica na aba Financeiro (CON-29) */
-    function grupoEnviado(gid, g) {
-      var atuais = F.consultarPorOrigem(K.origem(contrato, gid)).filter(function (c) { return c.lote === g.envio.lote; });
-      var noFin = FU.resumo(atuais).total;
-      var ajustado = K.centavos(noFin) !== K.centavos(g.envio.total);
-      return '<div class="nj-row" style="flex-wrap:wrap;gap:8px;margin:4px 0 12px" data-regra="CON-24">' +
-          '<span class="nj-chip nj-chip--success"><span class="material-icons" style="font-size:14px">lock</span>Enviado ao financeiro</span>' +
-          '<span class="nj-field-help">em ' + NJ.fmt.dataHora(g.envio.em) + ' por ' + esc(g.envio.por) + '</span></div>' +
-        '<div class="nj-money-summary" style="margin-top:0"><span>Combinado <b>' + din(g.envio.total) + '</b></span><span>No financeiro <b>' + din(noFin) + '</b></span>' +
-          (ajustado ? '<span class="nj-chip nj-chip--warning">Ajustado no financeiro</span>' : '') + '</div>' +
-        FU.resumoHtml(atuais) +
-        '<div class="nj-strip nj-strip--info"><span class="material-icons">lock</span><div>Este lançamento está travado. Parcelas, recebimentos e ajustes ficam na aba <b>Financeiro</b>.' +
-          (podeFinanceiro() ? '<div class="nj-section-actions"><button class="nj-btn nj-btn--secondary" type="button" data-ir-fin="' + gid + '"><span class="material-icons">account_balance_wallet</span>Ver as contas no financeiro</button></div>' : '') +
-        '</div></div>';
-    }
-
+    function rascunhoAlterado() { return false; }
+    function descartarRascunho() { }
     /* ---------------- Aba Financeiro (CON-29) ----------------
        Só aparece depois do primeiro envio e só para quem tem acesso ao Financeiro. */
     var filtroFin = params.get('lanc') || 'todos';
     var paineisAbertos = {};   /* painéis de lançamento abertos na aba Financeiro (continuam abertos ao redesenhar) */
     function podeFinanceiro() { return NJ.pode('financeiro'); }
     function abaFinanceiroVisivel() { return !novo && podeFinanceiro(); }      /* PRÉVIA: sempre disponível (lança direto no caso) */
-    function enviados() { return K.GRUPOS.filter(function (m) { return !!K.grupo(contrato, m.id).envio; }); }
     /* PRÉVIA 09/12/2026: o financeiro do caso é lançado AQUI, como no módulo Financeiro (mesmas regras), mas só para este caso */
     function dadosDoCaso() {
       var cli = contrato.clienteId ? C.obter(contrato.clienteId) : null;
@@ -996,51 +658,15 @@
       var painel = $('painel-financeiro');
       if (!abaFinanceiroVisivel()) { painel.innerHTML = ''; return; }
       var cobr = F.consultarCobrancasPorOrigem(K.origem(contrato)).cobrancas.filter(function (c) { return (c.origem && c.origem.grupo) !== 'despesas'; });
-      var todas = cobr.reduce(function (a, c) { return a.concat(c.titulos); }, []);
-      var receitas = FU.resumo(todas.filter(function (t) { return t.tipoValor !== 'terceiros'; }));
-      var terc = todas.filter(function (t) { return t.tipoValor === 'terceiros'; }), rt = FU.resumo(terc);
       var pode = !encerrado(contrato) && modo === 'leitura';
-      var html = '<div class="nj-kpi-grid nj-fin-kpis" data-regra="CON-29">' +
-          kpi('Recebido', din(receitas.recebido), 'Do total de ' + din(receitas.total), receitas.recebido > 0 ? 'nj-text-success' : '') +
-          kpi('Em aberto', din(receitas.emAberto), 'A vencer', receitas.emAberto > 0 ? 'nj-text-info' : '') +
-          kpi('Vencido', din(receitas.vencido), receitas.vencido > 0 ? 'Cobrar o cliente' : 'Nada vencido', receitas.vencido > 0 ? 'nj-text-danger' : '') +
-          (terc.length ? kpi('Valor do cliente', din(rt.recebido) + ' <small>de ' + din(rt.total) + '</small>', 'Não é receita do escritório') : kpi('Valor do cliente', '—', 'Nenhum lançado')) +
-        '</div>' +
-        '<div class="nj-row" style="flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:20px 0 12px">' +
-          '<p class="nj-field-help" style="margin:0;flex:1;min-width:260px">Lançamentos deste caso, com as mesmas regras de Contas a receber. Cada conta aparece também lá, ligada ao caso.</p>' +
-          '<div class="nj-row" style="gap:8px">' +
-            '<button class="nj-btn nj-btn--text" type="button" data-ir-modulo-fin><span class="material-icons">open_in_new</span>Ver em Contas a receber</button>' +
-            (pode ? '<button class="nj-btn nj-btn--secondary" type="button" data-caso-nova-rec><span class="material-icons">autorenew</span>Nova recorrência</button>' +
-              '<button class="nj-btn nj-btn--primary" type="button" data-caso-nova-conta><span class="material-icons">add</span>Nova conta a receber</button>' : '') +
-          '</div></div>';
-      if (!cobr.length) {
-        html += '<div class="nj-empty"><span class="material-icons">account_balance_wallet</span><div class="nj-empty-text">Nenhuma conta neste caso. Use <b>Nova conta a receber</b> para lançar honorários, êxito, sucumbência, valor do cliente ou reembolso.</div></div>';
-      } else {
-        cobr.slice().sort(function (a, b) { var va = (a.titulos[0] || {}).vencimento || '', vb = (b.titulos[0] || {}).vencimento || ''; return va < vb ? -1 : 1; }).forEach(function (cb) {
-          var rec = cb.referencia.tipo === 'recorrencia', id = cb.referencia.id;
-          var obj = rec ? F.consulta.recorrencia(id) : F.consulta.conta(id); if (!obj) return;
-          var natureza = obj.natureza || (cb.titulos[0] || {}).natureza || 'Outros', grupo = cb.origem.grupo;
-          var cancelada = !rec && F.consulta.contaCancelada(obj), terceiros = obj.tipoValor === 'terceiros';
-          var titulo = String(obj.descricao || natureza).split(' · Caso ')[0];
-          var meta = rec ? 'Recorrência ' + esc(obj.periodicidade.toLowerCase()) + ' · ' + din(obj.valor) + ' · ' + esc(cb.situacao) +
-              (cb.ocorrenciasPrevistas.length ? ' · próximas: ' + cb.ocorrenciasPrevistas.slice(0, 3).map(function (x) { return NJ.fmt.data(x.venc); }).join(', ') : '')
-            : esc(obj.id) + ' · lançada em ' + NJ.fmt.data(obj.criadaEm) + ' · total ' + din(F.consulta.totalAtivo(obj)) + (terceiros ? ' · recebedor ' + (((cb.titulos[0] || {}).recebedor === 'cliente') ? 'cliente' : 'escritório') : '');
-          var acoes = '<button class="nj-btn nj-btn--text" type="button" data-caso-detalhe="' + (rec ? 'recorrencia' : 'conta') + ':' + esc(id) + '"><span class="material-icons">visibility</span>Detalhes</button>' +
-            (pode && !rec && !cancelada && !terceiros ? '<button class="nj-btn nj-btn--text" type="button" data-caso-addtit="' + esc(id) + '"><span class="material-icons">add</span>Adicionar parcela</button>' +
-              '<button class="nj-btn nj-btn--text nj-btn--danger" type="button" data-caso-cancelar="' + esc(id) + '"><span class="material-icons">block</span>Cancelar conta</button>' : '');
-          /* 09/12/2026: cada lançamento é um painel expansível; o cabeçalho resume, as parcelas ficam dentro */
-          var chave = (rec ? 'rec:' : 'conta:') + id;
-          html += '<details class="nj-fin-painel' + (cancelada ? ' is-muted' : '') + '" data-fin-painel="' + esc(chave) + '"' + (paineisAbertos[chave] ? ' open' : '') + '>' +
-            '<summary><div class="nj-fin-painel-tit">' + FU.chipNatureza(natureza, grupo) + (titulo !== natureza ? ' <b>' + esc(titulo) + '</b>' : '') +
-                (terceiros ? ' <span class="nj-chip" data-tip="Entrada e repasse em Financeiro › Valores de clientes.">Valor de terceiros</span>' : '') +
-                (cancelada ? ' <span class="nj-chip">Cancelada</span>' : '') +
-                '<div class="nj-field-help" style="margin-top:4px">' + meta + '</div></div>' +
-              '<div class="nj-fin-painel-res">' + FU.resumoHtml(cb.titulos) + '</div></summary>' +
-            '<div class="nj-fin-painel-corpo"><div class="nj-row nj-fin-painel-acoes">' + acoes + '</div>' +
-              '<div data-regra="CON-25">' + FU.tabela(cb.titulos, { semNatureza: true }) + '</div></div></details>';
-        });
-      }
-      painel.innerHTML = html;
+      /* 11/12/2026: o mesmo painel é usado no caso e no processo (FU.painelOrigem) */
+      painel.innerHTML = FU.painelOrigem(cobr, { pode: pode, abertos: paineisAbertos, mostrarProcesso: true,
+        texto: 'Lançamentos deste caso, com as mesmas regras de Contas a receber. Cada conta aparece também lá, ligada ao caso.',
+        botoes: '<button class="nj-btn nj-btn--text" type="button" data-ir-modulo-fin><span class="material-icons">open_in_new</span>Ver em Contas a receber</button>' +
+          '<button class="nj-btn nj-btn--secondary" type="button" data-prestacao-contas data-regra="CON-47"><span class="material-icons">description</span>Prestação de contas</button>' +
+          (pode ? '<button class="nj-btn nj-btn--secondary" type="button" data-caso-nova-rec><span class="material-icons">autorenew</span>Nova recorrência</button>' +
+            '<button class="nj-btn nj-btn--primary" type="button" data-caso-nova-conta><span class="material-icons">add</span>Nova conta a receber</button>' : ''),
+        vazio: 'Nenhuma conta neste caso. Use <b>Nova conta a receber</b> para lançar honorários, êxito, sucumbência, valor do cliente ou reembolso.' });
     }
     function kpi(rotulo, valor, legenda, cls) {
       return '<div class="nj-kpi"><div class="nj-kpi-label">' + rotulo + '</div><div class="nj-kpi-value ' + (cls || '') + '">' + valor + '</div><div class="nj-kpi-caption">' + legenda + '</div></div>';
@@ -1050,7 +676,7 @@
       return F.consultarPorOrigem(K.origem(contrato)).filter(function (c) { return c.atrasada && c.tipoValor !== 'terceiros'; }).length;
     }
     var pf = $('painel-financeiro');
-    window.addEventListener('storage', function (e) { if ((!e.key || e.key === 'nextjuri.financeiro') && abaFinanceiroVisivel()) desenharFinanceiro(); });   /* GER-09 */
+    NJ.eventos.on('financeiro.alterado', function () { if (abaFinanceiroVisivel()) desenharFinanceiro(); desenharDespesas(); });   /* GER-09; despesa cancelada no financeiro sai do caso */
     FU.ligar(pf, function (texto) {
       recarregar(); K.registrar(contrato, 'Financeiro · ' + texto);
       if (gravar(contrato)) desenharTudo();
@@ -1063,6 +689,7 @@
         var p = new URLSearchParams(location.search); if (filtroFin === 'todos') p.delete('lanc'); else p.set('lanc', filtroFin);
         history.replaceState(null, '', '?' + p.toString()); desenharFinanceiro(); return;
       }
+      if (e.target.closest('[data-prestacao-contas]')) { NJ.abrirAba('paginas/prestacao-contas.html?caso=' + contrato.id); return; }
       if (e.target.closest('[data-ir-modulo-fin]')) { NJ.abrirAba('paginas/contas-receber.html?aba=contas&busca=' + encodeURIComponent('Caso ' + contrato.numero)); return; }
       /* PRÉVIA: lançar direto no caso, com o formulário e as regras do financeiro */
       if (e.target.closest('[data-caso-nova-conta]')) { FU.novaConta('receber', dadosDoCaso()); return; }
@@ -1070,202 +697,17 @@
       var dt0 = e.target.closest('[data-caso-detalhe]'); if (dt0) { var pp = dt0.getAttribute('data-caso-detalhe').split(':'); FU.abrirGaveta(pp[0], pp[1], { nova: true }); return; }
       var at = e.target.closest('[data-caso-addtit]'); if (at) { FU.adicionarTitulo(F.consulta.conta(at.getAttribute('data-caso-addtit'))); return; }
       var cc = e.target.closest('[data-caso-cancelar]'); if (cc) { FU.cancelar({ tipo: 'conta', id: cc.getAttribute('data-caso-cancelar') }); return; }
-      var c = e.target.closest('[data-cancelar-lanc]'); if (c) { cancelarLancamento(c.getAttribute('data-cancelar-lanc')); return; }
-      var a = e.target.closest('[data-add-parcela]'); if (a) adicionarParcela(a.getAttribute('data-add-parcela'));
     });
-
-    function lancamentosCancelados(contas) {
-      return '<details class="nj-cob-antigos"><summary>Lançamentos cancelados anteriormente (' + contas.length + ' parcela(s))</summary>' + FU.tabela(contas, { semNatureza: true, semAcoes: true }) + '</details>';
-    }
-
-    /* ---------------- Eventos da aba ---------------- */
-    var ph = $('painel-honorarios');
-    FU.ligar(ph, function (texto) {                       /* ações das parcelas → linha de vida do contrato */
-      recarregar(); K.registrar(contrato, 'Financeiro · ' + texto);
-      if (gravar(contrato)) desenharTudo();
-    });
-    ph.addEventListener('click', function (e) {
-      if (cliqueContrato(e)) return;
-      var irc = e.target.closest('[data-ir]'); if (irc) { irPara(irc.getAttribute('data-ir')); return; }
-      var et = e.target.closest('[data-grupo]'); if (et) { e.preventDefault(); trocarGrupo(et.getAttribute('data-grupo')); return; }
-      if (e.target.closest('#cob-acao-salvar')) { salvarValorAcao(); return; }
-      var au = e.target.closest('[data-gp-auto]');
-      if (au && gEd) { gEd.parcelas[Number(au.getAttribute('data-gp-auto'))].fixa = false; K.redistribuir(gEd); desenharTabelaRascunho(); atualizarAcoes(); return; }
-      if (e.target.closest('[data-sugestao]') && gEd) {
-        gEd.total = K.sugestaoCliente(contrato); gEd.manual = false; K.regenerar(gEd, 'cliente'); desenharGrupo(); atualizarAcoes(); return;
-      }
-      var ap = e.target.closest('[data-aplica]');
-      if (ap && gEd) { var v = ap.getAttribute('data-aplica'); gEd.aplica = v === 'sim' ? true : v === 'nao' ? false : null; preencherSugestoes(); desenharGrupo(); atualizarAcoes(); return; }
-      if (e.target.closest('#cob-descartar')) { descartarRascunho(); desenharHonorarios(); return; }
-      if (e.target.closest('#cob-salvar')) { salvarRascunho(true); return; }
-      if (e.target.closest('#cob-enviar')) { enviarSelecionados(); return; }
-      var irf = e.target.closest('[data-ir-fin]');
-      if (irf) { filtroFin = irf.getAttribute('data-ir-fin'); irPara('financeiro'); desenharFinanceiro(); }
-    });
-    ph.addEventListener('input', function (e) {
-      var el = e.target;
-      if (el.id === 'k-acao-valor') { el.value = K.mascaraMoeda(el.value); return; }
-      if (!gEd) return;
-      if (el.hasAttribute('data-moeda')) el.value = K.mascaraMoeda(el.value);
-      var gp = el.getAttribute('data-gp');
-      if (gp) {
-        var x = gEd.parcelas[Number(el.getAttribute('data-i'))]; if (!x) return;
-        x[gp] = gp === 'valor' ? (K.lerMoeda(el.value) || 0) : el.value;
-        if (gp === 'valor') {                                          /* CON-28 */
-          var eraFixa = x.fixa; x.fixa = true; K.redistribuir(gEd);
-          document.querySelectorAll('#cob-tabela [data-gp="valor"]').forEach(function (inp) {
-            if (inp !== el) inp.value = K.moedaCampo(gEd.parcelas[Number(inp.getAttribute('data-i'))].valor);
-          });
-          if (!eraFixa) {                                               /* troca o "auto" pelo alfinete sem perder o foco */
-            var w = el.parentNode; w.classList.add('is-fixa');
-            var tag = w.querySelector('.nj-cob-auto');
-            if (tag) tag.outerHTML = '<button class="nj-icon-btn" type="button" data-gp-auto="' + el.getAttribute('data-i') + '" aria-label="Voltar ao cálculo automático" data-tip="Valor digitado à mão (não é reajustado). Clique para voltar ao automático."><span class="material-icons">push_pin</span></button>';
-          }
-        }
-        atualizarConferencia(); atualizarAcoes(); return;
-      }
-      var ch = el.getAttribute('data-g'); if (!ch || el.tagName === 'SELECT') return;
-      var v = el.hasAttribute('data-moeda') ? K.lerMoeda(el.value) : el.value;
-      if (ch === 'qtd' || ch === 'rec.dia') v = v === '' ? '' : Number(v);
-      if (ch === 'percentual') v = v === '' ? null : Number(String(v).replace(',', '.'));
-      definir(ch, v);
-      var base = K.valorAcao(contrato);
-      if (ch === 'percentual') { K.calcularPeloPercentual(gEd, grupoAtual, base); if ($('k-g-total')) $('k-g-total').value = K.moedaCampo(gEd.total); }
-      if (ch === 'total' && K.usaPercentual(gEd, grupoAtual)) { K.calcularPeloValor(gEd, grupoAtual, base); if ($('k-g-percentual') && gEd.percentual != null) $('k-g-percentual').value = gEd.percentual; }
-      if (ch === 'total' && grupoAtual === 'cliente') gEd.manual = true;
-      if (['total', 'percentual', 'qtd', 'primeiroVencimento'].indexOf(ch) >= 0 && !(ch === 'qtd' && !(v >= 1 && v <= 60))) K.regenerar(gEd, grupoAtual);
-      if ($('cob-planejar')) $('cob-planejar').outerHTML = totalPlanejarHtml(gEd);
-      desenharTabelaRascunho(); atualizarAcoes();
-    });
-    ph.addEventListener('change', function (e) {
-      var el = e.target;
-      if (el.hasAttribute('data-enviar')) {
-        var gid = el.getAttribute('data-enviar');
-        selecionados = (selecionados || []).filter(function (x) { return x !== gid; }).concat(el.checked ? [gid] : []);
-        desenharGrupo(); return;
-      }
-      if (!gEd) return;
-      if (el.name === 'g-forma') {
-        gEd.forma = el.value;
-        if (gEd.forma === 'avista') gEd.qtd = 1; else if (gEd.forma === 'parcelado' && !(gEd.qtd > 1)) gEd.qtd = 2;
-        K.regenerar(gEd, grupoAtual); desenharGrupo(); atualizarAcoes(); return;
-      }
-      if (el.tagName === 'SELECT' && el.hasAttribute('data-g')) {
-        definir(el.getAttribute('data-g'), el.value);
-        if (el.getAttribute('data-g') === 'sucTipo') { K.calcularPeloPercentual(gEd, grupoAtual, K.valorAcao(contrato)); K.regenerar(gEd, grupoAtual); desenharGrupo(); }
-        if (el.getAttribute('data-g') === 'rec.periodicidade') desenharTabelaRascunho();
-        atualizarAcoes();
-      }
-    });
-    function definir(ch, v) { if (ch.indexOf('rec.') === 0) gEd.rec[ch.slice(4)] = v; else gEd[ch] = v; }
-
-    function salvarValorAcao() {
-      var v = K.lerMoeda($('k-acao-valor').value);
-      var abertos = K.GRUPOS.filter(function (m) { return K.grupo(contrato, m.id).envio && m.id !== 'contratual'; });
-      var ir = function () {
-        recarregar();
-        var mudou = K.definirValorAcao(contrato, v);
-        if (!gravar(contrato)) return;
-        descartarRascunho(); desenharTudo();
-        NJ.toast('Valor da ação salvo.' + (mudou.length ? ' ' + mudou.join('; ') + '.' : ''), 'success');
-      };
-      if (!abertos.length) return ir();
-      NJ.confirmar({ titulo: 'Salvar o valor da ação?', botao: 'Salvar',
-        texto: abertos.map(function (m) { return m.curto; }).join(', ') + ' já foi enviado ao financeiro e não muda sozinho. Se precisar, ajuste as parcelas ou cancele o lançamento e envie de novo.' })
-        .then(function (ok) { if (ok) ir(); });
-    }
-    function salvarRascunho(avisar) {
-      recarregar();
-      K.aplicarGrupo(contrato, grupoAtual, gEd);
-      if (!gravar(contrato)) return false;
-      gEdOriginal = JSON.stringify(gEd);
-      if (avisar) { desenharTopo(); desenharHonorarios(); NJ.toast('Cobrança salva. Ainda não foi enviada ao financeiro.', 'success'); }
-      return true;
-    }
-    function enviarSelecionados() {
-      var lista = (selecionados || []).filter(function (gid) { return !K.bloqueioEnvio(contrato, gid) && K.statusGrupo(contrato, gid) === 'configurado'; });
-      if (!lista.length) { NJ.toast('Nenhum lançamento pronto para enviar.', 'error'); return; }
-      var total = 0;
-      var previa = lista.map(function (gid) {
-        var m = K.meta(gid), grupo = K.grupo(contrato, gid), parc = K.parcelasDoGrupo(grupo, gid);
-        if (grupo.forma === 'recorrente') return '<div class="nj-form-section">' + m.rotulo + ' · recorrência de ' + din(grupo.rec.valor) + ' por período</div>';
-        total += K.centavos(K.somaParcelas(parc));
-        return '<div class="nj-form-section" style="margin:12px 0 8px">' + m.rotulo + ' · ' + din(K.somaParcelas(parc)) + '</div>' + tabelaPlanejada(parc, m, false);
-      }).join('');
-      FU.formulario({ titulo: 'Enviar para o financeiro?', subtitulo: lista.length + ' lançamento(s) · cobranças não recorrentes: ' + din(total / 100), largo: true, botao: 'Enviar para o financeiro',
-        antes: previa +
-          '<div class="nj-strip nj-strip--warning" style="margin:16px 0 0"><span class="material-icons">lock</span><div><span class="nj-strip-title">Depois de enviado, os valores combinados ficam travados.</span> ' +
-          'Ajustes passam a ser feitos parcela por parcela, com as regras do financeiro. Se um lançamento inteiro estiver errado e nada tiver sido recebido, use "Cancelar lançamento" e envie de novo.' +
-          (lista.indexOf('cliente') >= 0 ? '<br>O valor do cliente não entra como receita do escritório.' : '') + '</div></div>',
-        campos: [],
-        enviar: function () {
-          recarregar();
-          var feitos = [];
-          for (var i = 0; i < lista.length; i++) {
-            var r = K.enviarGrupo(contrato, lista[i]);
-            if (!r.ok) { gravar(contrato); return { ok: false, erro: K.meta(lista[i]).rotulo + ': ' + r.erro + (feitos.length ? ' (os anteriores foram enviados)' : '') }; }
-            feitos.push(K.meta(lista[i]).curto);
-          }
-          return gravar(contrato) ? { ok: true, feitos: feitos } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
-        }
-      }).then(function (r) {
-        if (!r) { recarregar(); desenharTudo(); return; }
-        selecionados = null; desenharTudo();
-        NJ.toast('Enviado ao financeiro: ' + r.feitos.join(', ') + '. Acompanhe na aba Financeiro.', 'success');
-      });
-    }
-    function cancelarLancamento(gid) {
-      var m = K.meta(gid), g = K.grupo(contrato, gid);
-      FU.formulario({ titulo: 'Cancelar lançamento', subtitulo: m.rotulo, botao: 'Cancelar lançamento', perigo: true, cancelar: 'Voltar',
-        antes: '<p style="margin:0 0 12px">Todas as parcelas deste lançamento (' + din(g.envio.total) + ') serão <b>canceladas no financeiro de uma vez</b> e o lançamento volta a ficar editável aqui, com os mesmos valores, para você corrigir e enviar de novo.</p>' +
-          '<p class="nj-field-help" style="margin:0 0 12px">Só é possível se <b>nenhuma parcela tiver recebimento</b>. Se alguma tiver, estorne o recebimento antes (clique na parcela → Estornar). As parcelas canceladas continuam no histórico.</p>',
-        campos: [{ id: 'fmotivo', rotulo: 'Motivo', html: '<textarea class="nj-textarea" id="fmotivo" rows="2" maxlength="500" placeholder="Ex.: valores lançados errados"></textarea>' }],
-        validar: function (v) { return v.fmotivo.trim() ? {} : { fmotivo: 'Informe o motivo.' }; },
-        enviar: function (v) {
-          recarregar();
-          var r = K.cancelarLancamentoGrupo(contrato, gid, v.fmotivo.trim());
-          if (!r.ok) return r;
-          return gravar(contrato) ? r : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
-        }
-      }).then(function (r) {
-        if (!r) return;
-        descartarRascunho(); grupoAtual = gid;
-        irPara(K.lancado(contrato) && aba === 'financeiro' ? 'financeiro' : 'honorarios'); desenharTudo();
-        NJ.toast('Lançamento cancelado: ' + r.canceladas.length + ' parcela(s). Ele voltou a ser editável em Honorários e cobrança.', 'success');
-      });
-    }
-    function adicionarParcela(gid) {
-      var m = K.meta(gid);
-      FU.formulario({ titulo: 'Adicionar parcela', subtitulo: m.rotulo, botao: 'Adicionar ao financeiro',
-        antes: '<p class="nj-field-help" style="margin:0 0 12px">A parcela entra no mesmo lançamento, no financeiro, e aparece aqui e no histórico do caso.</p>',
-        campos: [
-          { id: 'fvalor', rotulo: 'Valor', html: FU.inputMoeda('fvalor', null) },
-          { id: 'fvenc', rotulo: 'Vencimento', html: '<input class="nj-input" type="date" id="fvenc">' },
-          { id: 'freceb', rotulo: 'Recebedor material', html: '<select class="nj-select" id="freceb">' + Object.keys(FU.RECEBEDORES).map(function (r) { return '<option value="' + r + '"' + (r === m.recebedor ? ' selected' : '') + '>' + FU.RECEBEDORES[r] + '</option>'; }).join('') + '</select>' },
-          { id: 'fmotivo', rotulo: 'Motivo', html: '<input class="nj-input" id="fmotivo" maxlength="300" placeholder="Ex.: diferença combinada com o cliente">' }
-        ],
-        validar: function (v) {
-          var e = {};
-          if (!(v.fvalor > 0)) e.fvalor = 'Informe o valor.';
-          if (!v.fvenc) e.fvenc = 'Informe o vencimento.';
-          if (!v.fmotivo.trim()) e.fmotivo = 'Informe o motivo.';
-          return e;
-        },
-        enviar: function (v) {
-          recarregar();
-          var r = K.adicionarParcelaGrupo(contrato, gid, { valor: v.fvalor, vencimento: v.fvenc, recebedor: v.freceb }, v.fmotivo.trim());
-          if (!r.ok) return r;
-          return gravar(contrato) ? r : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
-        }
-      }).then(function (r) { if (r) { desenharTudo(); NJ.toast('Parcela adicionada no financeiro.', 'success'); } });
-    }
 
     /* ---------------- Despesas do caso (CON-45) ----------------
        Gastos feitos durante o caso (custas, cópias, cartório, deslocamento...).
        Lançamento enxuto (o que foi pago, valor e data): o escritório pagou, então entra em Contas a pagar já pago (FIN-42).
        O reembolso, quando houver, o escritório lança direto em Contas a receber (sem regra automática por enquanto). */
+    /* FIN-46 (11/12/2026): a despesa existe SÓ no financeiro (conta a pagar com origem no caso). O caso apenas consulta. */
+    function todasDespesas() { return novo || !contrato ? [] : F.consulta.despesasDaOrigem(K.origem(contrato)); }
+    function despesasCanceladasFora() { return todasDespesas().filter(function (d) { return d.cancelada; }); }
     function listaDespesas() {
-      return (contrato && contrato.despesas || []).filter(function (d) { return !d.excluida; })
+      return todasDespesas().filter(function (d) { return !d.cancelada; })
         .sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : (a.em < b.em ? 1 : -1); });
     }
     function somaDesp(lista) { return lista.reduce(function (a, d) { return a + K.centavos(d.valor); }, 0) / 100; }
@@ -1297,6 +739,12 @@
           }).join('') +
           '</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="nj-num"><b>' + din(somaDesp(lista)) + '</b></td><td></td></tr></tfoot></table></div>';
       }
+      var fora = despesasCanceladasFora();
+      if (fora.length) html += '<details class="nj-cob-antigos" style="margin-top:12px"><summary>Excluídas ou canceladas (' + fora.length + ')</summary>' +
+        '<p class="nj-field-help" style="margin:8px 0">Despesas excluídas aqui ou canceladas em Contas a pagar. Não entram no total do caso.</p><ul class="nj-timeline">' +
+        fora.map(function (d) { var cx = d.cancelamento;
+          return '<li><div class="nj-timeline-meta">' + NJ.fmt.data(d.data) + ' · ' + din(d.valor) + (cx ? ' · cancelada em ' + NJ.fmt.dataHora(cx.em) + (cx.por ? ' por ' + esc(cx.por) : '') : '') + '</div><div class="nj-timeline-text"><b>' + esc(d.descricao) + '</b>' +
+          (cx && cx.motivo ? '<div class="nj-cell-sub">Motivo: ' + esc(cx.motivo) + '</div>' : '') + '</div></li>'; }).join('') + '</ul></details>';
       painel.innerHTML = html + '</div>';
     }
     function novaDespesa() {
@@ -1317,12 +765,10 @@
         },
         enviar: function (v) {
           recarregar();
-          var d = { id: 'DP-' + Date.now().toString(36).toUpperCase(), data: v.ddata, descricao: v.ddesc.trim(), valor: v.dvalor, contaPagarId: null, em: K.agoraISO(), por: K.usuario() };
-          var r = F.lancarDespesaDoCaso({ origem: K.origem(contrato), despesaId: d.id, clienteId: contrato.clienteId, descricao: d.descricao, pessoa: 'Despesa do caso',
+          var d = { data: v.ddata, descricao: v.ddesc.trim(), valor: v.dvalor };
+          var r = F.lancarDespesaDoCaso({ origem: K.origem(contrato), clienteId: contrato.clienteId, descricao: d.descricao, pessoa: 'Despesa do caso',
             valor: d.valor, data: d.data, area: contrato.area || '' });
           if (!r.ok) return r;
-          d.contaPagarId = r.contaId;
-          contrato.despesas = (contrato.despesas || []).concat([d]);
           K.registrar(contrato, 'Despesa lançada: ' + d.descricao + ' · ' + din(d.valor) + ' · gasto em ' + NJ.fmt.data(d.data) + '.');
           return gravar(contrato) ? { ok: true } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
         }
@@ -1331,19 +777,15 @@
     function excluirDespesa(id) {
       var d = listaDespesas().filter(function (x) { return x.id === id; })[0]; if (!d) return;
       FU.formulario({ titulo: 'Excluir despesa', subtitulo: d.descricao + ' · ' + din(d.valor), botao: 'Excluir despesa', perigo: true, cancelar: 'Voltar',
-        antes: d.contaPagarId ? '<p style="margin:0 0 12px">A conta desta despesa em <b>Contas a pagar</b> será cancelada e o pagamento estornado. Tudo continua no histórico.</p>' : '',
+        antes: '<p style="margin:0 0 12px">A conta desta despesa em <b>Contas a pagar</b> será cancelada e o pagamento estornado. Tudo continua no histórico.</p>',
         campos: [{ id: 'dmotivo', rotulo: 'Motivo', html: '<input class="nj-input" id="dmotivo" maxlength="300" autocomplete="off" placeholder="Ex.: lançada em duplicidade">' }],
         validar: function (v) { return v.dmotivo.trim() ? {} : { dmotivo: 'Informe o motivo.' }; },
         enviar: function (v) {
           recarregar();
-          var alvo = (contrato.despesas || []).filter(function (x) { return x.id === id; })[0];
-          if (!alvo || alvo.excluida) return { ok: false, erro: 'Esta despesa já foi excluída.' };
+          var alvo = listaDespesas().filter(function (x) { return x.id === id; })[0];
+          if (!alvo) return { ok: false, erro: 'Esta despesa já foi excluída.' };
           var motivo = v.dmotivo.trim();
-          if (alvo.contaPagarId) {
-            var c = F.consulta.conta(alvo.contaPagarId);
-            if (c && !F.consulta.contaCancelada(c)) { var r = F.cancelar({ tipo: 'conta', id: alvo.contaPagarId }, 'Despesa excluída no caso: ' + motivo, true); if (!r.ok) return r; }
-          }
-          alvo.excluida = { em: K.agoraISO(), por: K.usuario(), motivo: motivo };
+          var r = F.cancelar({ tipo: 'conta', id: alvo.id }, 'Despesa excluída no caso: ' + motivo, true); if (!r.ok) return r;
           K.registrar(contrato, 'Despesa excluída: ' + alvo.descricao + ' · ' + din(alvo.valor) + '. Motivo: ' + motivo);
           return gravar(contrato) ? { ok: true } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
         }
@@ -1462,7 +904,6 @@
       recarregar();
       var ativos = P.doCaso(contrato.id).filter(P.emAndamento);
       var abertas = abaFinanceiroVisivel() ? F.consultarPorOrigem(K.origem(contrato)).filter(function (c) { return c.podeReceber && c.tipoValor !== 'terceiros'; }) : [];
-      var pend = K.pendenciasLancamento(contrato);
       var avisos = [];
       if (!K.temContrato(contrato)) avisos.push('Este caso não tem contrato registrado.');
       if (abertas.length) avisos.push(abertas.length + ' parcela(s) continuam em aberto no financeiro. Elas <b>não</b> são canceladas: seguem lá para cobrar.');
@@ -1470,7 +911,6 @@
       var recAtivas = abaFinanceiroVisivel() ? F.consultarCobrancasPorOrigem(K.origem(contrato)).cobrancas.filter(function (c) { return c.referencia.tipo === 'recorrencia' && c.situacao !== 'Encerrada'; }) : [];
       if (recAtivas.length) avisos.push(recAtivas.length === 1 ? 'A cobrança recorrente deste caso <b>continua ativa</b> e seguirá gerando as parcelas. Para parar, encerre-a em Recorrências.'
         : recAtivas.length + ' cobranças recorrentes deste caso <b>continuam ativas</b> e seguirão gerando as parcelas. Para parar, encerre-as em Recorrências.');
-      if (pend.length) avisos.push('Há honorários configurados que não foram enviados ao financeiro. Se concluir, eles não serão enviados.');
       var ctrl = '<select class="nj-select" id="dlg-in"><option value="">Não informar</option>' +
         Object.keys(RESULTADOS).map(function (r) { return '<option value="' + r + '">' + RESULTADOS[r] + '</option>'; }).join('') + '</select>' +
         '<div class="nj-field" style="margin-top:16px"><label class="nj-label" for="dlg-obs">Observação <span class="nj-label-opt">(opcional)</span></label>' +
@@ -1580,7 +1020,7 @@
       setTimeout(function () {
         var base = novo ? K.vazio() : (K.obter(contrato.id) || contrato);
         var antigo = semExtras(base);
-        var final = Object.assign({}, base, K.copia(rascunho), { arquivos: base.arquivos || [], evolucoes: base.evolucoes || [], historico: base.historico || [], despesas: base.despesas || [], reembolsos: base.reembolsos || [] });
+        var final = Object.assign({}, base, K.copia(rascunho), { arquivos: base.arquivos || [], evolucoes: base.evolucoes || [], historico: base.historico || [], reembolsos: base.reembolsos || [] });
         final.envolvidos = CP.limparEnvolvidos(final.envolvidos);
         if (novo) { final.id = null; K.registrar(final, 'Caso criado.' + (clienteCriadoAgora ? ' Cliente "' + C.nomeProprio(clienteCriadoAgora) + '" cadastrado na hora, só com o nome.' : '')); }
         else if (clienteCriadoAgora) K.registrar(final, 'Cliente "' + C.nomeProprio(clienteCriadoAgora) + '" cadastrado na hora, só com o nome.');
@@ -1596,7 +1036,27 @@
         NJ.toast(eraNovo ? 'Caso ' + salvo.numero + ' aberto. Quando o cliente fechar, registre o contrato na aba Contrato.' : 'Alterações salvas.', 'success');
         if (clienteCriadoAgora) NJ.toast('Cliente "' + C.nomeProprio(clienteCriadoAgora) + '" cadastrado só com o nome. Complete o cadastro dele quando puder.', 'info');
         clienteCriadoAgora = null;
+        if (!eraNovo && (antigo.area || '') !== (salvo.area || '')) perguntarAreaNoFinanceiro(antigo.area || '', salvo.area || '');
       }, 600);
+    }
+    /* 11/12/2026 (CON-46 / FIN-45): a área do caso mudou — aplicar também às contas EM ABERTO e às recorrências ativas? */
+    function perguntarAreaNoFinanceiro(velha, nova) {
+      if (!podeFinanceiro()) return;
+      var a = F.consulta.abertasDaOrigem(K.origem(contrato)); if (!a.contas && !a.recorrencias) return;
+      var partes = [];
+      if (a.contas) partes.push(a.contas + (a.contas === 1 ? ' conta em aberto' : ' contas em aberto'));
+      if (a.recorrencias) partes.push(a.recorrencias + (a.recorrencias === 1 ? ' recorrência ativa' : ' recorrências ativas'));
+      NJ.confirmar({ titulo: 'Atualizar a área também no financeiro?', botao: 'Atualizar no financeiro', cancelar: 'Manter como está',
+        texto: 'A área do caso mudou de "' + (velha || 'Sem área') + '" para "' + (nova || 'Sem área') + '". Este caso tem ' + partes.join(' e ') + '. ' +
+          'Aplicar a nova área a elas? Contas já quitadas ou canceladas continuam com a área antiga, porque são histórico.' })
+        .then(function (ok) {
+          if (!ok) return;
+          var r = F.alterarAreaPorOrigem(K.origem(contrato), nova, 'área do caso ' + contrato.numero + ' alterada');
+          if (!r.ok) { NJ.toast(r.erro || 'Não foi possível atualizar o financeiro.', 'error'); return; }
+          recarregar(); K.registrar(contrato, 'Área jurídica aplicada no financeiro: ' + r.contas + ' conta(s) em aberto e ' + r.recorrencias + ' recorrência(s).');
+          gravar(contrato); desenharTudo();
+          NJ.toast('Área atualizada em ' + r.contas + ' conta(s) e ' + r.recorrencias + ' recorrência(s).', 'success');
+        });
     }
     function cancelarEdicao() {
       var sair = function () {
@@ -1673,7 +1133,7 @@
 
     /* ---------------- Início ---------------- */
     function desenharTudo() {
-      desenharTopo(); desenharAbas(); desenharDados(); desenharContrato(); desenharHonorarios(); desenharFinanceiro(); desenharDespesas(); desenharEvolucoes(); desenharProcessos(); desenharHistorico();
+      desenharTopo(); desenharAbas(); desenharDados(); desenharContrato(); desenharFinanceiro(); desenharDespesas(); desenharEvolucoes(); desenharProcessos(); desenharHistorico();
       if (aba === 'arquivos' && !novo) painelArquivos.desenhar();
     }
     if (novo && aba !== 'dados') aba = 'dados';

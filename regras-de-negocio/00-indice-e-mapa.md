@@ -1,14 +1,14 @@
 # NextJuri — Índice e mapa das regras de negócio
 
-> **Situação:** RASCUNHO. Criado em 02/12/2026 a partir do protótipo navegável.
-> As regras vão sendo escritas e ajustadas conforme cada tela é desenhada e aprovada.
+> **Situação:** regras em vigor em 12/12/2026, escritas a partir do protótipo navegável.
+> Regras substituídas são **removidas** dos documentos (o histórico fica no Git).
 > Toda regra tem um código (ex.: `ACE-02`). No protótipo, o elemento que cumpre a regra
 > leva `data-regra="ACE-02"` e aparece destacado com o botão **Mostrar anotações**.
 
 ## Como ler um código
 
 `PREFIXO-NN` — o prefixo diz o módulo; o número é sequencial dentro do módulo e **nunca é reaproveitado**
-(se uma regra cair, o código fica marcado como "revogada").
+(se uma regra cair, o código some do documento e não volta a ser usado).
 
 ## Mapa de módulos
 
@@ -19,29 +19,31 @@
 | PAI | Painel | Geral | `index.html` | — | Em construção |
 | AGE | Agenda | Geral | `paginas/agenda.html` | — | Em construção |
 | CRM | CRM / Leads | Relacionamento | `paginas/crm.html` | — | Em construção |
-| CLI | Clientes | (sem grupo, por enquanto) | `paginas/clientes.html`, `paginas/cliente.html` | `clientes.md` | Rascunho — protótipo pronto |
-| CON | Casos e Processos (antes "Contratos") | (sem grupo, por enquanto) | `paginas/contratos.html` (lista de casos e de processos), `paginas/contrato.html` (caso) | `casos.md` | Rascunho — protótipo pronto |
-| PRO | Processos (dentro de Casos e Processos) | (sem grupo, por enquanto) | `paginas/processo.html`, visão Processos de `paginas/contratos.html` | `processos.md` | Rascunho — protótipo pronto |
+| CLI | Clientes | (sem grupo, por enquanto) | `paginas/clientes.html`, `paginas/cliente.html` | `clientes.md` | Protótipo pronto |
+| CON | Casos e Processos | (sem grupo, por enquanto) | `paginas/contratos.html` (lista de casos e de processos), `paginas/contrato.html` (caso), `paginas/prestacao-contas.html` | `casos.md` | Protótipo pronto |
+| PRO | Processos (dentro de Casos e Processos) | (sem grupo, por enquanto) | `paginas/processo.html`, visão Processos de `paginas/contratos.html` | `processos.md` | Protótipo pronto |
 | MOD | Modelos | Jurídico | `paginas/modelos.html` | — | Em construção |
-| FIN | Financeiro (contas a receber, a pagar e recorrências) | Financeiro | `paginas/contas-receber.html`, `paginas/contas-pagar.html`, `paginas/recorrencias.html` | `financeiro.md` | Rascunho — protótipo pronto (migrado do laboratório em 07/12/2026) |
+| FIN | Financeiro (contas a receber, a pagar, recorrências e valores de clientes) | Financeiro | `paginas/contas-receber.html`, `paginas/contas-pagar.html`, `paginas/recorrencias.html`, `paginas/valores-clientes.html` | `financeiro.md` | Protótipo pronto |
 | CFG | Configurações | Gestão | `paginas/configuracoes.html` | — | Em construção |
 
 ## Ordem do menu
 
-Desde 03/12/2026 o menu tem **Clientes** e **Casos e Processos**. Desde 07/12/2026, o grupo **Financeiro** tem **Contas a receber**,
-**Contas a pagar** e **Recorrências** (os três usam a permissão `financeiro`). Os demais módulos voltam ao menu conforme forem definidos.
-As páginas dos outros módulos foram removidas do protótipo.
+O menu tem **Clientes**, **Casos e Processos** e o grupo **Financeiro**: **Contas a receber**, **Contas a pagar**, **Recorrências** e
+**Valores de clientes** (todos com a permissão `financeiro`). Os demais módulos entram no menu conforme forem definidos.
 
 ## Integrações entre módulos
 
-- **Casos → Financeiro:** só pela porta `assets/js/financeiro-api.js` (CON-21, FIN-01 e FIN-08 a FIN-10). Nenhum módulo mexe nos
-  dados do financeiro (`nextjuri.financeiro`) diretamente. A aba do caso e as telas do Financeiro usam os mesmos componentes
-  (`financeiro-ui.js`): gaveta de detalhes, diálogos e regras.
-- **Arquivos:** componente comum `assets/js/arquivos.js`, usado por Clientes e Contratos (CLI-20, CLI-23).
+- **Casos e Processos → Financeiro:** o caso e o processo não guardam dinheiro; lançam e consultam só pela porta
+  `assets/js/financeiro-api.js` (CON-21, FIN-46). A aba Financeiro do caso e do processo e as telas do Financeiro usam os mesmos
+  componentes (`financeiro-ui.js`): formulários, painéis, gaveta de detalhes e regras.
+- **Clientes → Financeiro:** o devedor que é cliente acompanha o cadastro (FIN-44); inativar avisa pendências (CLI-07).
+- **Mesmo registro em várias abas/usuários:** versão por registro, junção de alterações e módulo único de eventos (GER-09).
+- **Arquivos:** componente comum `assets/js/arquivos.js`, usado por Clientes e Casos (CLI-20, CLI-23).
 - **Envolvidos e etiquetas:** componente comum `assets/js/campos.js`, usado por Caso e Processo (CON-37, CON-38, PRO-05).
 - **Processo → Caso:** o processo lê cliente e contrato do caso; não guarda cópia (PRO-03, PRO-04).
 
 ## Pendências para validar
 
 - [ ] Grupos e ordem do menu quando os outros módulos voltarem.
-- [ ] Matriz de permissões por perfil (ver `ACE-acesso-e-perfis.md`, regra ACE-04).
+- [ ] Permissões por função: definidas no fim, com os próximos módulos (ACE).
+- [ ] Notificações: definidas com os módulos de Agenda e Tarefas.
