@@ -58,7 +58,7 @@ JavaScript puros, com os dados guardados no navegador (`localStorage`). Serve pa
 | **Cliente** | Pessoa física ou jurídica atendida | Ana Paula Ribeiro Costa (PF) · Construtora Horizonte Ltda (PJ) |
 | **Caso** | Todo atendimento do escritório para um cliente, do pedido simples ao litígio. Existe mesmo sem contrato | "Reclamação trabalhista: horas extras" |
 | **Contrato** | O acordo com o cliente **dentro do caso**: documento assinado ou aceite confirmado sem documento. Um por caso. **Não é obrigatório** para cobrar | Contrato assinado em 05/06 · "Aceite por WhatsApp" |
-| **Processo** | A tramitação oficial dentro de um caso, judicial (nº CNJ) ou extrajudicial (INSS, cartório). Um caso pode ter vários | Processo 1002345-12.2026.5.02.0045 |
+| **Processo** | A ação judicial dentro de um caso (nº CNJ). Só judicial (PRO-08, 14/12/2026). Um caso pode ter vários | Processo 1002345-12.2026.5.02.0045 |
 | **Honorários** | Quatro lançamentos possíveis no caso: contratual, êxito, sucumbência e valor do cliente | Contratual R$ 6.000 em 6x; êxito 30% |
 | **Conta / título** | No financeiro, cada lançamento é uma **conta**; cada parcela é um **título** | Conta "Honorário contratual · Caso 0001" com 6 títulos |
 | **Valor do cliente** | Dinheiro que é do cliente e passa (ou não) pelo escritório; **não é receita** | Acordo de R$ 24.500 a repassar |
@@ -166,9 +166,9 @@ Ex.: "Autenticação de procuração, R$ 150, 05/12". Excluir pede motivo e canc
 | PRO-03 / 04 | Cliente e contrato vêm do caso (sem cópia) | Sem contrato → selo "Caso sem contrato", não bloqueia |
 | PRO-06 | Número CNJ de 20 dígitos (opcional); **número repetido só avisa** | "Este número já está em outro processo: … (caso 0005)" |
 | PRO-07 | Criar o caso junto; **cliente novo cadastrado na hora** | Processo novo + cliente que não existe → cria cliente, caso e processo |
-| PRO-08 | Judicial (vara, foro, instância, CNJ) ou extrajudicial (órgão, protocolo) | "INSS · Agência Campinas Centro" |
+| PRO-08 | Só processos judiciais (vara, foro, instância, CNJ); não há extrajudicial | "45ª Vara do Trabalho · Foro Trabalhista" |
 | **PRO-09** | Ativo, **Suspenso**, **Em recurso**, Arquivado, pelo botão **"Mudar situação"** | Em recurso → pergunta a instância (2º grau / Tribunais superiores) |
-| PRO-10 | Lista com filtros (situação, responsável, tipo) | Busca pelo nº com ou sem máscara |
+| PRO-10 | Lista com filtros (situação, responsável) | Busca pelo nº com ou sem máscara |
 
 ### 3.6 Financeiro (FIN)
 

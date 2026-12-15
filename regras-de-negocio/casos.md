@@ -14,7 +14,7 @@
 |---|---|---|
 | **Caso** | **Todo atendimento** do escritório para um cliente, do pedido simples ao litígio. **Sempre existe** e pode ser aberto **sem contrato**. Tem responsáveis, área, evoluções, arquivos, processos e o financeiro dele. | "Aposentadoria especial do José", "Assessoria mensal da Carioca", "Notificação ao ex-fornecedor" |
 | **Contrato** | O **acordo com o cliente dentro do caso**: documento assinado **ou** aceite confirmado sem documento (CON-33). Um contrato por caso. Não é exigido para lançar no financeiro. | "Contrato assinado em 30/11", "Aceite por WhatsApp em 02/12" |
-| **Processo** | A **tramitação oficial** dentro de um caso: **judicial** (nº CNJ, vara) ou **extrajudicial/administrativa** (INSS, cartório, protocolo). **1 caso → vários processos; 1 processo → 1 caso.** Regras em `processos.md` (PRO-xx). | "Requerimento no INSS", "Ação na Justiça Federal nº ..." |
+| **Processo** | A **ação judicial** dentro de um caso (nº CNJ, vara, foro). **Só judicial** (PRO-08): trabalho extrajudicial é acompanhado no próprio caso. **1 caso → vários processos; 1 processo → 1 caso.** Regras em `processos.md` (PRO-xx). | "Requerimento no INSS", "Ação na Justiça Federal nº ..." |
 | **Tarefa** *(módulo futuro)* | Algo a fazer, com responsável e data; sempre de um caso (e, se for o caso, de um processo dele). Prazo processual = tarefa com data fatal. | "Pedir o PPP à empresa", "Réplica até 20/03" |
 
 - Menu: um item **"Casos e Processos"**; dentro, o seletor **Casos | Processos**.
@@ -45,7 +45,7 @@ financeiro pelo caso e não recebe evoluções. As contas que ele já tem contin
 - **Obrigatórios:** **Cliente**, **Título** (até 200 caracteres, ex.: "Aposentadoria especial") e **Responsáveis** (um ou mais, CON-40).
 - **Opcionais:** Área jurídica (CON-44), Prioridade (CON-41, padrão Normal), Descrição (até 4.000), Outros envolvidos (CON-37),
   Etiquetas (CON-38) e Observações (até 4.000).
-- O **tipo** (judicial/extrajudicial) é de cada **processo** (PRO-08). A data do contrato é a do contrato registrado.
+- Processos são **só judiciais** (PRO-08). A data do contrato é a do contrato registrado.
 - Contrato, financeiro e processos vêm depois, cada um na sua aba.
 - Mensagens: "Escolha o cliente.", "Dê um título ao caso. Ex.: Aposentadoria especial.", "O título pode ter até 200 caracteres.", "Escolha pelo menos um responsável.".
 
@@ -285,7 +285,7 @@ e ações no financeiro, despesas, área aplicada no financeiro e cancelamento.
 
 ### CON-02 — Pesquisa e filtros
 - Pesquisa por **cliente**, **título**, **área**, **etiqueta** ou **nº** ("12" acha o caso 0012). Sem acento, enquanto digita.
-- Filtros: **Situação** e **Responsável** (na lista de processos, também **Tipo**). "Limpar" só aparece com filtro ativo.
+- Filtros: **Situação** e **Responsável** (na lista de processos, os mesmos). "Limpar" só aparece com filtro ativo.
   Filtros lembrados ao voltar.
 - Ordem: do caso mais novo para o mais antigo (pelo nº). 10 por página.
 

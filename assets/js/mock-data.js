@@ -176,7 +176,7 @@
   var K = [];
   /* 0005 — parcelado já lançado, com parcela parcialmente recebida e uma vencida; com êxito */
   var c5 = k({ id: 5, numero: '0005', clienteId: 2, clienteNome: 'Mariana Duarte Lopes', responsavel: RAFAEL,
-    titulo: 'Reclamação trabalhista por horas extras e verbas rescisórias', area: 'Trabalhista', tipo: 'Judicial',
+    titulo: 'Reclamação trabalhista por horas extras e verbas rescisórias', area: 'Trabalhista',
     dataContrato: '2026-04-02', valorFixo: 6000, exito: 30,
     plano: { modo: 'parcelado', total: 6000, qtd: 6, primeiroVencimento: '2026-05-10', parcelas: parcelado(6000, 6, '2026-05-10') },
     assinado: { arquivoId: 'ass-0005', em: '2026-04-03T11:20:00', por: RAFAEL },
@@ -198,7 +198,7 @@
 
   /* 0006 — recorrente/mensalista, 12 mensalidades lançadas */
   var c6 = k({ id: 6, numero: '0006', clienteId: 3, clienteNome: 'Transportes Vale Verde Ltda.', responsavel: CAMILA,
-    titulo: 'Assessoria jurídica empresarial contínua (contratos e trabalhista preventivo)', area: 'Empresarial', tipo: 'Recorrente/mensalista',
+    titulo: 'Assessoria jurídica empresarial contínua (contratos e trabalhista preventivo)', area: 'Empresarial',
     dataContrato: '2026-01-25',
     plano: { modo: 'recorrente', valor: 2500, periodicidade: 'mensal', dia: 5, inicio: '2026-02-05', fim: '' },
     assinado: { arquivoId: 'ass-0006', em: '2026-01-28T14:00:00', por: CAMILA },
@@ -219,7 +219,7 @@
 
   /* 0007 — aguardando assinatura (plano completo, falta o contrato assinado) */
   K.push(k({ id: 7, numero: '0007', clienteId: 4, clienteNome: 'José Roberto Nogueira', responsavel: CAMILA,
-    titulo: 'Aposentadoria especial por exposição a ruído', area: 'Previdenciário', tipo: 'Judicial',
+    titulo: 'Aposentadoria especial por exposição a ruído', area: 'Previdenciário',
     dataContrato: '2026-11-30', valorFixo: 3000, exito: 30,
     plano: { modo: 'parcelado', total: 3000, qtd: 3, primeiroVencimento: '2027-01-15', parcelas: parcelado(3000, 3, '2027-01-15') },
     situacao: 'aguardando_assinatura', criadoEm: '2026-11-30T16:45:00',
@@ -227,7 +227,7 @@
 
   /* 0008 — assinado, aguardando início, lançado, SEM êxito */
   var c8 = k({ id: 8, numero: '0008', clienteId: 8, clienteNome: 'Carla Regina Menezes', responsavel: RAFAEL,
-    titulo: 'Divórcio consensual em cartório com partilha de bens', area: 'Família', tipo: 'Extrajudicial',
+    titulo: 'Divórcio consensual em cartório com partilha de bens', area: 'Família',
     dataContrato: '2026-11-18', valorFixo: 4500,
     plano: { modo: 'parcelado', total: 4500, qtd: 3, primeiroVencimento: '2026-12-20', parcelas: parcelado(4500, 3, '2026-12-20') },
     assinado: { arquivoId: 'ass-0008', em: '2026-11-20T10:15:00', por: RAFAEL },
@@ -243,7 +243,7 @@
 
   /* 0009 — parcelado em 12x, em dia até novembro, dezembro vencida */
   var c9 = k({ id: 9, numero: '0009', clienteId: 9, clienteNome: 'Construtora Horizonte Sul S/A', responsavel: CAMILA,
-    titulo: 'Ação anulatória de débito fiscal (ICMS)', area: 'Tributário', tipo: 'Judicial',
+    titulo: 'Ação anulatória de débito fiscal (ICMS)', area: 'Tributário',
     dataContrato: '2026-05-28', valorFixo: 18000, exito: 15,
     plano: { modo: 'parcelado', total: 18000, qtd: 12, primeiroVencimento: '2026-07-01', parcelas: parcelado(18000, 12, '2026-07-01') },
     assinado: { arquivoId: 'ass-0009', em: '2026-06-01T15:30:00', por: CAMILA },
@@ -261,7 +261,7 @@
 
   /* 0010 — assinado, mas plano incompleto (falta o 1º vencimento) */
   var c10 = k({ id: 10, numero: '0010', clienteId: 10, clienteNome: 'João Pedro de Almeida', responsavel: RAFAEL,
-    titulo: 'Indenização por danos morais (negativação indevida)', area: 'Cível', tipo: 'Judicial',
+    titulo: 'Indenização por danos morais (negativação indevida)', area: 'Cível',
     dataContrato: '2026-11-26', valorFixo: 2000, exito: 20,
     plano: { modo: 'parcelado', total: 2000, qtd: 2, primeiroVencimento: '', parcelas: [] },
     assinado: { arquivoId: 'ass-0010', em: '2026-11-28T17:05:00', por: RAFAEL },
@@ -275,7 +275,7 @@
 
   /* 0011 — cancelado: mensalidades abertas canceladas; a parcialmente recebida ficou */
   var c11 = k({ id: 11, numero: '0011', clienteId: 11, clienteNome: 'Clínica Odontológica Sorriso Pleno Ltda', responsavel: CAMILA,
-    titulo: 'Assessoria jurídica para clínica (consumidor e contratos com convênios)', area: 'Empresarial', tipo: 'Recorrente/mensalista',
+    titulo: 'Assessoria jurídica para clínica (consumidor e contratos com convênios)', area: 'Empresarial',
     dataContrato: '2026-07-30',
     plano: { modo: 'recorrente', valor: 1200, periodicidade: 'mensal', dia: 10, inicio: '2026-08-10', fim: '' },
     assinado: { arquivoId: 'ass-0011', em: '2026-08-01T10:00:00', por: CAMILA },
@@ -296,7 +296,7 @@
 
   /* 0012 — concluído e quitado, sem êxito */
   var c12 = k({ id: 12, numero: '0012', clienteId: 6, clienteNome: 'Ana Beatriz Cavalcanti', responsavel: RAFAEL,
-    titulo: 'Consulta e parecer sobre guarda compartilhada', area: 'Família', tipo: 'Consultivo',
+    titulo: 'Consulta e parecer sobre guarda compartilhada', area: 'Família',
     dataContrato: '2026-09-01', valorFixo: 1500,
     plano: { modo: 'parcelado', total: 1500, qtd: 1, primeiroVencimento: '2026-09-15', parcelas: parcelado(1500, 1, '2026-09-15') },
     assinado: { arquivoId: 'ass-0012', em: '2026-09-02T09:30:00', por: RAFAEL },
@@ -348,7 +348,7 @@
 
   /* 0013 — sentença favorável: os 4 lançamentos enviados ao financeiro (exemplo do calendário da conclusão) */
   var c13 = k({ id: 13, numero: '0013', clienteId: 13, clienteNome: 'Marcos Vinícius Teixeira', responsavel: RAFAEL,
-    titulo: 'Reclamação trabalhista: adicional de insalubridade e horas extras', area: 'Trabalhista', tipo: 'Judicial',
+    titulo: 'Reclamação trabalhista: adicional de insalubridade e horas extras', area: 'Trabalhista',
     dataContrato: '2025-08-12', valorFixo: 2000, exito: 30,
     assinado: { arquivoId: 'ass-0013', em: '2025-08-13T10:00:00', por: RAFAEL },
     situacao: 'em_andamento', iniciadoEm: '2025-08-15T09:00:00', criadoEm: '2025-08-12T15:00:00',
@@ -381,7 +381,7 @@
 
   /* 0014 — consulta que NÃO FECHOU (o cliente não contratou) — CON-34 */
   K.push(k({ id: 14, numero: '0014', clienteId: 12, clienteNome: 'Fernanda Oliveira de Souza', responsavel: RAFAEL,
-    titulo: 'Consulta sobre divórcio e guarda dos filhos', area: 'Família', tipo: 'Consultivo',
+    titulo: 'Consulta sobre divórcio e guarda dos filhos', area: 'Família',
     dataContrato: '2026-11-25', situacao: 'nao_fechado', motivoNaoFechado: 'Achou o valor alto; vai procurar a Defensoria.',
     criadoEm: '2026-11-25T15:00:00',
     evolucoes: [{ id: 'e1', texto: 'Reunião inicial: explicadas as opções (consensual em cartório ou judicial). Proposta enviada por e-mail.', autor: RAFAEL, em: '2026-11-25T16:10:00' }],
@@ -392,7 +392,7 @@
 
   /* 0015 — demanda pequena CONTRATADA SEM DOCUMENTO (aceite por WhatsApp) — CON-33 */
   K.push(k({ id: 15, numero: '0015', clienteId: 15, clienteNome: 'Tech Nova Soluções em Software Eireli', responsavel: CAMILA,
-    titulo: 'Notificação extrajudicial a ex-fornecedor por serviço não entregue', area: 'Empresarial', tipo: 'Extrajudicial',
+    titulo: 'Notificação extrajudicial a ex-fornecedor por serviço não entregue', area: 'Empresarial',
     dataContrato: '2026-12-02', valorFixo: 800,
     assinado: { semDocumento: true, forma: 'whatsapp', obs: 'Cliente aprovou a proposta de R$ 800,00 por WhatsApp em 02/12.', em: '2026-12-02T14:30:00', por: CAMILA },
     situacao: 'aguardando_inicio', criadoEm: '2026-12-02T11:00:00',
@@ -413,8 +413,8 @@
 
   /* ---------- Processos (PRO-xx): sempre dentro de um caso ---------- */
   function proc(o) {
-    var base = { tipo: 'judicial', clienteQualificacao: '', envolvidos: [], etiquetas: [], instancia: '1º grau', numeroProcesso: '', juizoNumero: '', vara: '', foro: '',
-      orgao: '', acao: '', link: '', objeto: '', valorCausa: null, valorCondenacao: null, distribuidoEm: '', observacoes: '', situacao: 'ativo', historico: [] };
+    var base = { clienteQualificacao: '', envolvidos: [], etiquetas: [], instancia: '1º grau', numeroProcesso: '', juizoNumero: '', vara: '', foro: '',
+      acao: '', link: '', objeto: '', valorCausa: null, valorCondenacao: null, distribuidoEm: '', observacoes: '', situacao: 'ativo', historico: [] };
     Object.keys(o).forEach(function (x) { base[x] = o[x]; });
     if (!base.historico.length) base.historico = [{ em: base.criadoEm, por: base.responsavel, texto: 'Processo cadastrado.' }];
     return base;
@@ -425,15 +425,9 @@
       numeroProcesso: '10023451220265020045', juizoNumero: '45ª', vara: 'Vara do Trabalho', foro: 'Fórum Trabalhista Ruy Barbosa (São Paulo)',
       acao: 'Reclamação trabalhista', link: 'https://pje.trt2.jus.br/consultaprocessual/', objeto: 'Horas extras habituais, reflexos e diferenças de verbas rescisórias.',
       valorCausa: 40000, distribuidoEm: '2026-04-15', criadoEm: '2026-04-15T17:40:00' }),
-    proc({ id: 2, casoId: 7, tipo: 'extrajudicial', titulo: 'Pedido de aposentadoria especial no INSS', clienteQualificacao: 'Requerente', responsavel: CAMILA,
-      orgao: 'INSS · Agência Campinas Centro', acao: 'Requerimento administrativo', objeto: 'Aposentadoria especial (25 anos de exposição a ruído).',
-      distribuidoEm: '2026-12-01', criadoEm: '2026-12-01T10:00:00', etiquetas: ['INSS'] }),
     proc({ id: 3, casoId: 7, titulo: 'Ação de aposentadoria especial (se o INSS negar)', clienteQualificacao: 'Autor', responsaveis: [CAMILA, 'Ivo Neto'], responsavel: CAMILA,
       envolvidos: [{ nome: 'INSS', qualificacao: 'Réu' }], vara: 'Vara Federal', foro: 'Justiça Federal · Subseção de Campinas', acao: 'Procedimento comum',
       observacoes: 'Ainda não distribuída: aguarda a resposta do pedido administrativo.', criadoEm: '2026-12-01T10:05:00' }),
-    proc({ id: 4, casoId: 8, tipo: 'extrajudicial', titulo: 'Escritura de divórcio consensual com partilha', clienteQualificacao: 'Requerente', responsavel: RAFAEL,
-      envolvidos: [{ nome: 'Paulo Henrique Menezes', qualificacao: 'Cônjuge' }], orgao: '2º Tabelionato de Notas de Curitiba', acao: 'Divórcio extrajudicial',
-      criadoEm: '2026-10-08T09:30:00' }),
     proc({ id: 5, casoId: 9, titulo: 'Ação anulatória de débito fiscal (ICMS)', clienteQualificacao: 'Autor', responsavel: CAMILA,
       envolvidos: [{ nome: 'Estado do Rio Grande do Sul', qualificacao: 'Réu' }],
       numeroProcesso: '50123456720268210001', juizoNumero: '3ª', vara: 'Vara da Fazenda Pública', foro: 'Foro Central de Porto Alegre', acao: 'Ação anulatória',

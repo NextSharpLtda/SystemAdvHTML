@@ -804,20 +804,19 @@
       var aviso = !K.temContrato(contrato) && podeAdd
         ? '<div class="nj-strip nj-strip--info" data-regra="PRO-04"><span class="material-icons">info</span><div>Este caso ainda não tem contrato. Você pode cadastrar processos normalmente: o aviso aparece também dentro de cada processo.</div></div>' : '';
       var topo = '<div class="nj-row" style="justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">' +
-        '<p class="nj-field-help" style="margin:0">Judiciais e extrajudiciais (INSS, cartório...). O cliente e o contrato vêm deste caso.</p>' +
+        '<p class="nj-field-help" style="margin:0">Processos judiciais deste caso. O cliente e o contrato vêm do caso.</p>' +
         (podeAdd ? '<a class="nj-btn nj-btn--primary" href="processo.html?novo=1&caso=' + contrato.id + '" data-regra="PRO-01"><span class="material-icons">add</span>Adicionar processo</a>' : '') + '</div>';
       if (!lista.length) {
         $('painel-processos').innerHTML = aviso + topo + '<div class="nj-empty" style="padding:24px"><span class="material-icons">gavel</span><p class="nj-empty-text">Nenhum processo neste caso. ' +
           'Consultas e assessorias costumam não ter processo; tudo bem.</p></div>';
         return;
       }
-      $('painel-processos').innerHTML = aviso + topo + '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Processo</th><th>Número / Órgão</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>' +
+      $('painel-processos').innerHTML = aviso + topo + '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Processo</th><th>Número / Juízo</th><th>Situação</th></tr></thead><tbody>' +
         lista.map(function (p) {
           return '<tr class="is-clickable" data-proc="' + p.id + '">' +
             '<td data-label="Processo"><div><div class="nj-cell-main">' + esc(p.titulo) + '</div>' + (p.acao ? '<div class="nj-cell-sub">' + esc(p.acao) + '</div>' : '') + '</div></td>' +
-            '<td data-label="Número / Órgão"><div><div>' + (P.rotuloNumero(p) ? esc(P.rotuloNumero(p)) : (p.tipo === 'judicial' ? '<span class="nj-muted">Ainda sem número</span>' : '')) + '</div>' +
+            '<td data-label="Número / Juízo"><div><div>' + (P.rotuloNumero(p) ? esc(P.rotuloNumero(p)) : '<span class="nj-muted">Ainda sem número</span>') + '</div>' +
               '<div class="nj-cell-sub">' + esc(P.juizoTexto(p)) + '</div></div></td>' +
-            '<td data-label="Tipo">' + esc(P.TIPOS[p.tipo]) + '</td>' +
             '<td data-label="Situação">' + P.chip(p.situacao) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }

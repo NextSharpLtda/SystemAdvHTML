@@ -28,7 +28,6 @@
   };
   var ORDEM_SITUACOES = ['aguardando_assinatura', 'aguardando_inicio', 'em_andamento', 'concluido', 'nao_fechado', 'cancelado'];
   var AREAS = ['Previdenciário', 'Trabalhista', 'Cível', 'Família', 'Tributário', 'Empresarial', 'Consumidor', 'Criminal', 'Imobiliário'];
-  var TIPOS = ['Judicial', 'Extrajudicial', 'Consultivo', 'Recorrente/mensalista'];
   var PERIODICIDADES = { mensal: { rotulo: 'Mensal', meses: 1 }, bimestral: { rotulo: 'Bimestral', meses: 2 }, trimestral: { rotulo: 'Trimestral', meses: 3 },
     semestral: { rotulo: 'Semestral', meses: 6 }, anual: { rotulo: 'Anual', meses: 12 } };
   /* CON-39 (11/12/2026): o caso não guarda plano de cobrança; o financeiro do caso fica no módulo financeiro (FIN-46).
@@ -228,7 +227,7 @@
   try { migrarDespesasParaFinanceiro(); } catch (e) { if (window.console) console.error(e); }
 
   window.NJContratos = {
-    SITUACOES: SITUACOES, ORDEM_SITUACOES: ORDEM_SITUACOES, AREAS: AREAS, TIPOS: TIPOS, PERIODICIDADES: PERIODICIDADES,
+    SITUACOES: SITUACOES, ORDEM_SITUACOES: ORDEM_SITUACOES, AREAS: AREAS, PERIODICIDADES: PERIODICIDADES,
     
     responsaveis: responsaveis, nomesResponsaveis: nomesResponsaveis, PRIORIDADES: PRIORIDADES, chipPrioridade: chipPrioridade, chip: chip, encerrado: encerrado, temContrato: temContrato, descreverContrato: descreverContrato,
     carregar: carregar, obter: obter, doCliente: doCliente, salvar: salvar, vazio: vazio, copia: copia,

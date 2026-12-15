@@ -116,9 +116,9 @@
   }
   function processo(k, o) {
     var p = P.vazio(k.id);
-    Object.assign(p, { titulo: o.titulo, tipo: o.tipo || 'judicial', clienteQualificacao: o.qual || 'Autor', numeroProcesso: o.numero || '', vara: o.vara || '',
-      foro: o.foro || '', juizoNumero: o.juizo || '', orgao: o.orgao || '', acao: o.acao || '', distribuidoEm: o.distribuido || '', valorCausa: o.valorCausa || null,
-      objeto: o.objeto || '', instancia: o.tipo === 'extrajudicial' ? '' : (o.instancia || '1º grau') });
+    Object.assign(p, { titulo: o.titulo, clienteQualificacao: o.qual || 'Autor', numeroProcesso: o.numero || '', vara: o.vara || '',
+      foro: o.foro || '', juizoNumero: o.juizo || '', acao: o.acao || '', distribuidoEm: o.distribuido || '', valorCausa: o.valorCausa || null,
+      objeto: o.objeto || '', instancia: o.instancia || '1º grau' });
     P.registrar(p, 'Processo cadastrado.');
     if (o.situacao && o.situacao !== 'ativo') { p.situacao = o.situacao; P.registrar(p, 'Situação: Ativo → ' + P.SITUACOES[o.situacao].rotulo + '.' + (o.motivo ? ' Motivo: ' + o.motivo + '.' : '')); }
     return P.salvar(p);
@@ -149,7 +149,6 @@
   k2 = honorario(k2, 'contratual', { forma: 'recorrente', valor: 450, inicio: meses(0, 1), dia: 5 });
   k2 = honorario(k2, 'exito', false); k2 = honorario(k2, 'sucumbencia', false); k2 = honorario(k2, 'cliente', false);
   processo(k2, { titulo: 'Concessão de aposentadoria por invalidez', numero: cnj(5004521), vara: 'Vara Federal Previdenciária', foro: 'Justiça Federal de Campinas', qual: 'Autor', acao: 'Procedimento comum', distribuido: meses(-7, 20), situacao: 'em_recurso', instancia: '2º grau', motivo: 'Apelação do autor' });
-  processo(k2, { titulo: 'Requerimento administrativo no INSS', tipo: 'extrajudicial', numero: 'NB 123.456.789-0', orgao: 'INSS · Agência Campinas Centro', situacao: 'arquivado', motivo: 'Benefício negado; seguiu na Justiça' });
 
   /* Caso 3 — cível com acordo, valor do cliente pelo escritório (entrada e repasse parcial) */
   var k3 = caso({ cliente: 'Carla', titulo: 'Indenização por danos materiais e morais (acidente de trânsito)', area: 'Cível', resp: [RESP[1]], contrato: 'assinado', assinadoEm: meses(-10, 8), andamento: true, criado: meses(-10, 5), valorAcao: 35000,
@@ -228,7 +227,6 @@
   var k14 = caso({ cliente: 'Padaria', titulo: 'Notificação extrajudicial a fornecedor de equipamentos', area: 'Consumidor', resp: [RESP[1]], contrato: 'aceite', assinadoEm: dias(-25), criado: dias(-28) });
   k14 = honorario(k14, 'contratual', { forma: 'avista', total: 900, venc: dias(-10) });
   k14 = honorario(k14, 'exito', false); k14 = honorario(k14, 'sucumbencia', false); k14 = honorario(k14, 'cliente', false);
-  processo(k14, { titulo: 'Notificação extrajudicial', tipo: 'extrajudicial', numero: 'Protocolo 2026/7781', orgao: '1º Cartório de Títulos e Documentos', objeto: 'Troca do forno industrial com defeito' });
 
 
   /* ---------- 2b) MAIS VALORES DE CLIENTES (FIN-43): vários meses e situações ---------- */

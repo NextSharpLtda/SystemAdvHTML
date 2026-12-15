@@ -105,7 +105,7 @@
       var linha = modo === 'edicao'
         ? '<p class="nj-page-subtitle">' + (novo ? 'Só o caso, o título e o responsável são obrigatórios. O número pode vir depois, quando o processo for distribuído.' : 'Altere os dados e salve para concluir.') + '</p>'
         : '<p class="nj-page-subtitle">' + (k ? 'Caso <a href="contrato.html?id=' + k.id + '">' + esc(k.numero) + '</a> · ' + esc(K.nomeCliente(k)) : '—') + '</p>' +
-          '<div class="nj-record-meta">' + P.chip(proc.situacao) + '<span class="nj-chip">' + esc(P.TIPOS[proc.tipo]) + '</span>' +
+          '<div class="nj-record-meta">' + P.chip(proc.situacao) +
           (P.rotuloNumero(proc) ? '<span class="nj-chip">' + esc(P.rotuloNumero(proc)) + '</span>' : '') +
           (semContrato && P.emAndamento(proc) ? '<span class="nj-chip nj-chip--warning" data-regra="PRO-04" data-tip="O processo pode seguir normalmente; registre o contrato no caso quando o cliente fechar.">Caso sem contrato</span>' : '') + '</div>';
       var acoes;
@@ -277,23 +277,21 @@
 
     /* ---------------- Aba Dados ---------------- */
     function desenharDados() {
-      var p = atual(), judicial = p.tipo === 'judicial', html;
+      var p = atual(), html;
       if (modo === 'leitura') {
         var k = P.caso(p);
         html = '<div class="nj-form-grid nj-form-grid--3">' +
           '<div class="nj-form-section">Caso e contrato</div><div class="nj-span-full">' + vinculoHtml(k) + '</div>' +
           '<div class="nj-form-section">Processo</div>' +
-          ro('Título', esc(p.titulo), 'nj-span-2') + ro('Tipo', esc(P.TIPOS[p.tipo])) +
+          ro('Título', esc(p.titulo), 'nj-span-full') +
           ro('Cliente', k ? esc(K.nomeCliente(k)) + (p.clienteQualificacao ? ' <span class="nj-chip">' + esc(p.clienteQualificacao) + '</span>' : '') : '') +
           ro('Responsáveis', esc(K.nomesResponsaveis(p))) + ro('Ação', esc(p.acao)) +
-          (judicial
-            ? ro('Número (CNJ)', esc(P.rotuloNumero(p))) + ro('Instância', esc(p.instancia)) + ro('Juízo', esc(P.juizoTexto(p))) +
-              ro('Link no tribunal', p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Abrir no tribunal <span class="material-icons" style="font-size:14px;vertical-align:-2px">open_in_new</span></a>' : '', 'nj-span-2')
-            : ro('Órgão ou local', esc(p.orgao), 'nj-span-2') + ro('Nº do protocolo', esc(p.numeroProcesso))) +
-          ro('Distribuído / protocolado em', NJ.fmt.data(p.distribuidoEm)) +
+          ro('Número (CNJ)', esc(P.rotuloNumero(p))) + ro('Instância', esc(p.instancia)) + ro('Juízo', esc(P.juizoTexto(p))) +
+          ro('Link no tribunal', p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Abrir no tribunal <span class="material-icons" style="font-size:14px;vertical-align:-2px">open_in_new</span></a>' : '', 'nj-span-2') +
+          ro('Distribuído em', NJ.fmt.data(p.distribuidoEm)) +
           ro('Objeto', p.objeto ? '<span style="white-space:pre-line">' + esc(p.objeto) + '</span>' : '', 'nj-span-full') +
-          ro('Valor da causa', dinheiro(p.valorCausa)) + (judicial ? ro('Valor da condenação', dinheiro(p.valorCondenacao)) : '') +
-          ro('Etiquetas', CP.etiquetasLeitura(p.etiquetas), judicial ? '' : 'nj-span-2') +
+          ro('Valor da causa', dinheiro(p.valorCausa)) + ro('Valor da condenação', dinheiro(p.valorCondenacao)) +
+          ro('Etiquetas', CP.etiquetasLeitura(p.etiquetas)) +
           '<div class="nj-form-section">Outros envolvidos</div><div class="nj-span-full" data-regra="PRO-05">' + (CP.envolvidosLeitura(p.envolvidos) || '<span class="nj-muted">Nenhum envolvido informado.</span>') + '</div>' +
           (p.observacoes ? '<div class="nj-form-section">Observações</div><div class="nj-span-full" style="white-space:pre-line;font-size:14px">' + esc(p.observacoes) + '</div>' : '') +
           '</div>';
@@ -307,28 +305,21 @@
           (kc ? '<div class="nj-span-full">' + contratoHtml(kc) + '</div>' : '') +
           campo('clienteQualificacao', 'O cliente, neste processo, é', select('clienteQualificacao', p.clienteQualificacao, P.QUALIFICACOES_CLIENTE, 'Selecione'), { opcional: true, regra: 'PRO-03' }) +
           '<div class="nj-form-section">Processo</div>' +
-          campo('tipo', 'Tipo', '<div class="nj-segmented" role="radiogroup" data-regra="PRO-08">' + Object.keys(P.TIPOS).map(function (t) {
-              return '<button type="button" class="nj-segment' + (p.tipo === t ? ' is-active' : '') + '" data-tipo="' + t + '" role="radio" aria-checked="' + (p.tipo === t) + '">' +
-                '<span class="material-icons">' + (t === 'judicial' ? 'gavel' : 'account_balance') + '</span>' + P.TIPOS[t] + '</button>';
-            }).join('') + '</div>', { ajuda: judicial ? 'Tramita na Justiça.' : 'INSS, cartório, Procon, órgão público...' }) +
-          campo('titulo', 'Título', texto('titulo', p.titulo, 'maxlength="200" placeholder="Ex.: Ação de aposentadoria especial"'), { span: 'nj-span-2' }) +
-          campo('acao', judicial ? 'Ação' : 'Procedimento', texto('acao', p.acao, 'maxlength="200" placeholder="' + (judicial ? 'Ex.: Procedimento comum, Reclamação trabalhista' : 'Ex.: Requerimento administrativo') + '"'), { span: 'nj-span-2', opcional: true }) +
+          campo('titulo', 'Título', texto('titulo', p.titulo, 'maxlength="200" placeholder="Ex.: Ação de aposentadoria especial"'), { span: 'nj-span-full', regra: 'PRO-08' }) +
+          campo('acao', 'Ação', texto('acao', p.acao, 'maxlength="200" placeholder="Ex.: Procedimento comum, Reclamação trabalhista"'), { span: 'nj-span-2', opcional: true }) +
           campo('responsaveis', 'Responsáveis', CP.multiEditor('p-responsaveis', p.responsaveis, K.responsaveis(), { placeholder: 'Escolha uma ou mais pessoas' , todos: true}), { span: 'nj-span-full', regra: 'CON-40',
             ajuda: 'Vêm do caso; dá para tirar ou incluir alguém só neste processo.' }) +
-          campo('distribuidoEm', judicial ? 'Distribuído em' : 'Protocolado em', '<input class="nj-input" type="date" id="p-distribuidoEm" data-p="distribuidoEm" value="' + esc(p.distribuidoEm || '') + '">', { opcional: true }) +
-          (judicial
-            ? campo('instancia', 'Instância', select('instancia', p.instancia, P.INSTANCIAS)) +
-              campo('numeroProcesso', 'Número (CNJ)', texto('numeroProcesso', P.mascaraCnj(p.numeroProcesso), 'inputmode="numeric" data-cnj placeholder="0000000-00.0000.0.00.0000"') + avisoNumeroHtml(p), { span: 'nj-span-2', opcional: true, regra: 'PRO-06',
-                ajuda: 'Pode ficar em branco até o processo ser distribuído.' }) +
-              campo('juizoNumero', 'Juízo (nº)', texto('juizoNumero', p.juizoNumero, 'maxlength="10" placeholder="Ex.: 45ª"'), { opcional: true }) +
-              campo('vara', 'Vara', texto('vara', p.vara, 'maxlength="120" placeholder="Ex.: Vara do Trabalho"'), { opcional: true }) +
-              campo('foro', 'Foro', texto('foro', p.foro, 'maxlength="160" placeholder="Ex.: Foro Central de São Paulo"'), { opcional: true }) +
-              campo('link', 'Link no tribunal', texto('link', p.link, 'maxlength="500" placeholder="https://"'), { span: 'nj-span-full', opcional: true })
-            : campo('orgao', 'Órgão ou local', texto('orgao', p.orgao, 'maxlength="160" placeholder="Ex.: INSS · Agência Campinas Centro"'), { span: 'nj-span-2', opcional: true }) +
-              campo('numeroProcesso', 'Nº do protocolo', texto('numeroProcesso', p.numeroProcesso, 'maxlength="60"') + avisoNumeroHtml(p), { opcional: true })) +
+          campo('distribuidoEm', 'Distribuído em', '<input class="nj-input" type="date" id="p-distribuidoEm" data-p="distribuidoEm" value="' + esc(p.distribuidoEm || '') + '">', { opcional: true }) +
+          campo('instancia', 'Instância', select('instancia', p.instancia, P.INSTANCIAS)) +
+          campo('numeroProcesso', 'Número (CNJ)', texto('numeroProcesso', P.mascaraCnj(p.numeroProcesso), 'inputmode="numeric" data-cnj placeholder="0000000-00.0000.0.00.0000"') + avisoNumeroHtml(p), { span: 'nj-span-2', opcional: true, regra: 'PRO-06',
+            ajuda: 'Pode ficar em branco até o processo ser distribuído.' }) +
+          campo('juizoNumero', 'Juízo (nº)', texto('juizoNumero', p.juizoNumero, 'maxlength="10" placeholder="Ex.: 45ª"'), { opcional: true }) +
+          campo('vara', 'Vara', texto('vara', p.vara, 'maxlength="120" placeholder="Ex.: Vara do Trabalho"'), { opcional: true }) +
+          campo('foro', 'Foro', texto('foro', p.foro, 'maxlength="160" placeholder="Ex.: Foro Central de São Paulo"'), { opcional: true }) +
+          campo('link', 'Link no tribunal', texto('link', p.link, 'maxlength="500" placeholder="https://"'), { span: 'nj-span-full', opcional: true }) +
           campo('objeto', 'Objeto', area('objeto', p.objeto, 'O que se pede neste processo'), { span: 'nj-span-full', opcional: true }) +
           campo('valorCausa', 'Valor da causa', moeda('valorCausa', p.valorCausa), { opcional: true }) +
-          (judicial ? campo('valorCondenacao', 'Valor da condenação', moeda('valorCondenacao', p.valorCondenacao), { opcional: true }) : '') +
+          campo('valorCondenacao', 'Valor da condenação', moeda('valorCondenacao', p.valorCondenacao), { opcional: true }) +
           '<div class="nj-form-section">Outros envolvidos</div>' +
           campo('envolvidos', 'Outros envolvidos', CP.envolvidosEditor(p.envolvidos, { regra: 'PRO-05' }), { span: 'nj-span-full', opcional: true,
             ajuda: 'Parte contrária, perito, testemunha... O cliente já vem do caso.' }) +
@@ -373,7 +364,6 @@
       if (e.target.closest('#trocar-cliente')) { casoJunto.clienteId = null; casoJunto.nomeNovo = ''; desenharDados(); $('p-cliente').focus(); return; }
       if (e.target.closest('#desistir-junto')) { casoJunto = null; desenharDados(); $('p-casoId').focus(); return; }
       if (e.target.closest('#trocar-caso')) { rascunho.casoId = null; desenharDados(); $('p-casoId').focus(); return; }
-      if ((t = e.target.closest('[data-tipo]'))) { rascunho.tipo = t.getAttribute('data-tipo'); desenharDados(); return; }
       if (e.target.closest('#ver-contrato')) {
         var ct = P.contratoDoCaso(P.caso(proc)); if (ct.arquivo) A.visualizar(ct.arquivo);
       }
@@ -385,7 +375,7 @@
 
     /* PRO-06 (08/12/2026): número já usado em outro processo → aviso âmbar, sem bloquear */
     function avisoNumeroHtml(p) {
-      var outros = P.mesmoNumero(p.numeroProcesso, p.tipo, novo ? null : proc.id);
+      var outros = P.mesmoNumero(p.numeroProcesso, novo ? null : proc.id);
       if (!outros.length) return '<div id="aviso-num-dup"></div>';
       return '<div id="aviso-num-dup"><div class="nj-strip nj-strip--warning" style="margin:6px 0 0;padding:8px 12px"><span class="material-icons">content_copy</span><div>' +
         'Este número já está em ' + (outros.length === 1 ? 'outro processo' : outros.length + ' processos') + ': ' + outros.map(function (o) {
@@ -440,7 +430,6 @@
 
     /* ---------------- Situações em andamento: Ativo, Suspenso e Em recurso (PRO-09, 09/12/2026) ---------------- */
     function mudarSituacao(nova) {
-      var judicial = proc.tipo === 'judicial';
       var txt = {
         suspenso: { titulo: 'Suspender o processo?', botao: 'Suspender', ph: 'Ex.: aguardando julgamento de outro processo; acordo em negociação',
           antes: 'O processo fica <b>parado por um tempo</b> (por ordem do juiz ou acordo entre as partes). Continua em andamento e pode ser editado; quando voltar a correr, use "Retomar andamento".' },
@@ -449,7 +438,7 @@
         ativo: { titulo: proc.situacao === 'suspenso' ? 'Retomar o andamento?' : 'Recurso julgado?', botao: proc.situacao === 'suspenso' ? 'Retomar' : 'Voltar a Ativo', ph: 'Ex.: suspensão encerrada; recurso julgado',
           antes: 'O processo volta para <b>Ativo</b>.' }
       }[nova];
-      var inst = nova === 'em_recurso' && judicial
+      var inst = nova === 'em_recurso'
         ? '<div class="nj-field" style="margin-top:16px"><label class="nj-label" for="dlg-inst">Instância do recurso</label><select class="nj-select" id="dlg-inst">' +
             P.INSTANCIAS.filter(function (x) { return x !== '1º grau'; }).map(function (x) { return '<option' + (x === proc.instancia ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' : '';
       var instEscolhida = inst ? (proc.instancia && proc.instancia !== '1º grau' ? proc.instancia : '2º grau') : '';
@@ -496,17 +485,15 @@
     }
 
     /* ---------------- Salvar ---------------- */
-    var ROTULOS = { casoId: 'Caso', titulo: 'Título', tipo: 'Tipo', responsaveis: 'Responsáveis', clienteQualificacao: 'Qualificação do cliente', acao: 'Ação',
-      instancia: 'Instância', numeroProcesso: 'Número', juizoNumero: 'Juízo', vara: 'Vara', foro: 'Foro', orgao: 'Órgão', link: 'Link',
+    var ROTULOS = { casoId: 'Caso', titulo: 'Título', responsaveis: 'Responsáveis', clienteQualificacao: 'Qualificação do cliente', acao: 'Ação',
+      instancia: 'Instância', numeroProcesso: 'Número', juizoNumero: 'Juízo', vara: 'Vara', foro: 'Foro', link: 'Link',
       objeto: 'Objeto', valorCausa: 'Valor da causa', valorCondenacao: 'Valor da condenação', distribuidoEm: 'Data de distribuição',
       envolvidos: 'Outros envolvidos', etiquetas: 'Etiquetas', observacoes: 'Observações' };
     function salvar() {
-      ['titulo', 'acao', 'juizoNumero', 'vara', 'foro', 'orgao', 'link', 'objeto', 'observacoes'].forEach(function (c) { rascunho[c] = String(rascunho[c] || '').trim(); });
+      ['titulo', 'acao', 'juizoNumero', 'vara', 'foro', 'link', 'objeto', 'observacoes'].forEach(function (c) { rascunho[c] = String(rascunho[c] || '').trim(); });
       var pend = $('p-etiquetas') && $('p-etiquetas').value.trim();
       if (pend && rascunho.etiquetas.length < 10 && !rascunho.etiquetas.some(function (t) { return t.toLowerCase() === pend.toLowerCase(); })) rascunho.etiquetas.push(pend.slice(0, 30));
-      /* PRO-08: campos que não se aplicam ao tipo vão vazios */
-      if (rascunho.tipo === 'extrajudicial') { rascunho.instancia = ''; rascunho.juizoNumero = ''; rascunho.vara = ''; rascunho.foro = ''; rascunho.link = ''; rascunho.valorCondenacao = null; }
-      else { rascunho.orgao = ''; if (!rascunho.instancia) rascunho.instancia = '1º grau'; }
+      if (!rascunho.instancia) rascunho.instancia = '1º grau';
       var r = Object.assign({}, rascunho, { casoId: casoJunto ? -1 : rascunho.casoId });
       erros = P.validar(r);
       if (casoJunto && !casoJunto.clienteId && !casoJunto.nomeNovo) {

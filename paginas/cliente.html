@@ -700,13 +700,12 @@
         .sort(function (a, b) { var ea = P.emAndamento(a) ? 0 : 1, eb = P.emAndamento(b) ? 0 : 1; return ea - eb || (a.criadoEm < b.criadoEm ? 1 : -1); });
       painel.innerHTML = '<div class="nj-files-bar"><span class="nj-field-help">' + lista.length + ' processo(s) nos casos deste cliente</span></div>' +
         (lista.length
-          ? '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Número</th><th>Título</th><th>Caso</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>' +
+          ? '<div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table"><thead><tr><th>Número</th><th>Título</th><th>Caso</th><th>Situação</th></tr></thead><tbody>' +
             lista.map(function (p) {
               var k = casos[p.casoId], num = P.rotuloNumero(p);
               return '<tr class="is-clickable" data-processo="' + p.id + '"><td data-label="Número"><span class="nj-cell-main">' + esc(num || 'Sem número') + '</span></td>' +
                 '<td data-label="Título"><div><div>' + esc(p.titulo) + '</div>' + (p.vara || p.foro ? '<div class="nj-cell-sub">' + esc([p.vara, p.foro].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></td>' +
                 '<td data-label="Caso"><a href="contrato.html?id=' + k.id + '" data-caso-link>Caso ' + esc(k.numero) + '</a><div class="nj-cell-sub">' + esc(k.titulo || '') + '</div></td>' +
-                '<td data-label="Tipo">' + (p.tipo === 'extrajudicial' ? 'Extrajudicial' : 'Judicial') + '</td>' +
                 '<td data-label="Situação">' + P.chip(p.situacao) + '</td></tr>';
             }).join('') + '</tbody></table></div>'
           : '<div class="nj-empty"><span class="material-icons">gavel</span><p class="nj-empty-text">Nenhum processo nos casos deste cliente. Os processos são cadastrados dentro de cada caso.</p></div>');

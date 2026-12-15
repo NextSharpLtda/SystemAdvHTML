@@ -3,7 +3,7 @@
   "versao": 1,
   "geradoEm": "2026-12-11",
   "nome": "Escritório em uso",
-  "descricao": "Os mesmos 18 clientes com 22 casos em várias situações, 10 processos (ativo, suspenso, em recurso e arquivados), honorários lançados e recebidos, mensalistas, despesas, contas a pagar do escritório, recorrências e valores de clientes em vários meses (previstos, atrasado, a repassar, repassados, parciais e pagos direto ao cliente). Responsáveis: João Marchioro, Ivo Neto e Carlos Eduardo.",
+  "descricao": "Os mesmos 18 clientes com 22 casos em várias situações, 8 processos (ativo, suspenso, em recurso e arquivados), honorários lançados e recebidos, mensalistas, despesas, contas a pagar do escritório, recorrências e valores de clientes em vários meses (previstos, atrasado, a repassar, repassados, parciais e pagos direto ao cliente). Responsáveis: João Marchioro, Ivo Neto e Carlos Eduardo.",
   "chaves": {
     "clientes": [
       {
@@ -1747,7 +1747,6 @@
         "id": 1,
         "casoId": 1,
         "titulo": "Reclamação trabalhista: horas extras e verbas rescisórias",
-        "tipo": "judicial",
         "clienteQualificacao": "Reclamante",
         "envolvidos": [],
         "etiquetas": [],
@@ -1756,7 +1755,6 @@
         "juizoNumero": "45ª",
         "vara": "Vara do Trabalho",
         "foro": "Fórum Trabalhista de São Paulo",
-        "orgao": "",
         "acao": "Reclamação trabalhista",
         "link": "",
         "objeto": "",
@@ -1784,7 +1782,6 @@
         "id": 2,
         "casoId": 2,
         "titulo": "Concessão de aposentadoria por invalidez",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -1793,7 +1790,6 @@
         "juizoNumero": "",
         "vara": "Vara Federal Previdenciária",
         "foro": "Justiça Federal de Campinas",
-        "orgao": "",
         "acao": "Procedimento comum",
         "link": "",
         "objeto": "",
@@ -1822,51 +1818,9 @@
         "versaoEm": "2026-12-11T19:49:08.359Z"
       },
       {
-        "id": 3,
-        "casoId": 2,
-        "titulo": "Requerimento administrativo no INSS",
-        "tipo": "extrajudicial",
-        "clienteQualificacao": "Autor",
-        "envolvidos": [],
-        "etiquetas": [],
-        "instancia": "",
-        "numeroProcesso": "NB 123.456.789-0",
-        "juizoNumero": "",
-        "vara": "",
-        "foro": "",
-        "orgao": "INSS · Agência Campinas Centro",
-        "acao": "",
-        "link": "",
-        "objeto": "",
-        "valorCausa": null,
-        "valorCondenacao": null,
-        "distribuidoEm": "",
-        "observacoes": "",
-        "responsaveis": [
-          "Carlos Eduardo"
-        ],
-        "situacao": "arquivado",
-        "historico": [
-          {
-            "em": "2026-12-11T16:49:08",
-            "por": "João Marchioro",
-            "texto": "Processo cadastrado."
-          },
-          {
-            "em": "2026-12-11T16:49:08",
-            "por": "João Marchioro",
-            "texto": "Situação: Ativo → Arquivado. Motivo: Benefício negado; seguiu na Justiça."
-          }
-        ],
-        "criadoEm": "2026-12-11T16:49:08",
-        "versao": 1,
-        "versaoEm": "2026-12-11T19:49:08.359Z"
-      },
-      {
         "id": 4,
         "casoId": 3,
         "titulo": "Ação de indenização — acidente de trânsito",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -1875,7 +1829,6 @@
         "juizoNumero": "3ª",
         "vara": "Vara Cível",
         "foro": "Foro Central do Rio de Janeiro",
-        "orgao": "",
         "acao": "Indenização",
         "link": "",
         "objeto": "",
@@ -1902,7 +1855,6 @@
         "id": 5,
         "casoId": 4,
         "titulo": "Divórcio litigioso",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -1911,7 +1863,6 @@
         "juizoNumero": "2ª",
         "vara": "Vara de Família",
         "foro": "Foro Regional de Pinheiros",
-        "orgao": "",
         "acao": "Divórcio",
         "link": "",
         "objeto": "",
@@ -1943,7 +1894,6 @@
         "id": 6,
         "casoId": 5,
         "titulo": "Execução de título contra fornecedor",
-        "tipo": "judicial",
         "clienteQualificacao": "Exequente",
         "envolvidos": [],
         "etiquetas": [],
@@ -1952,7 +1902,6 @@
         "juizoNumero": "12ª",
         "vara": "Vara Cível",
         "foro": "Foro Central de São Paulo",
-        "orgao": "",
         "acao": "Execução de título extrajudicial",
         "link": "",
         "objeto": "",
@@ -1980,7 +1929,6 @@
         "id": 7,
         "casoId": 6,
         "titulo": "Ação declaratória de inexistência de débito",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -1989,7 +1937,6 @@
         "juizoNumero": "",
         "vara": "Juizado Especial Cível",
         "foro": "Foro de Curitiba",
-        "orgao": "",
         "acao": "Declaratória",
         "link": "",
         "objeto": "",
@@ -2016,7 +1963,6 @@
         "id": 8,
         "casoId": 9,
         "titulo": "Ação de usucapião",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -2025,7 +1971,6 @@
         "juizoNumero": "",
         "vara": "Vara de Registros Públicos",
         "foro": "Foro de Porto Alegre",
-        "orgao": "",
         "acao": "Usucapião",
         "link": "",
         "objeto": "",
@@ -2057,7 +2002,6 @@
         "id": 9,
         "casoId": 11,
         "titulo": "Revisão da vida toda",
-        "tipo": "judicial",
         "clienteQualificacao": "Autor",
         "envolvidos": [],
         "etiquetas": [],
@@ -2066,7 +2010,6 @@
         "juizoNumero": "",
         "vara": "Juizado Especial Federal",
         "foro": "Justiça Federal de Belo Horizonte",
-        "orgao": "",
         "acao": "Revisão de benefício",
         "link": "",
         "objeto": "",
@@ -2089,42 +2032,6 @@
         "criadoEm": "2026-12-11T16:49:08",
         "versao": 1,
         "versaoEm": "2026-12-11T19:49:08.408Z"
-      },
-      {
-        "id": 10,
-        "casoId": 14,
-        "titulo": "Notificação extrajudicial",
-        "tipo": "extrajudicial",
-        "clienteQualificacao": "Autor",
-        "envolvidos": [],
-        "etiquetas": [],
-        "instancia": "",
-        "numeroProcesso": "Protocolo 2026/7781",
-        "juizoNumero": "",
-        "vara": "",
-        "foro": "",
-        "orgao": "1º Cartório de Títulos e Documentos",
-        "acao": "",
-        "link": "",
-        "objeto": "Troca do forno industrial com defeito",
-        "valorCausa": null,
-        "valorCondenacao": null,
-        "distribuidoEm": "",
-        "observacoes": "",
-        "responsaveis": [
-          "Ivo Neto"
-        ],
-        "situacao": "ativo",
-        "historico": [
-          {
-            "em": "2026-12-11T16:49:08",
-            "por": "João Marchioro",
-            "texto": "Processo cadastrado."
-          }
-        ],
-        "criadoEm": "2026-12-11T16:49:08",
-        "versao": 1,
-        "versaoEm": "2026-12-11T19:49:08.420Z"
       }
     ],
     "financeiro": {
