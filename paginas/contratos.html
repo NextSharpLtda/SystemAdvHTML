@@ -60,10 +60,6 @@
         <label class="nj-label" for="f-responsavel">Responsável</label>
         <select class="nj-select" id="f-responsavel" style="min-width:190px"></select>
       </div>
-      <div class="nj-field" id="campo-tipo">
-        <label class="nj-label" for="f-tipo">Tipo</label>
-        <select class="nj-select" id="f-tipo" style="min-width:170px"></select>
-      </div>
       <button class="nj-btn nj-btn--text nj-hidden" id="f-limpar" type="button" style="align-self:flex-end;height:40px"><span class="material-icons">filter_alt_off</span>Limpar</button>
     </div>
 
@@ -140,15 +136,13 @@
       $('f-busca').placeholder = proc ? 'Título, número, cliente ou nº do caso' : 'Cliente, título ou nº do caso';
       if (proc) opcoes($('f-situacao'), 'Todas', Object.keys(P.SITUACOES).map(function (s) { return [s, P.SITUACOES[s].rotulo]; }));
       else opcoes($('f-situacao'), 'Todas', K.ORDEM_SITUACOES.map(function (s) { return [s, K.SITUACOES[s].rotulo]; }));
-      opcoes($('f-tipo'), 'Todos', Object.keys(P.TIPOS).map(function (t) { return [t, P.TIPOS[t]]; }));
-      $('campo-tipo').classList.toggle('nj-hidden', !proc);
       $('thead').innerHTML = proc
-        ? '<tr><th>Processo</th><th>Número / Órgão</th><th>Cliente / Caso</th><th data-regra="PRO-09">Situação</th><th class="nj-col-actions">Ações</th></tr>'
+        ? '<tr><th>Processo</th><th>Número / Juízo</th><th>Cliente / Caso</th><th data-regra="PRO-09">Situação</th><th class="nj-col-actions">Ações</th></tr>'
         : '<tr><th>Nº</th><th>Cliente</th><th>Título / Área</th><th data-regra="CON-14">Situação</th><th class="nj-col-actions">Ações</th></tr>';
       $('pag-por').textContent = (proc ? 'Processos' : 'Casos') + ' por página: 10';
       $('sem-resultado-texto').textContent = proc ? 'Nenhum processo encontrado para essa busca' : 'Nenhum caso encontrado para essa busca';
       var f = filtros();
-      $('f-busca').value = f.q || ''; $('f-situacao').value = f.situacao || ''; $('f-responsavel').value = f.responsavel || ''; $('f-tipo').value = f.tipo || '';
+      $('f-busca').value = f.q || ''; $('f-situacao').value = f.situacao || ''; $('f-responsavel').value = f.responsavel || '';
       var u = new URLSearchParams(location.search); if (proc) u.set('ver', 'processos'); else u.delete('ver');
       history.replaceState(null, '', u.toString() ? '?' + u.toString() : location.pathname);
     }
@@ -185,7 +179,7 @@
     function combinaProc(p, q) {
       var n = C.normalizar(q); if (!n) return true;
       var k = P.caso(p);
-      var textos = [p.titulo, p.acao, p.orgao, p.vara, p.foro, k ? K.nomeCliente(k) : ''].concat(p.etiquetas || []);
+      var textos = [p.titulo, p.acao, p.vara, p.foro, k ? K.nomeCliente(k) : ''].concat(p.etiquetas || []);
       if (textos.some(function (t) { return C.normalizar(t).indexOf(n) >= 0; })) return true;
       var d = P.soDigitos(q);
       if (d.length >= 4 && P.soDigitos(p.numeroProcesso).indexOf(d) >= 0) return true;
@@ -197,8 +191,8 @@
       var todos = proc ? processos() : casos();
       $('resumo').textContent = resumo(todos);
       var f = filtros();
-      f.q = $('f-busca').value; f.situacao = $('f-situacao').value; f.responsavel = $('f-responsavel').value; f.tipo = proc ? $('f-tipo').value : '';
-      var temFiltro = !!(f.q.trim() || f.situacao || f.responsavel || f.tipo);
+      f.q = $('f-busca').value; f.situacao = $('f-situacao').value; f.responsavel = $('f-responsavel').value;
+      var temFiltro = !!(f.q.trim() || f.situacao || f.responsavel);
       $('f-busca-x').classList.toggle('nj-hidden', !f.q);
       $('f-limpar').classList.toggle('nj-hidden', !temFiltro);
       $('lista-vazia').classList.toggle('nj-hidden', todos.length > 0);
@@ -214,7 +208,7 @@
       }
 
       var filtrados = proc
-        ? todos.filter(function (p) { return combinaProc(p, f.q) && (!f.situacao || p.situacao === f.situacao) && (!f.responsavel || p.responsaveis.indexOf(f.responsavel) >= 0) && (!f.tipo || p.tipo === f.tipo); })
+        ? todos.filter(function (p) { return combinaProc(p, f.q) && (!f.situacao || p.situacao === f.situacao) && (!f.responsavel || p.responsaveis.indexOf(f.responsavel) >= 0); })
             .sort(function (a, b) { return a.criadoEm < b.criadoEm ? 1 : -1; })
         : todos.filter(function (k) { return combinaCaso(k, f.q) && (!f.situacao || k.situacao === f.situacao) && (!f.responsavel || k.responsaveis.indexOf(f.responsavel) >= 0); })
             .sort(function (a, b) { return Number(b.numero) - Number(a.numero); });       /* mais recentes primeiro */
@@ -244,8 +238,8 @@
     function linhaProc(p) {
       var k = P.caso(p), num = P.rotuloNumero(p);
       return '<tr class="is-clickable" data-proc="' + p.id + '">' +
-        '<td data-label="Processo"><div><div class="nj-cell-main">' + esc(p.titulo) + '</div><div class="nj-cell-sub">' + esc(P.TIPOS[p.tipo]) + (p.acao ? ' · ' + esc(p.acao) : '') + '</div></div></td>' +
-        '<td data-label="Número / Órgão"><div><div>' + (num ? esc(num) : '<span class="nj-muted">' + (p.tipo === 'judicial' ? 'Ainda sem número' : '—') + '</span>') + '</div>' +
+        '<td data-label="Processo"><div><div class="nj-cell-main">' + esc(p.titulo) + '</div><div class="nj-cell-sub">' + esc(p.acao || '') + '</div></div></td>' +
+        '<td data-label="Número / Juízo"><div><div>' + (num ? esc(num) : '<span class="nj-muted">' + 'Ainda sem número' + '</span>') + '</div>' +
           '<div class="nj-cell-sub">' + esc(P.juizoTexto(p)) + '</div></div></td>' +
         '<td data-label="Cliente / Caso"><div><div>' + esc(k ? K.nomeCliente(k) : '—') + '</div><div class="nj-cell-sub">' + (k ? 'Caso ' + esc(k.numero) : '') + '</div></div></td>' +
         '<td data-label="Situação"><div class="nj-row" style="gap:4px">' + P.chip(p.situacao) +
@@ -281,9 +275,9 @@
       ver = b.getAttribute('data-ver'); prepararVisao(); desenhar();
     });
     $('f-busca').addEventListener('input', function () { filtros().pagina = 1; desenhar(); });
-    ['f-situacao', 'f-responsavel', 'f-tipo'].forEach(function (id) { $(id).addEventListener('change', function () { filtros().pagina = 1; desenhar(); }); });
+    ['f-situacao', 'f-responsavel'].forEach(function (id) { $(id).addEventListener('change', function () { filtros().pagina = 1; desenhar(); }); });
     $('f-busca-x').addEventListener('click', function () { $('f-busca').value = ''; filtros().pagina = 1; desenhar(); $('f-busca').focus(); });
-    function limpar() { ['f-busca', 'f-situacao', 'f-responsavel', 'f-tipo'].forEach(function (id) { $(id).value = ''; }); filtros().pagina = 1; desenhar(); }
+    function limpar() { ['f-busca', 'f-situacao', 'f-responsavel'].forEach(function (id) { $(id).value = ''; }); filtros().pagina = 1; desenhar(); }
     $('f-limpar').addEventListener('click', limpar);
     $('sem-resultado-limpar').addEventListener('click', limpar);
     $('pag-primeira').addEventListener('click', function () { filtros().pagina = 1; desenhar(); });

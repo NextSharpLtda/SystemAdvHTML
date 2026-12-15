@@ -8,8 +8,8 @@
 ---
 
 ### PRO-01 — O processo sempre pertence a um caso
-- **1 caso → vários processos; 1 processo → 1 caso.** Ex.: o caso "Aposentadoria do José" tem o pedido no INSS e, se negar,
-  a ação na Justiça Federal.
+- **1 caso → vários processos; 1 processo → 1 caso.** Ex.: o caso "Aposentadoria do José" tem a ação na Justiça Federal
+  e, depois, o recurso ou o cumprimento de sentença.
 - Só **caso aberto** recebe processo novo (não cancelado, concluído ou não fechado).
 - Caminhos para cadastrar: **aba Processos do caso > "Adicionar processo"** (já vem ligado ao caso), **lista > Processos > "Novo processo"**
   (escolhe o caso), ou **⋮ de um caso na lista > "Adicionar processo"**.
@@ -40,10 +40,9 @@ só existe depois da distribuição.
 Iguais aos do caso (CON-37, CON-38), em listas próprias do processo. O cliente não entra aqui (vem do caso).
 
 ### PRO-06 — Número do processo
-- **Judicial:** padrão CNJ, **20 dígitos**, mostrado como `0000000-00.0000.0.00.0000` (a máscara entra enquanto digita).
+- Padrão CNJ, **20 dígitos**, mostrado como `0000000-00.0000.0.00.0000` (a máscara entra enquanto digita).
   Se preenchido, precisa ter os 20 dígitos. Gravado **só com dígitos**.
-- **Extrajudicial:** "Nº do protocolo", texto livre (até 60).
-- **Número repetido (08/12/2026):** se o número (CNJ, ou o protocolo no extrajudicial) já estiver em outro processo, aparece logo abaixo do campo um aviso âmbar com o(s) processo(s) e o caso/cliente de cada um. **Só avisa**: dá para salvar assim mesmo.
+- **Número repetido (08/12/2026):** se o número CNJ já estiver em outro processo, aparece logo abaixo do campo um aviso âmbar com o(s) processo(s) e o caso/cliente de cada um. **Só avisa**: dá para salvar assim mesmo.
 
 ### PRO-07 — Criar o caso junto
 - Em **"Novo processo"**, a lista de casos tem a opção **"Criar um caso novo junto com este processo"** — para quando o cliente
@@ -56,19 +55,15 @@ Iguais aos do caso (CON-37, CON-38), em listas próprias do processo. O cliente 
   cadastrado só com o nome (CLI-13), o caso é aberto e o processo é cadastrado nele. Nome igual a um cliente ativo → usa esse cliente; igual a um
   inativo → pede para reativá-lo; nome parecido → pergunta antes de cadastrar, para não duplicar.
 
-### PRO-08 — Tipo: judicial ou extrajudicial
-| Campo | Judicial | Extrajudicial |
-|---|---|---|
-| Ação / Procedimento | "Ação" (ex.: Procedimento comum) | "Procedimento" (ex.: Requerimento administrativo) |
-| Data | Distribuído em | Protocolado em |
-| Instância | 1º grau, 2º grau, Tribunais superiores | — |
-| Número | CNJ (PRO-06) | Nº do protocolo |
-| Juízo | Nº, Vara, Foro | — |
-| Órgão ou local | — | ex.: INSS · Agência Campinas Centro; 2º Tabelionato de Notas |
-| Link no tribunal | sim | — |
-| Valor da causa | sim | sim |
-| Valor da condenação | sim | — |
-Ao trocar o tipo, os campos que não se aplicam **vão vazios** ao salvar.
+### PRO-08 — Só processos judiciais (14/12/2026)
+- O sistema cadastra **apenas processos judiciais**. Não existe processo extrajudicial/administrativo (INSS, cartório, Procon...)
+  nem os campos "Órgão ou local" e "Nº do protocolo". Também não há campo **Tipo** nem filtro por tipo.
+- Campos do processo: Ação, Distribuído em, Instância (1º grau, 2º grau, Tribunais superiores), Número CNJ (PRO-06),
+  Juízo (nº, Vara, Foro), Link no tribunal, Objeto, Valor da causa e Valor da condenação.
+- Trabalho extrajudicial (notificação, requerimento no INSS, escritura em cartório) é acompanhado **no próprio caso**
+  (evoluções, arquivos e financeiro), sem cadastrar processo.
+- **Só no protótipo:** dados antigos salvos no navegador com processo extrajudicial viram judicial sem número; o órgão e o protocolo
+  vão para as **observações** do processo ("Órgão: … · Protocolo: …"), para não perder a informação.
 
 ### PRO-09 — Situação: Ativo, Suspenso, Em recurso ou Arquivado
 - Todo processo nasce **Ativo**. **"Mudar situação > Arquivar processo"** (motivo opcional) — sai dos ativos e não pode ser editado; nada é apagado.
@@ -82,8 +77,8 @@ Ao trocar o tipo, os campos que não se aplicam **vão vazios** ao salvar.
   quando o caso é concluído (CON-42). O resultado final (êxito, acordo...) continua sendo registrado na **conclusão do caso**.
 
 ### PRO-10 — Lista de processos
-- Em **Casos e Processos > Processos**: Processo (título, tipo, ação), Número/Órgão, Cliente/Caso, Situação (+ "Caso sem contrato").
-- Filtros: pesquisa, Situação, Responsável, **Tipo**. A pesquisa olha título, ação, órgão, vara, foro, cliente, etiquetas, nº do caso
+- Em **Casos e Processos > Processos**: Processo (título, ação), Número/Juízo, Cliente/Caso, Situação (+ "Caso sem contrato").
+- Filtros: pesquisa, Situação, Responsável. A pesquisa olha título, ação, vara, foro, cliente, etiquetas, nº do caso
   e o **número do processo com ou sem máscara** (a partir de 4 dígitos).
 - Mais recentes primeiro; 10 por página. Cada visão (Casos / Processos) guarda os próprios filtros.
 

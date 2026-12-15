@@ -12,7 +12,6 @@
   var K = window.NJContratos, C = window.NJClientes;
   function copia(o) { return JSON.parse(JSON.stringify(o)); }
 
-  var TIPOS = { judicial: 'Judicial', extrajudicial: 'Extrajudicial' };
   var INSTANCIAS = ['1º grau', '2º grau', 'Tribunais superiores'];
   /* PRO-09 (09/12/2026): Suspenso e Em recurso continuam "em andamento" (editáveis); só Arquivado sai do andamento */
   var SITUACOES = { ativo: { rotulo: 'Ativo', tom: '' }, suspenso: { rotulo: 'Suspenso', tom: 'warning' }, em_recurso: { rotulo: 'Em recurso', tom: 'info' }, arquivado: { rotulo: 'Arquivado', tom: '' } };
@@ -29,6 +28,13 @@
     if (!Array.isArray(p.historico)) p.historico = [];
     if (!Array.isArray(p.responsaveis)) p.responsaveis = p.responsavel ? [p.responsavel] : [];
     delete p.responsavel;
+    /* PRO-08 (14/12/2026): só processos judiciais. Registro antigo extrajudicial: órgão e protocolo vão para as observações */
+    if (p.tipo === 'extrajudicial') {
+      var antigo = [p.orgao ? 'Órgão: ' + p.orgao : '', p.numeroProcesso ? 'Protocolo: ' + p.numeroProcesso : ''].filter(Boolean).join(' · ');
+      if (antigo) p.observacoes = (p.observacoes ? p.observacoes + '\n' : '') + antigo;
+      p.numeroProcesso = ''; if (!p.instancia) p.instancia = '1º grau';
+    }
+    delete p.tipo; delete p.orgao;
     return p;
   }
   function carregar() {
@@ -59,9 +65,9 @@
   function vazio(casoId) {
     var caso = casoId ? K.obter(casoId) : null;
     return normalizar({
-      id: null, casoId: caso ? caso.id : null, titulo: '', tipo: 'judicial', clienteQualificacao: '',
+      id: null, casoId: caso ? caso.id : null, titulo: '', clienteQualificacao: '',
       envolvidos: [], etiquetas: [],
-      instancia: '1º grau', numeroProcesso: '', juizoNumero: '', vara: '', foro: '', orgao: '', acao: '', link: '',
+      instancia: '1º grau', numeroProcesso: '', juizoNumero: '', vara: '', foro: '', acao: '', link: '',
       objeto: '', valorCausa: null, valorCondenacao: null, distribuidoEm: '', observacoes: '',
       responsaveis: caso ? caso.responsaveis.slice() : (K.responsaveis().indexOf(K.usuario()) >= 0 ? [K.usuario()] : []),
       situacao: 'ativo', historico: []
@@ -91,14 +97,12 @@
     return out;
   }
   /* PRO-06 (08/12/2026): outros processos com o mesmo número — só para AVISAR, nunca bloqueia */
-  function mesmoNumero(numero, tipo, exceto) {
-    var chave = function (n, t) { return t === 'judicial' ? soDigitos(n) : String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); };
-    var alvo = chave(numero, tipo); if (!alvo) return [];
-    return carregar().filter(function (p) { return p.id !== exceto && p.tipo === tipo && chave(p.numeroProcesso, p.tipo) === alvo; });
+  function mesmoNumero(numero, exceto) {
+    var alvo = soDigitos(numero); if (!alvo) return [];
+    return carregar().filter(function (p) { return p.id !== exceto && soDigitos(p.numeroProcesso) === alvo; });
   }
-  function rotuloNumero(p) { return !p.numeroProcesso ? '' : p.tipo === 'judicial' ? mascaraCnj(p.numeroProcesso) : String(p.numeroProcesso); }
+  function rotuloNumero(p) { return p.numeroProcesso ? mascaraCnj(p.numeroProcesso) : ''; }
   function juizoTexto(p) {
-    if (p.tipo === 'extrajudicial') return p.orgao || '';
     return [p.juizoNumero && p.vara ? p.juizoNumero + ' ' + p.vara : (p.vara || p.juizoNumero), p.foro].filter(Boolean).join(' · ');
   }
 
@@ -109,7 +113,7 @@
     if (!String(p.titulo || '').trim()) e.titulo = 'Dê um título ao processo. Ex.: Ação de aposentadoria especial.';
     if (!p.responsaveis || !p.responsaveis.length) e.responsaveis = 'Escolha pelo menos um responsável.';
     var n = soDigitos(p.numeroProcesso);
-    if (p.tipo === 'judicial' && n && n.length !== 20) e.numeroProcesso = 'O número no padrão CNJ tem 20 dígitos. Deixe em branco se ainda não foi distribuído.';
+    if (n && n.length !== 20) e.numeroProcesso = 'O número no padrão CNJ tem 20 dígitos. Deixe em branco se ainda não foi distribuído.';
     if (p.link && !/^https?:\/\/\S+\.\S+/i.test(String(p.link).trim())) e.link = 'Cole o endereço completo, começando com https://';
     if (p.valorCausa != null && p.valorCausa < 0) e.valorCausa = 'Valor inválido.';
     if (p.valorCondenacao != null && p.valorCondenacao < 0) e.valorCondenacao = 'Valor inválido.';
@@ -118,7 +122,7 @@
   }
 
   window.NJProcessos = {
-    TIPOS: TIPOS, INSTANCIAS: INSTANCIAS, SITUACOES: SITUACOES, emAndamento: emAndamento, QUALIFICACOES_CLIENTE: QUALIFICACOES_CLIENTE, chip: chip,
+    INSTANCIAS: INSTANCIAS, SITUACOES: SITUACOES, emAndamento: emAndamento, QUALIFICACOES_CLIENTE: QUALIFICACOES_CLIENTE, chip: chip,
     carregar: carregar, obter: obter, doCaso: doCaso, salvar: salvar, vazio: vazio, registrar: registrar, copia: copia,
     caso: caso, cliente: cliente, nomeCliente: nomeCliente, contratoDoCaso: contratoDoCaso,
     soDigitos: soDigitos, mascaraCnj: mascaraCnj, mesmoNumero: mesmoNumero, rotuloNumero: rotuloNumero, juizoTexto: juizoTexto, validar: validar

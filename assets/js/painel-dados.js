@@ -39,8 +39,8 @@
     return o;
   }
   var CAMPOS_CONTRATO = ['clienteId', 'responsaveis', 'prioridade', 'titulo', 'area', 'descricao', 'envolvidos', 'etiquetas', 'observacoes'];
-  var CAMPOS_PROCESSO = ['casoId', 'tipo', 'titulo', 'responsaveis', 'clienteQualificacao', 'acao', 'distribuidoEm', 'instancia', 'numeroProcesso',
-    'juizoNumero', 'vara', 'foro', 'link', 'orgao', 'objeto', 'valorCausa', 'valorCondenacao', 'envolvidos', 'etiquetas', 'observacoes'];
+  var CAMPOS_PROCESSO = ['casoId', 'titulo', 'responsaveis', 'clienteQualificacao', 'acao', 'distribuidoEm', 'instancia', 'numeroProcesso',
+    'juizoNumero', 'vara', 'foro', 'link', 'objeto', 'valorCausa', 'valorCondenacao', 'envolvidos', 'etiquetas', 'observacoes'];
   function dtoProcesso(p) { var o = {}; CAMPOS_PROCESSO.forEach(function (c) { var v = p[c]; o[c] = Array.isArray(v) ? v : vazioParaNull(v); }); return o; }
   function dtoContrato(k, comCobranca) {
     var o = {};
@@ -362,39 +362,37 @@
     },
     processos: {
       titulo: 'Processos',
-      intro: 'Processo judicial ou extrajudicial (INSS, cartório...). Sempre dentro de um caso: o cliente e o contrato vêm do caso, o processo não guarda cópia (PRO-01, PRO-03, PRO-04). Regras em processos.md (PRO-xx).',
+      intro: 'Processo judicial (só judicial: não há processo extrajudicial — PRO-08). Sempre dentro de um caso: o cliente e o contrato vêm do caso, o processo não guarda cópia (PRO-01, PRO-03, PRO-04). Regras em processos.md (PRO-xx).',
       campos: [
         ['casoId', 'número', T.S, 'Caso aberto (não cancelado, concluído ou não fechado). Ou envie novoCaso no lugar (PRO-07).'],
         ['novoCaso', '{clienteId}', 'Só sem casoId', 'Cria o caso junto, com o mesmo título e responsável do processo. Uma chamada só (transação).'],
-        ['tipo', '"judicial" | "extrajudicial"', T.S, 'Padrão "judicial" (PRO-08).'],
         ['titulo', 'texto (até 200)', T.S, ''],
         ['responsaveis[]', 'lista (no banco: processo_responsavel)', T.S, 'Pelo menos 1. Padrão: os responsáveis do caso.'],
         ['clienteQualificacao', 'texto (lista)', T.N, 'Autor, Réu, Requerente, Requerido, Reclamante, Reclamado, Exequente, Executado, Interessado.'],
-        ['acao', 'texto (até 200)', T.N, 'Tipo de ação ou procedimento.'],
-        ['distribuidoEm', 'data aaaa-mm-dd', T.N, 'Distribuição (judicial) ou protocolo (extrajudicial).'],
-        ['numeroProcesso', 'texto', T.N, 'Judicial: só os 20 dígitos do padrão CNJ, sem máscara (PRO-06). Extrajudicial: nº do protocolo, livre.'],
-        ['instancia, juizoNumero, vara, foro, link', 'texto', T.N, 'Só judicial; no extrajudicial vão null. link começa com http(s)://.'],
-        ['orgao', 'texto', T.N, 'Só extrajudicial; no judicial vai null.'],
+        ['acao', 'texto (até 200)', T.N, 'Tipo de ação. Ex.: Procedimento comum, Reclamação trabalhista.'],
+        ['distribuidoEm', 'data aaaa-mm-dd', T.N, 'Data da distribuição.'],
+        ['numeroProcesso', 'texto', T.N, 'Só os 20 dígitos do padrão CNJ, sem máscara (PRO-06). Opcional até a distribuição.'],
+        ['instancia, juizoNumero, vara, foro, link', 'texto', T.N, 'link começa com http(s)://. Instância padrão "1º grau".'],
         ['objeto', 'texto longo (até 4.000)', T.N, ''],
-        ['valorCausa, valorCondenacao', 'decimal', T.N, 'Condenação só no judicial.'],
+        ['valorCausa, valorCondenacao', 'decimal', T.N, ''],
         ['envolvidos[], etiquetas[], observacoes', 'como no caso', T.N, 'O cliente NÃO entra em envolvidos: vem do caso.']
       ],
       geradosServidor: ['id', 'situacao ("ativo" ao criar)', 'criadoEm', 'historico', 'cliente e contrato (lidos do caso na consulta)'],
       operacoes: [
-        { op: 'Listar / pesquisar', metodo: 'GET', rota: '/api/processos?busca=&situacao=&responsavel=&tipo=&pagina=1', quando: 'Casos e Processos > Processos (PRO-10). A busca aceita o número com ou sem máscara.', enviado: null,
-          recebido: { total: 6, ativos: 6, itens: [{ id: 1, titulo: 'Reclamação trabalhista...', tipo: 'judicial', numeroProcesso: '10023451220265020045', juizo: '45ª Vara do Trabalho · Fórum Trabalhista...', situacao: 'ativo', caso: { id: 5, numero: '0005', temContrato: true }, cliente: { id: 2, nome: 'Mariana Duarte Lopes' } }] } },
+        { op: 'Listar / pesquisar', metodo: 'GET', rota: '/api/processos?busca=&situacao=&responsavel=&pagina=1', quando: 'Casos e Processos > Processos (PRO-10). A busca aceita o número com ou sem máscara.', enviado: null,
+          recebido: { total: 6, ativos: 6, itens: [{ id: 1, titulo: 'Reclamação trabalhista...', numeroProcesso: '10023451220265020045', juizo: '45ª Vara do Trabalho · Fórum Trabalhista...', situacao: 'ativo', caso: { id: 5, numero: '0005', temContrato: true }, cliente: { id: 2, nome: 'Mariana Duarte Lopes' } }] } },
         { op: 'Processos de um caso', metodo: 'GET', rota: '/api/casos/{id}/processos', quando: 'Aba Processos do caso.', enviado: null, recebido: '[mesma linha da lista]' },
         { op: 'Obter um processo', metodo: 'GET', rota: '/api/processos/{id}', quando: 'Página do processo. Vem junto o resumo do caso e do contrato (PRO-04).', enviado: null,
           recebido: { id: 1, titulo: '...', caso: { id: 5, numero: '0005', titulo: '...', cliente: { id: 2, nome: 'Mariana Duarte Lopes' } }, contrato: { tem: true, semDocumento: false, arquivoId: 'ass-0005', em: '2026-04-03T11:20:00' } } },
         { op: 'Criar processo', metodo: 'POST', rota: '/api/processos', quando: 'Aba Processos do caso > Adicionar processo, ou Novo processo.',
-          enviado: { casoId: 7, tipo: 'judicial', titulo: 'Ação de aposentadoria especial', responsaveis: ['João Marchioro', 'Ivo Neto'], clienteQualificacao: 'Autor', acao: 'Procedimento comum', distribuidoEm: null,
-            instancia: '1º grau', numeroProcesso: null, juizoNumero: null, vara: 'Vara Federal', foro: 'Justiça Federal · Campinas', link: null, orgao: null, objeto: null, valorCausa: null, valorCondenacao: null,
+          enviado: { casoId: 7, titulo: 'Ação de aposentadoria especial', responsaveis: ['João Marchioro', 'Ivo Neto'], clienteQualificacao: 'Autor', acao: 'Procedimento comum', distribuidoEm: null,
+            instancia: '1º grau', numeroProcesso: null, juizoNumero: null, vara: 'Vara Federal', foro: 'Justiça Federal · Campinas', link: null, objeto: null, valorCausa: null, valorCondenacao: null,
             envolvidos: [{ nome: 'INSS', qualificacao: 'Réu' }], etiquetas: [], observacoes: null },
           recebido: { id: 7, situacao: 'ativo', criadoEm: '2026-12-03T19:00:00' },
           naoEntra: ['clienteId (vem do caso)', 'contrato (é o do caso; o processo só mostra)', 'Caso sem contrato: aceita normalmente (PRO-04)'],
           erros: { status: 400, erros: { titulo: 'Dê um título ao processo.', numeroProcesso: 'O número no padrão CNJ tem 20 dígitos.' } } },
         { op: 'Criar processo com caso novo', metodo: 'POST', rota: '/api/processos', quando: 'Novo processo > "Criar um caso novo junto" (PRO-07).',
-          enviado: { casoId: null, novoCaso: { clienteId: 2 }, tipo: 'extrajudicial', titulo: 'Notificação ao condomínio', responsaveis: ['João Marchioro'], orgao: 'Condomínio Solar' },
+          enviado: { casoId: null, novoCaso: { clienteId: 2 }, titulo: 'Ação de cobrança de condomínio', responsaveis: ['João Marchioro'], acao: 'Procedimento comum', vara: 'Vara Cível', foro: 'Foro Central de São Paulo' },
           recebido: { id: 8, situacao: 'ativo', caso: { id: 16, numero: '0016', situacao: 'aguardando_assinatura' } } },
         { op: 'Editar processo', metodo: 'PUT', rota: '/api/processos/{id}', quando: 'Processo > Editar > Salvar. Arquivado não edita (409).', enviado: '(mesmos campos do criar)', recebido: { id: 1, situacao: 'ativo' } },
         { op: 'Arquivar / reativar', metodo: 'POST', rota: '/api/processos/{id}/arquivar | /reativar', quando: '⋮ do processo (PRO-09). Motivo opcional.', enviado: { motivo: 'Trânsito em julgado' }, recebido: { situacao: 'arquivado' } }

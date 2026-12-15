@@ -85,7 +85,7 @@ window.NJ_REGRAS = {
   'PRO-05': 'Outros envolvidos do processo: mesmo componente do caso, lista própria.',
   'PRO-06': 'Número judicial no padrão CNJ: 20 dígitos (opcional até a distribuição).',
   'PRO-07': 'Novo processo pode criar o caso junto (mesmo título e responsável); cliente não cadastrado é criado na hora só com o nome.',
-  'PRO-08': 'Judicial ou extrajudicial: os campos mudam conforme o tipo.',
+  'PRO-08': 'Só processos judiciais: não há processo extrajudicial (14/12/2026).',
   'PRO-09': 'Situação do processo: Ativo, Suspenso, Em recurso (em andamento) ou Arquivado (reversível).',
   'PRO-13': 'Financeiro do processo: só as contas ligadas a este processo, no mesmo painel do caso; nova conta com caso e processo fixos.',
   'PRO-10': 'Lista de processos: busca por título, número (com ou sem máscara), cliente, órgão ou nº do caso.',
