@@ -321,6 +321,7 @@
         ['envolvidos[]', '{nome, qualificacao}', T.N, 'Até 20. Os dois campos são obrigatórios em cada linha; linha vazia é descartada (CON-37). No banco: tabela própria.'],
         ['etiquetas[]', 'texto (até 30 cada)', T.N, 'Até 10, sem repetir (CON-38).'],
         ['observacoes', 'texto longo (até 4.000)', T.N, 'Anotações internas.'],
+        ['exitoCombinado', '{percentual, leadId, em, por}', 'Do servidor', 'Êxito fechado no CRM (CRM-09). Só informativo: aparece como card laranja no Financeiro do caso; não gera conta.'],
         ['versao', 'número', 'Do servidor', 'Versão do registro (GER-09). O PUT envia a versão lida (If-Match); se a do banco for outra, 409 com o registro atual.']
       ],
       geradosServidor: ['id', 'numero (sequencial de 4 dígitos, CON-05)', 'quantidade de processos (para a lista e o resumo)', 'situacao (começa "aguardando_assinatura" = Aguardando contrato)', 'contrato (documento ou aceite, rotas /contrato)', 'criadoEm', 'historico (CON-15)',

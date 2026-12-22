@@ -18,7 +18,7 @@
 | ACE | Acesso e perfis | — | todas | `ACE-acesso-e-perfis.md` | Rascunho |
 | PAI | Painel | Geral | `index.html` | — | Em construção |
 | AGE | Agenda | Geral | `paginas/agenda.html` | — | Em construção |
-| CRM | CRM / Leads | Relacionamento | `paginas/crm.html` | — | Em construção |
+| CRM | CRM / Leads | (sem grupo, por enquanto) | `paginas/crm-leads.html` (Pipeline, Follow-ups, Lixeira), `paginas/crm-resultados.html` | `crm.md` | Protótipo pronto (rascunho) |
 | CLI | Clientes | (sem grupo, por enquanto) | `paginas/clientes.html`, `paginas/cliente.html` | `clientes.md` | Protótipo pronto |
 | CON | Casos e Processos | (sem grupo, por enquanto) | `paginas/contratos.html` (lista de casos e de processos), `paginas/contrato.html` (caso), `paginas/prestacao-contas.html` | `casos.md` | Protótipo pronto |
 | PRO | Processos (dentro de Casos e Processos) | (sem grupo, por enquanto) | `paginas/processo.html`, visão Processos de `paginas/contratos.html` | `processos.md` | Protótipo pronto |
@@ -26,9 +26,13 @@
 | FIN | Financeiro (contas a receber, a pagar, recorrências e valores de clientes) | Financeiro | `paginas/contas-receber.html`, `paginas/contas-pagar.html`, `paginas/recorrencias.html`, `paginas/valores-clientes.html` | `financeiro.md` | Protótipo pronto |
 | CFG | Configurações | Gestão | `paginas/configuracoes.html` | — | Em construção |
 
+## Pendências para a migração
+
+O que ainda vai ser decidido durante a migração ao Blazor (Caso × contrato de honorários, permissões, notificações) e as adaptações conhecidas do CRM estão em `pendencias-migracao.md` (MIG-xx).
+
 ## Ordem do menu
 
-O menu tem **Clientes**, **Casos e Processos** e o grupo **Financeiro**: **Contas a receber**, **Contas a pagar**, **Recorrências** e
+O menu tem **CRM**, **Clientes**, **Casos e Processos** e o grupo **Financeiro**: **Contas a receber**, **Contas a pagar**, **Recorrências** e
 **Valores de clientes** (todos com a permissão `financeiro`). Os demais módulos entram no menu conforme forem definidos.
 
 ## Integrações entre módulos

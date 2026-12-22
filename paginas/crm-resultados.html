@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resultados do CRM · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/contratos.js"></script>
+  <script src="../assets/js/crm.js"></script>
+</head>
+<!-- Resultados do CRM (CRM-11). No sistema real: /dashboard/crm-results, aberto pelo "Ver detalhes" do card
+     "Resultados do CRM" no Dashboard. Permissão overview.dashboard.view_crm_results. Números = DTO agregado da API. -->
+<body data-page="crm">
+  <main class="nj-main">
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">Resultados do CRM</h1>
+        <p class="nj-page-subtitle" id="resumo" data-regra="CRM-11"></p>
+      </div>
+      <div class="nj-page-actions">
+        <button class="nj-btn nj-btn--secondary" type="button" id="btn-pipeline"><span class="material-icons">view_kanban</span>Abrir o Pipeline</button>
+      </div>
+    </div>
+
+    <div class="nj-filters" data-regra="CRM-11">
+      <div class="nj-field">
+        <label class="nj-label" for="f-comp">Competência</label>
+        <input class="nj-input" type="month" id="f-comp" style="min-width:170px">
+      </div>
+      <div class="nj-field">
+        <label class="nj-label" for="f-usuario">Usuário</label>
+        <select class="nj-select" id="f-usuario" style="min-width:190px"></select>
+      </div>
+      <div class="nj-field">
+        <label class="nj-label" for="f-etapa">Etapa</label>
+        <select class="nj-select" id="f-etapa" style="min-width:170px"></select>
+      </div>
+    </div>
+
+    <div class="nj-kpi-grid" id="kpis"></div>
+
+    <div class="nj-crm-res-grid">
+      <div class="nj-card">
+        <div class="nj-card-header"><div><div class="nj-card-title">Funil agora</div><div class="nj-card-subtitle">Leads ativos em cada etapa (fora os que estão em follow-up)</div></div></div>
+        <div id="funil"></div>
+      </div>
+      <div class="nj-card">
+        <div class="nj-card-header"><div><div class="nj-card-title">Origem dos novos leads</div><div class="nj-card-subtitle">Na competência</div></div></div>
+        <div id="origens"></div>
+      </div>
+      <div class="nj-card nj-crm-res-largo">
+        <div class="nj-card-header"><div><div class="nj-card-title">Por usuário</div><div class="nj-card-subtitle">Responsável pelo lead</div></div></div>
+        <div class="nj-table-wrap nj-table-wrap--flat"><table class="nj-table">
+          <thead><tr><th>Usuário</th><th class="nj-num">Novos</th><th class="nj-num">Convertidos</th><th class="nj-num">No funil agora</th><th class="nj-num">Valor fechado</th></tr></thead>
+          <tbody id="usuarios"></tbody>
+        </table></div>
+      </div>
+      <div class="nj-card nj-crm-res-largo">
+        <div class="nj-card-header"><div><div class="nj-card-title">Motivos de perda</div><div class="nj-card-subtitle">Na competência</div></div></div>
+        <div id="motivos"></div>
+      </div>
+    </div>
+
+    <p class="nj-field-help" style="margin-top:16px"><span class="material-icons" style="font-size:15px;vertical-align:-3px">info</span>
+      No sistema real, todos os números vêm prontos do resumo agregado da API, sem cálculo no navegador. Aqui no protótipo são calculados a partir dos dados de exemplo.</p>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var M = NJCrm, $ = function (id) { return document.getElementById(id); }, esc = NJ.esc, din = NJ.fmt.dinheiro;
+    var f = { competencia: M.hoje().slice(0, 7), usuario: '', etapa: '' };
+    $('f-comp').value = f.competencia;
+    $('f-usuario').innerHTML = '<option value="">Todos</option>' + M.equipe().map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('');
+    $('f-etapa').innerHTML = '<option value="">Todas</option>' + M.ETAPAS.map(function (e) { return '<option value="' + e.id + '">' + e.rotulo + '</option>'; }).join('');
+    function barras(lista, max) {
+      if (!lista.length) return '<div class="nj-empty" style="padding:20px"><p class="nj-empty-text">Sem dados na competência.</p></div>';
+      return lista.map(function (x) {
+        return '<div class="nj-crm-barra-linha"><div class="nj-crm-barra-rot"><span>' + esc(x[0]) + '</span><b>' + x[1] + '</b></div><div class="nj-crm-barra"><span style="width:' + (max ? Math.round(x[1] * 100 / max) : 0) + '%"></span></div></div>';
+      }).join('');
+    }
+    function desenhar() {
+      var r = M.resultados(f), mes = new Date(f.competencia + '-15').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      $('resumo').textContent = 'Competência ' + mes + (f.usuario ? ' · ' + f.usuario : '') + (f.etapa ? ' · ' + M.ROTULOS[f.etapa] : '');
+      var k = [
+        ['Novos leads', r.novos, 'entraram no funil', 'person_add'],
+        ['Convertidos', r.convertidos, 'viraram clientes', 'how_to_reg'],
+        ['Taxa de conversão', r.taxa + '%', 'convertidos ÷ (convertidos + perdidos)', 'percent'],
+        ['Valor fechado', din(r.valorFechado), r.followups + ' follow-up(s) pendente(s) agora', 'payments']
+      ];
+      $('kpis').innerHTML = k.map(function (x) {
+        return '<div class="nj-kpi"><div class="nj-kpi-top" style="display:flex;justify-content:space-between;align-items:center"><span class="nj-kpi-label">' + x[0] + '</span><span class="material-icons" style="color:var(--nj-text-secondary);font-size:20px">' + x[3] + '</span></div>' +
+          '<div class="nj-kpi-value">' + esc(String(x[1])) + '</div><div class="nj-kpi-caption">' + esc(x[2]) + '</div></div>';
+      }).join('');
+      var fun = r.porEtapa.map(function (x) { return [x.etapa.rotulo, x.total]; }), maxF = Math.max.apply(null, fun.map(function (x) { return x[1]; }).concat([0]));
+      $('funil').innerHTML = barras(fun, maxF);
+      var ori = Object.keys(r.origens).map(function (k) { return [k, r.origens[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+      $('origens').innerHTML = barras(ori, Math.max.apply(null, ori.map(function (x) { return x[1]; }).concat([0])));
+      var mot = Object.keys(r.motivos).map(function (k) { return [k, r.motivos[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+      $('motivos').innerHTML = barras(mot, Math.max.apply(null, mot.map(function (x) { return x[1]; }).concat([0])));
+      $('usuarios').innerHTML = r.porUsuario.filter(function (u) { return !f.usuario || u.usuario === f.usuario; }).map(function (u) {
+        return '<tr><td data-label="Usuário"><span class="nj-crm-avatar" style="margin:0 8px 0 0">' + esc(M.iniciais(u.usuario)) + '</span>' + esc(u.usuario) + '</td>' +
+          '<td class="nj-num" data-label="Novos">' + u.novos + '</td><td class="nj-num" data-label="Convertidos">' + u.convertidos + '</td>' +
+          '<td class="nj-num" data-label="No funil">' + u.ativos + '</td><td class="nj-num" data-label="Valor fechado">' + din(u.valor) + '</td></tr>';
+      }).join('');
+    }
+    $('f-comp').addEventListener('change', function () { f.competencia = $('f-comp').value || M.hoje().slice(0, 7); desenhar(); });
+    $('f-usuario').addEventListener('change', function () { f.usuario = $('f-usuario').value; desenhar(); });
+    $('f-etapa').addEventListener('change', function () { f.etapa = $('f-etapa').value; desenhar(); });
+    $('btn-pipeline').addEventListener('click', function () { if (NJ.embutida || NJ.area) NJ.abrirAba('paginas/crm-leads.html'); else location.href = 'crm-leads.html'; });
+    desenhar();
+  })();
+  </script>
+</body>
+</html>

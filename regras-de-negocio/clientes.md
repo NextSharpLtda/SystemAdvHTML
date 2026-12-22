@@ -25,12 +25,11 @@ Abaixo do título "Clientes" aparece o resumo do **total cadastrado**, sem levar
 - O botão de texto "Limpar" só aparece quando há pesquisa ou situação escolhida, e volta tudo ao padrão.
 - A pesquisa, a situação e a página ficam lembradas ao voltar da página do cliente. **[validar]**
 
-### CLI-04 — Nome em "Título Próprio"
-- O nome é **exibido** em Título Próprio, mesmo que tenha sido gravado em maiúsculas ou minúsculas
-  ("JOÃO PEDRO DE ALMEIDA" → "João Pedro de Almeida").
-- Partículas ficam minúsculas no meio do nome: da, de, do, das, dos, e, em, para.
-- Siglas de empresa ficam em maiúsculas: ME, MEI, EPP, S/A, EIRELI; "Ltda" fica "Ltda".
-- O valor gravado não é alterado; a regra é só de exibição. **[validar]**
+### CLI-04 — Nome exibido como foi digitado
+- O nome aparece **exatamente como foi digitado**, em todas as telas (lista, ficha, avisos e seletores).
+  A tela não muda maiúsculas nem minúsculas: "Empresa QA Dois Ltda" continua com "QA", e "na" continua minúsculo.
+- O valor gravado também é o digitado; só os espaços das pontas são removidos.
+- Decidido em 15/12/2026, no lugar da exibição em "Título Próprio", que estragava siglas e preposições.
 
 ### CLI-05 — Cliente inativo na lista
 - Ativo: nome em peso médio.

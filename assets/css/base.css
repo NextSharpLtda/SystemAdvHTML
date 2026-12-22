@@ -1194,3 +1194,121 @@ button.nj-linha:hover { background: var(--nj-hover); }
 .nj-conflito-op > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nj-conflito-op > span > span { color: var(--nj-text-secondary); overflow-wrap: anywhere; white-space: pre-wrap; }
 .nj-conflito-op input { margin-top: 3px; }
+
+/* =========================================================================
+   CRM / Leads (crm.md — CRM-xx) — 17/12/2026
+   Blazor: Features/Crm (LeadKanban, LeadWorkflowDialog, LeadConvertDialog, LeadDocumentViewer)
+   ========================================================================= */
+/* Kanban: 4 colunas ativas; +2 de histórico (convertidos e perdidos) com o filtro */
+.nj-crm-board { display: grid; grid-template-columns: repeat(4, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
+.nj-crm-board.has-hist { grid-template-columns: repeat(4, minmax(250px, 1fr)) repeat(2, minmax(230px, .85fr)); }
+@media (max-width: 1099.98px) { .nj-crm-board, .nj-crm-board.has-hist { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(260px, 78vw); scroll-snap-type: x mandatory; } .nj-crm-col { scroll-snap-align: start; } }
+.nj-crm-col { display: flex; flex-direction: column; height: var(--nj-crm-alt, calc(100vh - 290px)); min-height: 320px; background: var(--nj-subtle); border: 1px solid var(--nj-border); border-radius: var(--nj-radius-card); transition: border-color .12s, background .12s; }
+.nj-crm-col.is-drop { border-color: var(--nj-focus); background: var(--nj-info-bg); }
+.nj-crm-col.is-hist { background: transparent; border-style: dashed; }
+.nj-crm-col-cab { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid var(--nj-border); }
+.nj-crm-col-cab > .material-icons { font-size: 18px; color: var(--nj-text-secondary); }
+.nj-crm-col-tit { flex: 1; font-size: 14px; font-weight: 600; }
+/* 21/12/2026: colunas com altura fixa pela tela (--nj-crm-alt, calculada na página); o que passar rola dentro da coluna */
+.nj-crm-col-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.nj-crm-col-corpo > * { flex: none; }
+.nj-crm-vazio { padding: 18px 8px; border: 1px dashed var(--nj-border); border-radius: 10px; text-align: center; font-size: 12px; color: var(--nj-text-secondary); }
+
+.nj-crm-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--nj-surface); border: 1px solid var(--nj-border); border-radius: 10px; box-shadow: var(--nj-shadow); transition: border-color .12s, box-shadow .12s; }
+.nj-crm-card:hover { border-color: var(--nj-primary-light); box-shadow: var(--nj-shadow-pop); }
+.nj-crm-card:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.nj-crm-card[draggable="true"] { cursor: grab; }
+.nj-crm-card.is-arrastando { opacity: .45; }
+.nj-crm-card.is-hist { box-shadow: none; }
+.nj-crm-card-top { display: flex; align-items: flex-start; gap: 6px; }
+.nj-crm-card-nome { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.nj-crm-tag { flex: none; font-size: 11px; padding: 0 6px; min-height: 18px; }
+.nj-crm-card-serv { font-size: 12px; color: var(--nj-text-secondary); line-height: 1.35; }
+.nj-crm-card-rodape { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--nj-text-secondary); }
+.nj-crm-card-rodape > span { display: inline-flex; align-items: center; gap: 2px; }
+.nj-crm-card-rodape .material-icons { font-size: 15px; }
+.nj-crm-card-valor { font-weight: 600; color: var(--nj-text); }
+.nj-crm-fu { color: var(--nj-text-secondary); }
+.nj-crm-fu.is-perto { color: var(--nj-warning-solid); font-weight: 600; }
+.nj-crm-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; margin-left: auto; border-radius: 50%;
+  background: var(--nj-active-bg); color: var(--nj-active-text); font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+
+/* Diálogo do lead: etapas */
+.nj-crm-etapas { display: flex; gap: 4px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.nj-crm-etapa { flex: 1 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--nj-radius-segment); background: var(--nj-subtle);
+  font-size: 12px; font-weight: 600; color: var(--nj-text-secondary); white-space: nowrap; }
+.nj-crm-etapa-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--nj-border); color: var(--nj-text); font-size: 11px; }
+.nj-crm-etapa.is-feita { color: var(--nj-success); }
+.nj-crm-etapa.is-feita .nj-crm-etapa-n { background: var(--nj-success-bg); color: var(--nj-success); }
+.nj-crm-etapa.is-atual { background: var(--nj-active-bg); color: var(--nj-active-text); }
+.nj-crm-etapa.is-atual .nj-crm-etapa-n { background: var(--nj-primary); color: var(--nj-on-primary); }
+.nj-crm-dialogo .nj-modal-body { min-height: 360px; }
+
+/* Documentos do lead */
+.nj-crm-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.nj-crm-doc { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; background: var(--nj-surface); border: 1px solid var(--nj-border); border-radius: 10px; }
+.nj-crm-doc.is-contrato { border-color: var(--nj-primary-light); }
+.nj-crm-doc-tit { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--nj-text-secondary); }
+.nj-crm-doc-tit .material-icons { font-size: 16px; }
+.nj-crm-doc-vazio { font-size: 13px; color: var(--nj-text-secondary); }
+.nj-crm-arq { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 13px; }
+.nj-crm-arq > .material-icons { font-size: 20px; color: var(--nj-text-secondary); }
+.nj-crm-arq-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nj-crm-parcelas td { vertical-align: top; }
+.nj-crm-parcelas .nj-input { min-width: 120px; }
+
+/* Novo lead: possíveis clientes */
+.nj-crm-sug { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--nj-strip-warning-border); }
+.nj-crm-sug-info { flex: 1; min-width: 0; }
+
+/* Conversão */
+.nj-crm-cv-sec + .nj-crm-cv-sec { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--nj-border); }
+.nj-crm-cv-tit { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+.nj-crm-cv-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--nj-primary); color: var(--nj-on-primary); font-size: 12px; }
+.nj-crm-escolha { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--nj-border); border-radius: 10px; cursor: pointer; }
+.nj-crm-escolha:hover { background: var(--nj-hover); }
+.nj-crm-escolha.is-sel { border-color: var(--nj-primary); background: var(--nj-active-bg); }
+.nj-crm-escolha input { margin-top: 3px; accent-color: var(--nj-primary); }
+.nj-crm-pasta { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.nj-crm-pasta .material-icons { color: var(--nj-primary); }
+.nj-crm-pasta-itens { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0 12px; padding-left: 12px; border-left: 2px solid var(--nj-border); }
+
+/* Prévia de documento (exemplo) */
+.nj-crm-preview { display: flex; justify-content: center; width: 100%; padding: 24px 16px; }
+.nj-crm-preview-pag { position: relative; width: min(420px, 100%); aspect-ratio: 1 / 1.35; padding: 36px 32px; background: #fff; color: #1E293B; border-radius: 4px; box-shadow: var(--nj-shadow-pop); overflow: hidden; }
+.nj-crm-preview.is-img .nj-crm-preview-pag { aspect-ratio: 1.55 / 1; background: linear-gradient(135deg, #E0F2FE, #F8FAFC); }
+.nj-crm-preview-marca { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 26px; font-weight: 700; color: rgba(15, 23, 42, .07); white-space: nowrap; text-transform: uppercase; }
+.nj-crm-preview-tit { font-size: 16px; font-weight: 700; margin-bottom: 18px; text-transform: uppercase; letter-spacing: .04em; }
+.nj-crm-preview-linhas { display: flex; flex-direction: column; gap: 10px; }
+.nj-crm-preview-linhas span { display: block; height: 8px; width: 100%; border-radius: 4px; background: #E2E8F0; }
+.nj-crm-preview-nome { position: absolute; left: 32px; bottom: 28px; font-size: 13px; font-weight: 600; }
+
+/* Resultados */
+.nj-crm-res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.nj-crm-res-grid .nj-card + .nj-card { margin-top: 0; }
+.nj-crm-res-largo { grid-column: 1 / -1; }
+@media (max-width: 899.98px) { .nj-crm-res-grid { grid-template-columns: 1fr; } }
+.nj-crm-barra-linha + .nj-crm-barra-linha { margin-top: 12px; }
+.nj-crm-barra-rot { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.nj-crm-barra { height: 10px; border-radius: 5px; background: var(--nj-subtle); overflow: hidden; }
+.nj-crm-barra > span { display: block; height: 100%; border-radius: 5px; background: var(--nj-primary); }
+.nj-crm-fu-tab td:first-child { min-width: 220px; }
+.nj-crm-fu-tab td:last-child { white-space: nowrap; }
+.nj-crm-parcelas .nj-input.is-invalid { border-color: var(--nj-danger-solid); }
+.nj-crm-parcelas .nj-field-error { margin-top: 4px; }
+/* CRM-10 (22/12/2026): faixa da lixeira que aparece ao arrastar um cartão */
+.nj-crm-drop-lixeira { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; display: none; align-items: center; gap: 8px;
+  padding: 14px 28px; border: 2px dashed var(--nj-danger-solid); border-radius: var(--nj-radius-card); background: var(--nj-danger-bg); color: var(--nj-danger);
+  font-weight: 600; box-shadow: var(--nj-shadow-pop); }
+body.is-arrastando-lead .nj-crm-drop-lixeira { display: flex; }
+.nj-crm-drop-lixeira.is-drop { background: var(--nj-danger-solid); color: #fff; border-style: solid; }
+body.is-arrastando-lead [data-ver="lixeira"] { outline: 2px dashed var(--nj-danger-solid); outline-offset: 2px; }
+[data-ver="lixeira"].is-drop { background: var(--nj-danger-bg); }
+/* CRM-09 (22/12/2026): êxito fechado no CRM, no Financeiro do caso (só informativo) */
+.nj-exito-card { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 12px 16px; border-radius: var(--nj-radius-card);
+  background: var(--nj-active-bg); border: 1px solid var(--nj-primary-light); color: var(--nj-text); }
+.nj-exito-card > .material-icons { color: var(--nj-primary); font-size: 24px; }
+.nj-exito-pct { font-size: 24px; font-weight: 700; color: var(--nj-active-text); line-height: 1; }
+.nj-exito-tit { font-weight: 600; font-size: 14px; }
+.nj-exito-sub { font-size: 12px; color: var(--nj-text-secondary); margin-top: 2px; }
