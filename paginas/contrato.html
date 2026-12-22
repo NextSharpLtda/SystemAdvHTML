@@ -660,7 +660,11 @@
       var cobr = F.consultarCobrancasPorOrigem(K.origem(contrato)).cobrancas.filter(function (c) { return (c.origem && c.origem.grupo) !== 'despesas'; });
       var pode = !encerrado(contrato) && modo === 'leitura';
       /* 11/12/2026: o mesmo painel é usado no caso e no processo (FU.painelOrigem) */
-      painel.innerHTML = FU.painelOrigem(cobr, { pode: pode, abertos: paineisAbertos, mostrarProcesso: true,
+      /* CRM-09 (22/12/2026): êxito fechado no CRM → card laranja só informativo */
+      var ex = contrato.exitoCombinado;
+      var cardExito = ex && ex.percentual ? '<div class="nj-exito-card" data-regra="CRM-09"><span class="material-icons">emoji_events</span><div class="nj-exito-pct">' + String(ex.percentual).replace('.', ',') + '%</div>' +
+        '<div><div class="nj-exito-tit">Êxito combinado no fechamento</div><div class="nj-exito-sub">Fechado no CRM (lead #' + ex.leadId + ') em ' + NJ.fmt.data(ex.em) + '. Só informativo: lance a conta de êxito quando houver resultado.</div></div></div>' : '';
+      painel.innerHTML = cardExito + FU.painelOrigem(cobr, { pode: pode, abertos: paineisAbertos, mostrarProcesso: true,
         texto: 'Lançamentos deste caso, com as mesmas regras de Contas a receber. Cada conta aparece também lá, ligada ao caso.',
         botoes: '<button class="nj-btn nj-btn--text" type="button" data-ir-modulo-fin><span class="material-icons">open_in_new</span>Ver em Contas a receber</button>' +
           '<button class="nj-btn nj-btn--secondary" type="button" data-prestacao-contas data-regra="CON-47"><span class="material-icons">description</span>Prestação de contas</button>' +

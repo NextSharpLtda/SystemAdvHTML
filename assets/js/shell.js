@@ -47,6 +47,7 @@
   /* grupo: null = itens sem rótulo de grupo. Clientes e Casos e Processos (antes "Contratos", 03/12/2026). */
   var MENU = [
     { grupo: null, itens: [
+      { id: 'crm',       rotulo: 'CRM',       icone: 'view_kanban', href: 'paginas/crm-leads.html' },   /* 17/12/2026 — crm.md (CRM-xx) */
       { id: 'clientes',  rotulo: 'Clientes',  icone: 'people',      href: 'paginas/clientes.html' },
       { id: 'contratos', rotulo: 'Casos e Processos', icone: 'cases', href: 'paginas/contratos.html' }
     ]},

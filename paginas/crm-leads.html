@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM · NextJuri</title>
+  <link rel="icon" href="../assets/img/NextJuri_Icone_Nav.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <script src="../assets/js/mock-data.js"></script>
+  <script src="../assets/js/regras.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/arquivos.js"></script>
+  <script src="../assets/js/clientes.js"></script>
+  <script src="../assets/js/financeiro-api.js"></script>
+  <script src="../assets/js/contratos.js"></script>
+  <script src="../assets/js/crm.js"></script>
+</head>
+<!--
+  CRM / Leads (CRM-xx — regras-de-negocio/crm.md). No Blazor: Features/Crm
+    Pages/Leads.razor ............ esta página (Pipeline, Follow-ups, Lixeira)
+    Components/LeadKanban.razor .. quadro com as 4 colunas
+    Dialogs/LeadWorkflowDialog ... diálogo do lead (por etapa)
+    Dialogs/LeadConvertDialog .... conversão em cliente
+    Dialogs/LeadDocumentViewer ... prévia de documento
+  crm-leads.html?ver=followups | ?ver=lixeira | ?lead=8
+-->
+<body data-page="crm">
+  <main class="nj-main">
+    <div class="nj-page-header">
+      <div>
+        <h1 class="nj-page-title">CRM</h1>
+        <p class="nj-page-subtitle" id="resumo" data-regra="CRM-01"></p>
+      </div>
+      <div class="nj-page-actions">
+        <button class="nj-btn nj-btn--secondary" type="button" id="btn-resultados" data-regra="CRM-11"><span class="material-icons">insights</span>Resultados</button>
+        <button class="nj-btn nj-btn--primary" type="button" id="btn-novo" data-regra="CRM-03"><span class="material-icons">person_add</span>Novo lead</button>
+      </div>
+    </div>
+
+    <div class="nj-segmented" role="tablist" aria-label="Ver" style="margin-bottom:16px" id="ver">
+      <button class="nj-segment" type="button" role="tab" data-ver="pipeline" data-regra="CRM-02"><span class="material-icons">view_kanban</span>Pipeline</button>
+      <button class="nj-segment" type="button" role="tab" data-ver="followups" data-regra="CRM-05 CRM-06"><span class="material-icons">notifications_active</span>Follow-ups<span class="nj-tab-count nj-hidden" id="badge-fu"></span></button>
+      <button class="nj-segment" type="button" role="tab" data-ver="lixeira" data-regra="CRM-10"><span class="material-icons">delete_outline</span>Lixeira<span class="nj-tab-count nj-tab-count--neutral nj-hidden" id="badge-lx"></span></button>
+    </div>
+
+    <!-- ============ PIPELINE ============ -->
+    <section id="v-pipeline">
+      <div class="nj-filters">
+        <div class="nj-field" style="flex:1 1 260px;max-width:420px">
+          <label class="nj-label" for="f-busca">Pesquisar leads</label>
+          <div class="nj-input-wrap has-start has-end">
+            <span class="material-icons">search</span>
+            <input class="nj-input" id="f-busca" type="text" autocomplete="off" placeholder="Nome, serviço, telefone ou e-mail">
+            <button class="nj-icon-btn nj-input-end nj-hidden" id="f-busca-x" type="button" aria-label="Limpar pesquisa" data-tip="Limpar pesquisa"><span class="material-icons">close</span></button>
+          </div>
+        </div>
+        <div class="nj-field">
+          <label class="nj-label" for="f-resp">Responsável</label>
+          <select class="nj-select" id="f-resp" style="min-width:180px"></select>
+        </div>
+        <div class="nj-field">
+          <label class="nj-label" for="f-area">Área</label>
+          <select class="nj-select" id="f-area" style="min-width:170px"></select>
+        </div>
+        <label class="nj-check" style="align-self:flex-end;height:40px" data-regra="CRM-02"><input type="checkbox" id="f-hist">Mostrar perdidos e convertidos</label>
+      </div>
+      <div class="nj-crm-board" id="board"></div>
+    </section>
+
+    <!-- ============ FOLLOW-UPS ============ -->
+    <section id="v-followups" class="nj-hidden">
+      <div class="nj-strip nj-strip--info" style="margin-bottom:16px" data-regra="CRM-05 CRM-06">
+        <span class="material-icons">info</span>
+        <div>Só <b>Qualificação</b> e <b>Contato</b> geram follow-up, depois de <b>24 h</b> sem andamento. Enquanto houver pendência, o lead sai do Kanban;
+          <b>Devolver ao Kanban</b> encerra a pendência sem perder etapa, observações e histórico.</div>
+      </div>
+      <div class="nj-row" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+        <div class="nj-segmented" role="group" aria-label="Escopo" id="fu-escopo" data-regra="CRM-06">
+          <button class="nj-segment" type="button" data-escopo="own"><span class="material-icons">person</span>Meus</button>
+          <button class="nj-segment" type="button" data-escopo="all"><span class="material-icons">groups</span>Todos</button>
+        </div>
+        <span class="nj-field-help" id="fu-total"></span>
+      </div>
+      <div class="nj-card" style="padding:0">
+        <div class="nj-table-wrap nj-table-wrap--flat">
+          <table class="nj-table nj-crm-fu-tab">
+            <thead><tr><th>Lead</th><th>Etapa</th><th>Situação</th><th>Pendente desde</th><th>Tentativas</th><th>Próximo contato</th><th>Responsável</th><th class="nj-col-actions"></th></tr></thead>
+            <tbody id="fu-corpo"></tbody>
+          </table>
+        </div>
+        <div class="nj-empty nj-hidden" id="fu-vazio"><span class="material-icons">task_alt</span><p class="nj-empty-text">Nenhum follow-up pendente. Tudo em dia!</p></div>
+      </div>
+    </section>
+
+    <!-- ============ LIXEIRA ============ -->
+    <section id="v-lixeira" class="nj-hidden">
+      <div class="nj-strip nj-strip--warning" style="margin-bottom:16px" data-regra="CRM-10">
+        <span class="material-icons">auto_delete</span>
+        <div>Leads <b>descartados</b> ou <b>perdidos</b> ficam aqui por <b>40 dias</b> e podem ser restaurados. Depois disso são <b>excluídos de vez</b>:
+          lead, histórico, follow-ups, fechamento e parcelas, além dos arquivos que não estejam em outro lugar. Lead convertido em cliente nunca é excluído.</div>
+      </div>
+      <div class="nj-card" style="padding:0">
+        <div class="nj-table-wrap nj-table-wrap--flat">
+          <table class="nj-table">
+            <thead><tr><th>Lead</th><th>Situação</th><th>Motivo</th><th>Na lixeira desde</th><th>Exclusão definitiva</th><th class="nj-col-actions"></th></tr></thead>
+            <tbody id="lx-corpo"></tbody>
+          </table>
+        </div>
+        <div class="nj-empty nj-hidden" id="lx-vazio"><span class="material-icons">delete_sweep</span><p class="nj-empty-text">A lixeira está vazia.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <input type="file" id="arquivo" class="nj-hidden">
+  <!-- CRM-10 (22/12/2026): aparece enquanto um cartão é arrastado; soltar aqui manda para a lixeira -->
+  <div class="nj-crm-drop-lixeira" id="drop-lixeira" data-regra="CRM-10"><span class="material-icons">delete_outline</span>Solte aqui para mandar para a lixeira</div>
+
+  <script>
+  (function () {
+    'use strict';
+    var M = NJCrm, C = NJClientes, K = NJContratos;
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = NJ.esc, din = NJ.fmt.dinheiro;
+    var params = new URLSearchParams(location.search);
+    var ver = params.get('ver') || 'pipeline';
+    var escopo = 'all';
+    var filtros = NJ.store.get('crm.filtros', { q: '', resp: '', area: '', hist: false });
+
+    /* ---------------- utilidades ---------------- */
+    function chipEtapa(s) {
+      var tom = { convertido: 'success', perdido: 'danger', descartado: '' }[s];
+      return '<span class="nj-chip' + (tom ? ' nj-chip--' + tom : '') + '">' + esc(M.ROTULOS[s]) + '</span>';
+    }
+    function chipFu(f) { var x = M.FOLLOWUP[f.status]; return '<span class="nj-chip nj-chip--' + x.tom + '"><span class="material-icons" style="font-size:14px">' + x.icone + '</span>' + x.rotulo + '</span>'; }
+    function avatar(nome) { return '<span class="nj-crm-avatar" data-tip="' + esc(nome) + '">' + esc(M.iniciais(nome)) + '</span>'; }
+    function nomeLead(l) { return C.nomeProprio(l.nome); }
+    function lerValor(s) { s = String(s || '').replace(/[^\d,.-]/g, ''); if (!s) return null; s = s.replace(/\./g, '').replace(',', '.'); var n = parseFloat(s); return isNaN(n) ? null : n; }
+    function fmtValor(v) { return v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function tamanho(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function opcoes(sel, vazio, lista, atual) {
+      sel.innerHTML = (vazio != null ? '<option value="">' + esc(vazio) + '</option>' : '') +
+        lista.map(function (o) { var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+    }
+    function optsHtml(lista, atual, vazio) {
+      return (vazio != null ? '<option value="">' + esc(vazio) + '</option>' : '') + lista.map(function (o) {
+        var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o;
+        return '<option value="' + esc(v) + '"' + (String(v) === String(atual == null ? '' : atual) ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('');
+    }
+    function campo(rotulo, ctrl, op) {
+      op = op || {};
+      return '<div class="nj-field ' + (op.span || '') + '"' + (op.regra ? ' data-regra="' + op.regra + '"' : '') + '><label class="nj-label"' + (op.para ? ' for="' + op.para + '"' : '') + '>' + esc(rotulo) +
+        (op.req ? ' <span class="nj-label-req">*</span>' : op.opc ? ' <span class="nj-label-opt">(opcional)</span>' : '') + '</label>' + ctrl +
+        (op.erro ? '<div class="nj-field-error">' + esc(op.erro) + '</div>' : '') + (op.ajuda ? '<div class="nj-field-help">' + op.ajuda + '</div>' : '') + '</div>';
+    }
+    function dialogo(op) {   /* esqueleto de diálogo no padrão do protótipo */
+      var fundo = document.createElement('div');
+      fundo.className = 'nj-modal-backdrop is-open'; fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true');
+      fundo.innerHTML = '<div class="nj-modal ' + (op.classe || '') + '"' + (op.largura ? ' style="max-width:' + op.largura + 'px"' : '') + '>' +
+        '<div class="nj-modal-header"><div class="nj-modal-heading" data-cab></div>' +
+        '<button class="nj-icon-btn" type="button" data-fechar aria-label="Fechar" data-tip="Fechar"><span class="material-icons">close</span></button></div>' +
+        '<div class="nj-modal-body" data-corpo></div><div class="nj-modal-footer" data-rodape></div></div>';
+      document.body.appendChild(fundo);
+      var d = { fundo: fundo, cab: fundo.querySelector('[data-cab]'), corpo: fundo.querySelector('[data-corpo]'), rodape: fundo.querySelector('[data-rodape]'),
+        fechar: function () { fundo.remove(); document.removeEventListener('keydown', tecla); if (op.aoFechar) op.aoFechar(); } };
+      function tecla(e) { if (e.key === 'Escape' && document.querySelectorAll('.nj-modal-backdrop.is-open')[document.querySelectorAll('.nj-modal-backdrop.is-open').length - 1] === fundo) d.fechar(); }
+      document.addEventListener('keydown', tecla);
+      fundo.querySelector('[data-fechar]').addEventListener('click', function () { d.fechar(); });
+      return d;
+    }
+    function pedirArquivo(aceita, cb) {
+      var inp = $('arquivo'); inp.value = ''; inp.accept = aceita || '.pdf,.jpg,.jpeg,.png,.doc,.docx';
+      inp.onchange = function () { if (inp.files && inp.files[0]) cb(inp.files[0]); };
+      inp.click();
+    }
+
+    /* ---------------- cabeçalho, abas e contadores ---------------- */
+    function desenharResumo() {
+      var l = M.carregar(), ativos = l.filter(M.noKanban).length, fu = l.filter(function (x) { return M.pendente(x) && (escopo === 'all' || x.responsavel === M.usuario()); });
+      var leadsFu = {}; fu.forEach(function (x) { leadsFu[x.id] = 1; });
+      var nfu = Object.keys(leadsFu).length, nlx = l.filter(M.naLixeira).length;
+      $('resumo').textContent = ativos + (ativos === 1 ? ' lead no funil' : ' leads no funil') + ' · ' + nfu + ' follow-up(s) pendente(s)';
+      /* CRM-06: badge = leads distintos com pendência Active, Scheduled ou LimitReached, no escopo; sem pendências fica oculto */
+      $('badge-fu').textContent = nfu; $('badge-fu').classList.toggle('nj-hidden', !nfu);
+      $('badge-lx').textContent = nlx; $('badge-lx').classList.toggle('nj-hidden', !nlx);
+    }
+    function trocarVer(v) {
+      ver = v;
+      [].forEach.call($('ver').querySelectorAll('[data-ver]'), function (b) { var on = b.getAttribute('data-ver') === v; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on); });
+      ['pipeline', 'followups', 'lixeira'].forEach(function (x) { $('v-' + x).classList.toggle('nj-hidden', x !== v); });
+      var u = new URLSearchParams(location.search); if (v === 'pipeline') u.delete('ver'); else u.set('ver', v); u.delete('lead');
+      history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
+      desenhar();
+    }
+    function desenhar() {
+      desenharResumo();
+      if (ver === 'pipeline') desenharBoard(); else if (ver === 'followups') desenharFollowups(); else desenharLixeira();
+    }
+
+    /* ---------------- PIPELINE (LeadKanban) ---------------- */
+    function combina(l) {
+      var q = String(filtros.q || '').trim().toLowerCase();
+      if (q) {
+        var txt = [l.nome, l.servico, l.area, l.email, l.celular, l.telefone, l.documento].join(' ').toLowerCase();
+        var dq = q.replace(/\D/g, '');
+        if (txt.indexOf(q) < 0 && !(dq.length >= 3 && txt.replace(/\D/g, ' ').indexOf(dq) >= 0)) return false;
+      }
+      if (filtros.resp && l.responsavel !== filtros.resp) return false;
+      if (filtros.area && l.area !== filtros.area) return false;
+      return true;
+    }
+    function cardHtml(l, historico) {
+      var f = l.fechamento || {}, ndocs = (l.documentos || []).length, h = M.horasParaFollowup(l);
+      var valor = f.valor > 0 ? din(f.valor) + (f.exito ? ' + ' + String(f.exito).replace('.', ',') + '%' : '') : f.exito ? String(f.exito).replace('.', ',') + '% êxito' : '';
+      return '<button class="nj-crm-card' + (historico ? ' is-hist' : '') + '" type="button" data-lead="' + l.id + '"' + (historico ? '' : ' draggable="true"') + '>' +
+        '<div class="nj-crm-card-top"><span class="nj-crm-card-nome">' + esc(nomeLead(l)) + '</span>' +
+          (l.clienteId ? '<span class="nj-chip nj-chip--info nj-crm-tag" data-regra="CRM-04" data-tip="Novo atendimento de cliente já cadastrado">Cliente</span>' : '') + '</div>' +
+        '<div class="nj-crm-card-serv">' + esc(l.servico || l.area || '—') + (l.servico && l.area ? ' · ' + esc(l.area) : '') + '</div>' +
+        (historico ? '<div>' + chipEtapa(M.situacao(l)) + (l.perda ? ' <span class="nj-crm-card-serv">' + esc(l.perda.motivo) + '</span>' : '') + '</div>' : '') +
+        '<div class="nj-crm-card-rodape">' +
+          (valor ? '<span class="nj-crm-card-valor">' + esc(valor) + '</span>' : '') +
+          (ndocs ? '<span data-tip="' + ndocs + ' documento(s)"><span class="material-icons">attach_file</span>' + ndocs + '</span>' : '') +
+          (l.etapa === 'assinatura' && !historico && M.temContratoAssinado(l) ? '<span class="nj-text-success" data-tip="Contrato assinado recebido"><span class="material-icons">verified</span>Assinado</span>' : '') +
+          (h != null ? '<span class="nj-crm-fu' + (h < 6 ? ' is-perto' : '') + '" data-regra="CRM-05" data-tip="Sem andamento, vira follow-up em ' + Math.ceil(h) + ' h"><span class="material-icons">schedule</span>' + Math.ceil(h) + ' h</span>' : '') +
+          '<span class="nj-crm-tempo">' + esc(M.tempoRelativo(historico ? (l.conversao ? l.conversao.em : M.dataLixeira(l) || l.etapaDesde) : l.etapaDesde)) + '</span>' +
+          avatar(l.responsavel) +
+        '</div></button>';
+    }
+    function desenharBoard() {
+      var todos = M.carregar().filter(combina);
+      var cols = M.ETAPAS.map(function (e) {
+        var l = todos.filter(function (x) { return M.noKanban(x) && x.etapa === e.id; }).sort(function (a, b) { return a.etapaDesde < b.etapaDesde ? 1 : -1; });
+        return '<div class="nj-crm-col" data-col="' + e.id + '">' +
+          '<div class="nj-crm-col-cab"><span class="material-icons">' + e.icone + '</span><span class="nj-crm-col-tit">' + e.rotulo + '</span><span class="nj-tab-count nj-tab-count--neutral">' + l.length + '</span></div>' +
+          '<div class="nj-crm-col-corpo">' + (l.length ? l.map(function (x) { return cardHtml(x); }).join('') : '<div class="nj-crm-vazio">Arraste um lead para cá</div>') + '</div></div>';
+      });
+      if (filtros.hist) {
+        [['convertido', 'Convertidos', 'how_to_reg', function (x) { return !!x.conversao; }], ['perdido', 'Perdidos', 'thumb_down_off_alt', function (x) { return !!x.perda && !x.conversao; }]].forEach(function (c) {
+          var l = todos.filter(c[3]);
+          cols.push('<div class="nj-crm-col is-hist" data-hist="' + c[0] + '"><div class="nj-crm-col-cab"><span class="material-icons">' + c[2] + '</span><span class="nj-crm-col-tit">' + c[1] + '</span><span class="nj-tab-count nj-tab-count--neutral">' + l.length + '</span></div>' +
+            '<div class="nj-crm-col-corpo">' + (l.length ? l.map(function (x) { return cardHtml(x, true); }).join('') : '<div class="nj-crm-vazio">Nenhum</div>') + '</div></div>');
+        });
+      }
+      $('board').className = 'nj-crm-board' + (filtros.hist ? ' has-hist' : '');
+      $('board').innerHTML = cols.join('');
+      ajustarAltura();
+    }
+    /* Altura fixa das colunas = o que sobra da tela abaixo do quadro (mínimo 320 px); passou disso, rola dentro da coluna */
+    function ajustarAltura() {
+      var b = $('board'); if (!b || b.offsetParent === null) return;
+      var topo = b.getBoundingClientRect().top + (window.scrollY || 0);
+      var alt = Math.max(320, Math.floor(window.innerHeight - topo - 24));
+      b.style.setProperty('--nj-crm-alt', alt + 'px');
+      var sobra = document.documentElement.scrollHeight - window.innerHeight;   /* espaçamento do fim da página: tira para não rolar a página */
+      if (sobra > 0 && alt > 320) b.style.setProperty('--nj-crm-alt', Math.max(320, alt - sobra) + 'px');
+    }
+    window.addEventListener('resize', ajustarAltura);
+    /* arrastar entre colunas */
+    var arrastando = null;
+    $('board').addEventListener('dragstart', function (e) { var c = e.target.closest('[data-lead]'); if (!c) return; arrastando = Number(c.getAttribute('data-lead')); c.classList.add('is-arrastando'); e.dataTransfer.effectAllowed = 'move'; document.body.classList.add('is-arrastando-lead'); });
+    $('board').addEventListener('dragend', function () { arrastando = null; document.body.classList.remove('is-arrastando-lead'); [].forEach.call(document.querySelectorAll('.is-arrastando, .is-drop'), function (x) { x.classList.remove('is-arrastando', 'is-drop'); }); });
+    $('board').addEventListener('dragover', function (e) { var col = e.target.closest('[data-col]'); if (!col || arrastando == null) return; e.preventDefault(); [].forEach.call(document.querySelectorAll('.is-drop'), function (x) { if (x !== col) x.classList.remove('is-drop'); }); col.classList.add('is-drop'); });
+    $('board').addEventListener('drop', function (e) {
+      var col = e.target.closest('[data-col]'); if (!col || arrastando == null) return; e.preventDefault();
+      var l = M.obter(arrastando), para = col.getAttribute('data-col');
+      if (!l || l.etapa === para) return;
+      /* CRM-02 (22/12/2026): arrastar muda a etapa, a menos que falte algo obrigatório para passar */
+      var ch = M.checarMudanca(l, para);
+      if (ch.erro) { NJ.toast(ch.erro, 'error'); abrirLead(l.id); return; }
+      var mover = function () { M.mover(M.obter(l.id), para); NJ.toast(nomeLead(l) + ' → ' + M.ROTULOS[para] + '.'); desenhar(); };
+      if (ch.aviso) NJ.confirmar({ titulo: 'Parcelas diferentes do valor do contrato', texto: ch.aviso, cancelar: 'Revisar parcelas', botao: 'Seguir assim mesmo' })
+        .then(function (ok) { if (ok) mover(); else abrirLead(l.id); });
+      else mover();
+    });
+    /* soltar na faixa da lixeira (ou na aba Lixeira) → pergunta se é perdido ou descarte */
+    [$('drop-lixeira'), document.querySelector('[data-ver="lixeira"]')].forEach(function (alvo) {
+      alvo.addEventListener('dragover', function (e) { if (arrastando == null) return; e.preventDefault(); alvo.classList.add('is-drop'); });
+      alvo.addEventListener('dragleave', function () { alvo.classList.remove('is-drop'); });
+      alvo.addEventListener('drop', function (e) {
+        if (arrastando == null) return; e.preventDefault(); alvo.classList.remove('is-drop');
+        var l = M.obter(arrastando); arrastando = null; document.body.classList.remove('is-arrastando-lead');
+        if (l) paraLixeira(l, null, desenhar);
+      });
+    });
+    $('board').addEventListener('click', function (e) { var c = e.target.closest('[data-lead]'); if (c) abrirLead(Number(c.getAttribute('data-lead'))); });
+
+    /* ---------------- FOLLOW-UPS ---------------- */
+    function desenharFollowups() {
+      [].forEach.call($('fu-escopo').querySelectorAll('[data-escopo]'), function (b) { b.classList.toggle('is-active', b.getAttribute('data-escopo') === escopo); });
+      var l = M.carregar().filter(function (x) { return M.pendente(x) && (escopo === 'all' || x.responsavel === M.usuario()); })
+        .sort(function (a, b) { var o = { LimitReached: 0, Active: 1, Scheduled: 2 }; return o[a.followup.status] - o[b.followup.status] || (a.followup.desde < b.followup.desde ? -1 : 1); });
+      $('fu-total').textContent = l.length + (l.length === 1 ? ' lead com pendência' : ' leads com pendência') + (escopo === 'own' ? ' (meus)' : '');
+      $('fu-vazio').classList.toggle('nj-hidden', !!l.length);
+      $('fu-corpo').innerHTML = l.map(function (x) {
+        var f = x.followup, legado = !M.podeReagendar(x);
+        return '<tr data-lead-linha="' + x.id + '">' +
+          '<td data-label="Lead"><div><a href="#" class="nj-cell-main" data-abrir="' + x.id + '">' + esc(nomeLead(x)) + '</a><div class="nj-cell-sub">' + esc(x.servico || x.area) + (x.celular || x.telefone ? ' · ' + esc(NJ.fmt.telefone(x.celular || x.telefone)) : '') + '</div></div></td>' +
+          '<td data-label="Etapa">' + esc(M.ROTULOS[x.etapa]) + (legado ? ' <span class="nj-chip" data-tip="Registro antigo: Fechamento e Assinatura não geram mais follow-up. Só dá para devolver ao Kanban.">Antigo</span>' : '') + '</td>' +
+          '<td data-label="Situação">' + chipFu(f) + '</td>' +
+          '<td data-label="Pendente desde">' + NJ.fmt.dataHora(f.desde) + '<div class="nj-cell-sub">' + esc(M.tempoRelativo(f.desde)) + '</div></td>' +
+          '<td data-label="Tentativas"><span class="' + (f.tentativas >= M.LIMITE_TENTATIVAS ? 'nj-text-danger' : '') + '">' + (f.tentativas || 0) + '/' + M.LIMITE_TENTATIVAS + '</span></td>' +
+          '<td data-label="Próximo contato">' + (f.status === 'Scheduled' ? NJ.fmt.dataHora(f.agendadoPara) : '<span class="nj-muted">—</span>') + '</td>' +
+          '<td data-label="Responsável">' + esc(x.responsavel) + '</td>' +
+          '<td class="nj-col-actions"><div class="nj-row" style="gap:4px;justify-content:flex-end;flex-wrap:nowrap">' +
+            '<button class="nj-icon-btn" type="button" data-tentativa="' + x.id + '"' + (legado || f.status === 'LimitReached' ? ' disabled' : '') + ' aria-label="Sem resposta" data-tip="' + (legado ? 'Indisponível para registro antigo' : f.status === 'LimitReached' ? 'Limite de tentativas atingido' : 'Tentei contato e não tive resposta') + '"><span class="material-icons">phone_missed</span></button>' +
+            '<button class="nj-icon-btn" type="button" data-reagendar="' + x.id + '"' + (legado ? ' disabled' : '') + ' aria-label="Reagendar" data-tip="' + (legado ? 'Reagendamento indisponível para Fechamento e Assinatura' : 'Reagendar contato') + '"><span class="material-icons">event</span></button>' +
+            '<button class="nj-btn nj-btn--sm nj-btn--secondary" type="button" data-devolver="' + x.id + '" data-tip="Encerra a pendência e volta o lead para a coluna"><span class="material-icons">undo</span>Devolver</button>' +
+          '</div></td></tr>';
+      }).join('');
+    }
+    $('fu-escopo').addEventListener('click', function (e) { var b = e.target.closest('[data-escopo]'); if (b) { escopo = b.getAttribute('data-escopo'); desenhar(); } });
+    $('fu-corpo').addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-abrir]'))) { e.preventDefault(); abrirLead(Number(t.getAttribute('data-abrir'))); return; }
+      if ((t = e.target.closest('[data-tentativa]'))) { var l = M.obter(t.getAttribute('data-tentativa')); M.registrarTentativa(l); NJ.toast(l.followup.status === 'LimitReached' ? 'Limite de tentativas atingido.' : 'Tentativa registrada.', l.followup.status === 'LimitReached' ? 'warning' : 'success'); desenhar(); return; }
+      if ((t = e.target.closest('[data-reagendar]'))) { reagendar(M.obter(t.getAttribute('data-reagendar'))); return; }
+      if ((t = e.target.closest('[data-devolver]'))) { devolver(M.obter(t.getAttribute('data-devolver'))); }
+    });
+    function reagendar(l) {
+      var d = dialogo({ classe: 'nj-modal--small' });
+      var amanha = M.maisHoras(M.agora(), 24).slice(0, 10);
+      d.cab.innerHTML = '<div class="nj-gaveta-rotulo">Follow-up</div><div class="nj-modal-title">Reagendar contato</div><div class="nj-modal-subtitle">' + esc(nomeLead(l)) + ' · ' + esc(M.ROTULOS[l.etapa]) + '</div>';
+      d.corpo.innerHTML = '<div class="nj-form-grid">' + campo('Data', '<input class="nj-input" type="date" id="rg-data" value="' + amanha + '" min="' + M.hoje() + '">', { req: true }) +
+        campo('Hora', '<input class="nj-input" type="time" id="rg-hora" value="10:00">', { req: true }) +
+        campo('Observação', '<textarea class="nj-textarea" id="rg-obs" rows="2" maxlength="300" placeholder="Ex.: pediu para ligar depois do almoço"></textarea>', { span: 'nj-span-full', opc: true }) + '</div>';
+      d.rodape.innerHTML = '<button class="nj-btn nj-btn--secondary" type="button" data-x>Cancelar</button><span class="nj-spacer"></span><button class="nj-btn nj-btn--primary" type="button" data-ok><span class="material-icons">event_available</span>Reagendar</button>';
+      d.rodape.querySelector('[data-x]').onclick = d.fechar;
+      d.rodape.querySelector('[data-ok]').onclick = function () {
+        var q = $('rg-data').value + 'T' + ($('rg-hora').value || '10:00') + ':00';
+        if (!$('rg-data').value) return;
+        M.reagendar(M.obter(l.id), q, $('rg-obs').value.trim()); d.fechar(); NJ.toast('Follow-up reagendado.'); desenhar();
+      };
+    }
+    function devolver(l) {
+      NJ.confirmar({ titulo: 'Devolver ao Kanban?', texto: nomeLead(l) + ' volta para a coluna ' + M.ROTULOS[l.etapa] + '. A pendência é encerrada; etapa, observações e histórico são mantidos.', botao: 'Devolver' })
+        .then(function (ok) { if (!ok) return; M.devolver(M.obter(l.id)); NJ.toast('Lead devolvido ao Kanban.'); desenhar(); });
+    }
+
+    /* ---------------- LIXEIRA ---------------- */
+    function desenharLixeira() {
+      var l = M.carregar().filter(M.naLixeira).sort(function (a, b) { return M.exclusaoEm(a) < M.exclusaoEm(b) ? -1 : 1; });
+      $('lx-vazio').classList.toggle('nj-hidden', !!l.length);
+      $('lx-corpo').innerHTML = l.map(function (x) {
+        var dias = M.diasParaExcluir(x), motivo = x.descarte ? x.descarte.motivo : x.perda.motivo + (x.perda.obs ? ' — ' + x.perda.obs : '');
+        return '<tr><td data-label="Lead"><div><a href="#" class="nj-cell-main" data-abrir="' + x.id + '">' + esc(nomeLead(x)) + '</a><div class="nj-cell-sub">' + esc(x.servico || x.area || '') + (x.perda ? ' · perdido em ' + esc(M.ROTULOS[x.perda.etapa]) : '') + '</div></div></td>' +
+          '<td data-label="Situação">' + chipEtapa(M.situacao(x)) + '</td>' +
+          '<td data-label="Motivo">' + esc(motivo || '—') + '</td>' +
+          '<td data-label="Na lixeira desde">' + NJ.fmt.data(M.dataLixeira(x)) + '<div class="nj-cell-sub">por ' + esc((x.descarte || x.perda).por) + '</div></td>' +
+          '<td data-label="Exclusão definitiva">' + NJ.fmt.data(M.exclusaoEm(x)) + ' <span class="nj-chip' + (dias <= 7 ? ' nj-chip--danger' : '') + '">' + (dias === 0 ? 'hoje' : 'em ' + dias + (dias === 1 ? ' dia' : ' dias')) + '</span></td>' +
+          '<td class="nj-col-actions"><button class="nj-btn nj-btn--sm nj-btn--secondary" type="button" data-restaurar="' + x.id + '"><span class="material-icons">restore_from_trash</span>Restaurar</button></td></tr>';
+      }).join('');
+    }
+    $('lx-corpo').addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-abrir]'))) { e.preventDefault(); abrirLead(Number(t.getAttribute('data-abrir'))); return; }
+      if ((t = e.target.closest('[data-restaurar]'))) restaurar(M.obter(t.getAttribute('data-restaurar')));
+    });
+    function restaurar(l, depois) {
+      NJ.confirmar({ titulo: 'Restaurar o lead?', texto: nomeLead(l) + ' volta para o Kanban, na etapa ' + M.ROTULOS[l.etapa] + ', com documentos, fechamento e histórico.', botao: 'Restaurar' })
+        .then(function (ok) { if (!ok) return; M.restaurar(M.obter(l.id)); NJ.toast('Lead restaurado em ' + M.ROTULOS[l.etapa] + '.'); desenhar(); if (depois) depois(); });
+    }
+
+    /* ---------------- NOVO LEAD (com cliente já cadastrado e possíveis duplicados) ---------------- */
+    function novoLead() {
+      /* CRM-03/CRM-04 (21/12/2026): um campo só, "Cliente ou novo cliente", como o cliente do processo (PRO-07).
+         Escolheu da lista → novo atendimento desse cliente. Digitou um nome que não existe → segue como lead;
+         o cliente é cadastrado só com o nome na conversão (CRM-09). */
+      var r = M.vazio(), cli = null, q = '', aberto = false, ignorar = false, erros = {};
+      r.tipoPessoa = 'PF';
+      function ehNovo() { return !cli && q.trim().length >= 3 && !aberto; }   /* nome novo confirmado (Enter, clique ou saiu do campo) */
+      var d = dialogo({ largura: 720 });
+      d.cab.innerHTML = '<div class="nj-modal-title">Novo lead</div><div class="nj-modal-subtitle">Entra na coluna Qualificação. Obrigatórios: nome e área (e o tipo de pessoa, se for cliente novo).</div>';
+      d.rodape.innerHTML = '<button class="nj-btn nj-btn--secondary" type="button" data-x>Cancelar</button><span class="nj-spacer"></span><button class="nj-btn nj-btn--primary" type="button" data-ok><span class="material-icons">add</span>Criar lead</button>';
+      d.rodape.querySelector('[data-x]').onclick = d.fechar;
+      function norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+      function ler() { [].forEach.call(d.corpo.querySelectorAll('[data-r]'), function (el) { r[el.getAttribute('data-r')] = el.value; }); }
+      function comboHtml() {
+        var t = q.trim(), tq = norm(t), dq = t.replace(/\D/g, '');
+        var lista = !cli && tq.length >= 2 ? C.carregar().filter(function (c) { return norm(c.nome).indexOf(tq) >= 0 || (dq.length >= 3 && (c.documento || '').indexOf(dq) >= 0); })
+          .sort(function (a, b) { return (a.status === 'inativo') - (b.status === 'inativo') || a.nome.localeCompare(b.nome); }).slice(0, 8) : [];
+        var exato = lista.some(function (c) { return c.status !== 'inativo' && norm(c.nome) === tq; });
+        return '<div class="nj-combo"><div class="nj-input-wrap has-start has-end"><span class="material-icons">' + (cli ? 'person' : 'search') + '</span>' +
+          '<input class="nj-input" id="nl-cli" autocomplete="off" maxlength="150" placeholder="Digite o nome do lead" value="' + esc(cli ? C.nomeProprio(cli.nome) : q) + '"' + (cli ? ' readonly' : '') + '>' +
+          (cli && cli.documento ? '<span class="nj-combo-doc">' + esc(C.documentoFmt(cli)) + '</span>' : '') +
+          (cli || q ? '<button class="nj-icon-btn nj-input-end" type="button" data-limpar aria-label="Limpar" data-tip="Limpar"><span class="material-icons">close</span></button>' : '') + '</div>' +
+          (aberto && !cli && tq.length >= 2 ? '<div class="nj-combo-list">' + lista.map(function (c) {
+            var ina = c.status === 'inativo';
+            return '<button type="button" class="nj-combo-item' + (ina ? ' nj-combo-inativo' : '') + '" data-cli="' + c.id + '"' + (ina ? ' disabled' : '') + '>' + esc(C.nomeProprio(c.nome)) +
+              (ina ? ' <span class="nj-chip nj-chip--danger">Inativo</span>' : '') + '<small>' + esc(C.docRotulo(c)) + (ina ? ' · reative em Clientes para abrir um lead' : '') + '</small></button>';
+          }).join('') +
+            (t.length >= 3 && !exato ? '<button type="button" class="nj-combo-item nj-combo-novo" data-novo><span class="material-icons">person_add</span><span><b>Novo cliente: "' + esc(t) + '"</b>' +
+              '<small>Segue como lead. O cliente é cadastrado com o nome e o tipo de pessoa quando o lead for convertido.</small></span></button>' : '') +
+            (!lista.length && t.length < 3 ? '<div class="nj-combo-empty">Continue digitando o nome…</div>' : '') + '</div>' : '') + '</div>';
+      }
+      function ajudaCampo() {
+        if (cli) return 'Novo atendimento de cliente já cadastrado. Celular, telefone e e-mail alterados aqui valem só para o lead.';
+        if (q.trim().length >= 3) return '<span class="material-icons" style="font-size:15px;vertical-align:-3px;color:var(--nj-primary)">person_add</span> <b>Novo cliente.</b> Será cadastrado em Clientes, com o nome e o tipo de pessoa, na conversão do lead.';
+        return 'Se já for cliente, escolha na lista. Se não for, é só seguir com o nome digitado.';
+      }
+      function sugestoesHtml() {
+        if (cli || ignorar || q.trim().length < 3) return '';
+        var tq = norm(q), s = M.possiveisClientes({ nome: q, celular: r.celular, telefone: r.telefone, email: r.email })
+          .filter(function (m) { return norm(m.cliente.nome).indexOf(tq) < 0; });   /* quem já aparece na lista do campo não se repete aqui */
+        if (!s.length) return '';
+        return '<div class="nj-strip nj-strip--warning nj-span-full" data-regra="CRM-12" style="display:block"><div class="nj-row" style="gap:8px;margin-bottom:4px"><span class="material-icons">person_search</span><b>Encontramos possíveis clientes já cadastrados</b>' +
+          '<span class="nj-spacer"></span><button class="nj-btn nj-btn--sm nj-btn--text" type="button" data-nenhum>Nenhum destes</button></div>' +
+          s.map(function (m) {
+            var c = m.cliente, info = [M.mascaraDoc(c), M.mascaraFone(c), M.mascaraEmail(c)].filter(Boolean).join(' · ');
+            return '<div class="nj-crm-sug"><div class="nj-crm-sug-info"><div class="nj-dup-name">' + esc(C.nomeProprio(c.nome)) + '</div><div class="nj-dup-why">' + esc(m.motivos.join(', ')) + (info ? ' · ' + esc(info) : '') + '</div></div>' +
+              (c.status === 'inativo' ? '<span class="nj-chip nj-chip--danger">Inativo</span>' : '<button class="nj-btn nj-btn--sm nj-btn--secondary" type="button" data-cli="' + c.id + '"><span class="material-icons">how_to_reg</span>É este cliente</button>') + '</div>';
+          }).join('') + '</div>';
+      }
+      function desenharNL(foco) {
+        d.corpo.innerHTML = '<div class="nj-form-grid">' +
+          campo('Cliente ou novo cliente', comboHtml(), { span: 'nj-span-full', req: true, regra: 'CRM-03 CRM-04', erro: erros.nome, ajuda: ajudaCampo() }) +
+          (ehNovo() ? campo('Tipo de pessoa', '<div class="nj-segmented" role="radiogroup" aria-label="Tipo de pessoa" id="nl-tipo">' + [['PF', 'Pessoa física (CPF)', 'person'], ['PJ', 'Pessoa jurídica (CNPJ)', 'business']].map(function (t) {
+              return '<button type="button" class="nj-segment' + (r.tipoPessoa === t[0] ? ' is-active' : '') + '" role="radio" aria-checked="' + (r.tipoPessoa === t[0]) + '" data-tipo="' + t[0] + '"><span class="material-icons">' + t[2] + '</span>' + t[1] + '</button>';
+            }).join('') + '</div>', { span: 'nj-span-full', req: true, regra: 'CRM-03', erro: erros.tipoPessoa, ajuda: 'Vai para o cadastro do cliente na conversão.' }) : '') +
+          campo('Celular', '<input class="nj-input" data-r="celular" inputmode="tel" value="' + esc(r.celular ? NJ.fmt.telefone(r.celular) : '') + '">', { opc: true }) +
+          campo('Telefone', '<input class="nj-input" data-r="telefone" inputmode="tel" value="' + esc(r.telefone ? NJ.fmt.telefone(r.telefone) : '') + '">', { opc: true }) +
+          campo('E-mail', '<input class="nj-input" data-r="email" type="email" value="' + esc(r.email) + '">', { span: 'nj-span-full', opc: true }) +
+          sugestoesHtml() +
+          '<div class="nj-form-section nj-span-full">Atendimento</div>' +
+          campo('Área jurídica', '<select class="nj-select" data-r="area">' + optsHtml(NJ.areasJuridicas(), r.area, 'Selecione') + '</select>', { req: true, erro: erros.area }) +
+          campo('Serviço', '<input class="nj-input" data-r="servico" maxlength="150" placeholder="Ex.: Aposentadoria por idade" value="' + esc(r.servico) + '">', { opc: true }) +
+          campo('Origem', '<select class="nj-select" data-r="origem">' + optsHtml(M.ORIGENS, r.origem, 'Selecione') + '</select>', { opc: true }) +
+          campo('Responsável', '<select class="nj-select" data-r="responsavel">' + optsHtml(M.equipe(), r.responsavel) + '</select>') +
+          campo('Resumo do caso', '<textarea class="nj-textarea" data-r="resumo" rows="3" maxlength="2000" placeholder="O que o lead contou">' + esc(r.resumo) + '</textarea>', { span: 'nj-span-full', opc: true }) +
+          '</div>';
+        if (foco) { var el = d.corpo.querySelector(foco); if (el) { el.focus(); if (el.setSelectionRange && el.value && !el.readOnly) el.setSelectionRange(el.value.length, el.value.length); } }
+      }
+      function escolher(id) {
+        ler(); cli = C.obter(id); r.clienteId = cli.id;
+        r.celular = r.celular || cli.celular || ''; r.telefone = r.telefone || cli.telefone || ''; r.email = r.email || cli.email || '';
+        if (!r.origem) r.origem = 'Cliente antigo';
+        aberto = false; erros.nome = null; desenharNL();
+      }
+      d.corpo.addEventListener('input', function (e) {
+        if (e.target.id === 'nl-cli') { q = e.target.value; aberto = true; ignorar = false; erros.nome = null; ler(); desenharNL('#nl-cli'); return; }
+        var k = e.target.getAttribute('data-r'); if (!k) return;
+        r[k] = e.target.value;
+        if (['celular', 'telefone', 'email'].indexOf(k) >= 0) {
+          var atual = d.corpo.querySelector('.nj-strip[data-regra="CRM-12"]'), novoS = sugestoesHtml();
+          if (atual) atual.outerHTML = novoS; else if (novoS) d.corpo.querySelector('.nj-form-section').insertAdjacentHTML('beforebegin', novoS);
+        }
+      });
+      d.corpo.addEventListener('click', function (e) {
+        var t;
+        if ((t = e.target.closest('[data-cli]')) && !t.disabled) { escolher(t.getAttribute('data-cli')); return; }
+        if (e.target.closest('[data-novo]')) { ler(); aberto = false; desenharNL('#nl-tipo .is-active'); return; }
+        if ((t = e.target.closest('[data-tipo]'))) { ler(); r.tipoPessoa = t.getAttribute('data-tipo'); erros.tipoPessoa = null; desenharNL('#nl-tipo .is-active'); return; }
+        if (e.target.closest('[data-limpar]')) { ler(); cli = null; r.clienteId = null; if (r.origem === 'Cliente antigo') r.origem = ''; q = ''; aberto = false; desenharNL('#nl-cli'); return; }
+        if (e.target.closest('[data-nenhum]')) { ler(); ignorar = true; desenharNL(); return; }
+        if (aberto && !e.target.closest('.nj-combo')) { ler(); aberto = false; desenharNL(); }
+      });
+      d.corpo.addEventListener('keydown', function (e) {
+        if (e.target.id !== 'nl-cli' || e.key !== 'Enter') return;
+        e.preventDefault();
+        /* Enter: nome igual a um cliente ativo → escolhe o cliente; senão → novo lead (aparece o Tipo de pessoa) */
+        var igual = C.carregar().filter(function (c) { return c.status !== 'inativo' && norm(c.nome) === norm(q); })[0];
+        if (igual) { escolher(igual.id); return; }
+        if (q.trim().length >= 3) { ler(); aberto = false; desenharNL('#nl-tipo .is-active'); }
+      });
+      d.rodape.querySelector('[data-ok]').onclick = function () {
+        ler(); erros = {};
+        var nome = cli ? cli.nome : q.trim();
+        if (!cli) {
+          var iguais = C.carregar().filter(function (c) { return norm(c.nome) === norm(nome); });
+          var ativo = iguais.filter(function (c) { return c.status !== 'inativo'; })[0];
+          if (ativo) { cli = ativo; r.clienteId = ativo.id; if (!r.origem) r.origem = 'Cliente antigo'; NJ.toast('Já existe o cliente ' + C.nomeProprio(ativo.nome) + ': o lead foi ligado a ele.', 'info'); }
+          else if (iguais.length) erros.nome = C.nomeProprio(iguais[0].nome) + ' está inativo em Clientes. Reative o cadastro para abrir um lead.';
+        }
+        if (String(nome || '').trim().length < 3) erros.nome = 'Digite o nome do lead (pelo menos 3 letras) ou escolha um cliente.';
+        if (!r.area) erros.area = 'Escolha a área jurídica.';
+        if (!cli && ['PF', 'PJ'].indexOf(r.tipoPessoa) < 0) erros.tipoPessoa = 'Escolha o tipo de pessoa.';
+        if (Object.keys(erros).length) { aberto = false; desenharNL(erros.nome ? '#nl-cli' : null); return; }
+        var l = M.criar({ clienteId: cli ? cli.id : null, nome: cli ? cli.nome : C.nomeProprio(nome), tipoPessoa: cli ? cli.tipo : r.tipoPessoa, documento: cli ? (cli.documento || '') : '',
+          celular: NJ.fmt.digitos(r.celular), telefone: NJ.fmt.digitos(r.telefone), email: String(r.email || '').trim(),
+          origem: r.origem, area: r.area, servico: String(r.servico || '').trim(), resumo: String(r.resumo || '').trim(), responsavel: r.responsavel });
+        d.fechar(); NJ.toast('Lead criado em Qualificação.'); if (ver !== 'pipeline') trocarVer('pipeline'); else desenhar();
+        abrirLead(l.id);
+      };
+      desenharNL('#nl-cli');
+    }
+
+    /* ---------------- DIÁLOGO DO LEAD (LeadWorkflowDialog) ---------------- */
+    function abrirLead(id, abaInicial) {
+      var lead = M.obter(id); if (!lead) return;
+      var aba = abaInicial || 'etapa', erros = {};
+      var r = { area: lead.area, servico: lead.servico, origem: lead.origem, resumo: lead.resumo, responsavel: lead.responsavel,
+        nome: lead.nome, tipoPessoa: lead.tipoPessoa, documento: lead.documento, celular: lead.celular, telefone: lead.telefone, email: lead.email,
+        fechamento: M.copia(lead.fechamento || { valor: null, exito: null, parcelas: [] }),
+        gerarQtd: ((lead.fechamento && lead.fechamento.parcelas) || []).length || 1,
+        gerarVenc: (((lead.fechamento && lead.fechamento.parcelas) || [])[0] || {}).vencimento || M.maisHoras(M.agora(), 24 * 10).slice(0, 10) };
+      var d = dialogo({ classe: 'nj-crm-dialogo', largura: 920, aoFechar: function () { desenhar(); } });
+      var u = new URLSearchParams(location.search); u.set('lead', id); history.replaceState(null, '', location.pathname + '?' + u);
+      var fecharOriginal = d.fechar;
+      d.fechar = function () { var u2 = new URLSearchParams(location.search); u2.delete('lead'); history.replaceState(null, '', location.pathname + (u2.toString() ? '?' + u2 : '')); fecharOriginal(); };
+      d.fundo.querySelector('[data-fechar]').onclick = function (e) { e.stopImmediatePropagation(); fecharComRascunho(); };
+
+      function alterado() {
+        var l = lead;
+        return ['area', 'servico', 'origem', 'resumo', 'responsavel', 'nome', 'tipoPessoa', 'celular', 'telefone', 'email'].some(function (k) { return String(r[k] || '') !== String(l[k] || ''); }) ||
+          JSON.stringify(normFech(r.fechamento)) !== JSON.stringify(normFech(l.fechamento || {}));
+      }
+      function normFech(f) { return { valor: f.valor == null ? null : Number(f.valor), exito: f.exito == null || f.exito === '' ? null : Number(f.exito), parcelas: (f.parcelas || []).map(function (p) { return { valor: Number(p.valor) || 0, vencimento: p.vencimento || '' }; }) }; }
+      function fecharComRascunho() {
+        if (!ativoEdit() || !alterado()) { d.fechar(); return; }
+        NJ.confirmar({ titulo: 'Descartar alterações?', texto: 'Há alterações não salvas neste lead.', botao: 'Descartar', perigo: true }).then(function (ok) { if (ok) d.fechar(); });
+      }
+      function ativoEdit() { return M.ativo(lead); }
+      function proxima() { var i = M.ETAPAS.findIndex(function (e) { return e.id === lead.etapa; }); return M.ETAPAS[i + 1] || null; }
+      function anterior() { var i = M.ETAPAS.findIndex(function (e) { return e.id === lead.etapa; }); return i > 0 ? M.ETAPAS[i - 1] : null; }
+
+      function cabecalho() {
+        var s = M.situacao(lead);
+        d.cab.innerHTML = '<div class="nj-gaveta-rotulo">Lead #' + lead.id + ' · criado ' + esc(M.tempoRelativo(lead.criadoEm)) + '</div>' +
+          '<div class="nj-modal-title">' + esc(C.nomeProprio(lead.nome)) + '</div>' +
+          '<div class="nj-row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chipEtapa(s) +
+            (lead.clienteId ? '<span class="nj-chip nj-chip--info">Cliente já cadastrado</span>' : '') +
+            (lead.origem ? '<span class="nj-chip">' + esc(lead.origem) + '</span>' : '') +
+            (M.pendente(lead) ? chipFu(lead.followup) : '') +
+            '<span class="nj-modal-subtitle" style="margin:0">' + esc([lead.area, lead.servico].filter(Boolean).join(' · ')) + ' · ' + esc(lead.responsavel) + '</span></div>' +
+          '<div class="nj-crm-etapas" data-regra="CRM-02">' + M.ETAPAS.map(function (e, i) {
+            var idx = M.ETAPAS.findIndex(function (x) { return x.id === lead.etapa; });
+            var cls = lead.conversao || i < idx ? 'is-feita' : i === idx ? 'is-atual' : '';
+            return '<div class="nj-crm-etapa ' + cls + '"><span class="nj-crm-etapa-n">' + (cls === 'is-feita' ? '<span class="material-icons" style="font-size:14px">check</span>' : i + 1) + '</span>' + e.rotulo + '</div>';
+          }).join('') + '<div class="nj-crm-etapa ' + (lead.conversao ? 'is-atual' : '') + '"><span class="nj-crm-etapa-n"><span class="material-icons" style="font-size:14px">how_to_reg</span></span>Cliente</div></div>';
+      }
+      function abasHtml() {
+        var n = (lead.documentos || []).length;
+        return '<div class="nj-tabs" role="tablist" style="margin:-20px -24px 16px;padding:0 12px">' +
+          [['etapa', 'flag', lead.conversao ? 'Conversão' : M.ativo(lead) ? 'Etapa atual' : 'Situação'], ['dados', 'person', 'Dados do lead'], ['arquivos', 'folder', 'Documentos', n], ['historico', 'history', 'Histórico']].map(function (a) {
+            return '<button class="nj-tab' + (aba === a[0] ? ' is-active' : '') + '" type="button" role="tab" data-aba="' + a[0] + '"><span class="material-icons">' + a[1] + '</span>' + a[2] +
+              (a[3] ? '<span class="nj-tab-count nj-tab-count--neutral">' + a[3] + '</span>' : '') + '</button>';
+          }).join('') + '</div>';
+      }
+
+      /* ----- slots de documentos ----- */
+      function slot(tipo, editavel) {
+        var t = M.TIPOS_DOC[tipo], lista = M.docs(lead, tipo);
+        var pode = editavel && M.podeAnexar(lead, tipo);
+        return '<div class="nj-crm-doc' + (tipo === 'SignedContract' ? ' is-contrato' : '') + '"><div class="nj-crm-doc-tit"><span class="material-icons">' + t.icone + '</span>' + esc(t.rotulo) +
+          '<span class="nj-label-opt" style="text-transform:none;letter-spacing:0;font-weight:400">(opcional)</span></div>' +
+          (lista.length ? lista.map(function (x) {
+            return '<div class="nj-crm-arq"><span class="material-icons">' + (/pdf/.test(x.contentType) || /\.pdf$/i.test(x.nome) ? 'picture_as_pdf' : 'image') + '</span>' +
+              '<div class="nj-crm-arq-nome"><a href="#" data-ver-doc="' + x.id + '">' + esc(x.nome) + '</a><div class="nj-cell-sub">' + tamanho(x.tamanho) + ' · ' + NJ.fmt.data(x.em) + '</div></div>' +
+              (pode ? '<button class="nj-icon-btn" type="button" data-remover-doc="' + x.id + '" aria-label="Remover" data-tip="Remover"><span class="material-icons">delete_outline</span></button>' : '') + '</div>';
+          }).join('') : '<div class="nj-crm-doc-vazio">' + (pode ? 'Nenhum arquivo.' : 'Não enviado.') + '</div>') +
+          (pode && (!t.unico || !lista.length) ? '<button class="nj-btn nj-btn--sm nj-btn--secondary" type="button" data-anexar="' + tipo + '"><span class="material-icons">upload_file</span>' + (tipo === 'SignedContract' ? 'Enviar contrato assinado' : 'Anexar') + '</button>' : '') +
+          (pode && t.unico && lista.length ? '<button class="nj-btn nj-btn--sm nj-btn--text" type="button" data-anexar="' + tipo + '"><span class="material-icons">sync</span>Substituir</button>' : '') +
+          '</div>';
+      }
+
+      /* ----- conteúdo por etapa ----- */
+      function etapaHtml() {
+        if (lead.conversao) return convertidoHtml();
+        if (lead.perda || lead.descarte) {
+          var x = lead.descarte || lead.perda;
+          return '<div class="nj-strip nj-strip--danger" data-regra="CRM-10"><span class="material-icons">' + (lead.descarte ? 'delete_outline' : 'thumb_down_off_alt') + '</span><div>' +
+            '<b>' + (lead.descarte ? 'Descartado' : 'Perdido em ' + esc(M.ROTULOS[lead.perda.etapa])) + '</b> em ' + NJ.fmt.dataHora(x.em) + ' por ' + esc(x.por) + '. Motivo: ' + esc(x.motivo || '—') + (x.obs ? ' — ' + esc(x.obs) : '') + '.' +
+            '<br>Está na lixeira: exclusão definitiva em <b>' + NJ.fmt.data(M.exclusaoEm(lead)) + '</b> (' + M.diasParaExcluir(lead) + ' dias). Dá para restaurar até lá.</div></div>' + resumoFechamentoHtml();
+        }
+        var fu = M.pendente(lead) ? '<div class="nj-strip nj-strip--warning" style="margin-bottom:16px" data-regra="CRM-06"><span class="material-icons">notifications_active</span><div>Este lead está na fila de <b>Follow-ups</b> (' +
+          M.FOLLOWUP[lead.followup.status].rotulo.toLowerCase() + ') e por isso não aparece no Kanban.</div>' +
+          '<button class="nj-btn nj-btn--sm nj-btn--secondary" type="button" data-devolver-lead style="margin-left:auto;flex:none"><span class="material-icons">undo</span>Devolver ao Kanban</button></div>' : '';
+        var h = M.horasParaFollowup(lead);
+        var aviso = h != null ? '<div class="nj-field-help" style="margin:0 0 12px" data-regra="CRM-05"><span class="material-icons" style="font-size:15px;vertical-align:-3px">schedule</span> Sem andamento, vira follow-up em ' + Math.ceil(h) + ' h. Salvar ou anexar algo conta como andamento.</div>' : '';
+        if (lead.etapa === 'qualificacao') {
+          return fu + aviso + '<div class="nj-form-grid">' +
+            campo('Área jurídica', '<select class="nj-select" data-r="area">' + optsHtml(NJ.areasJuridicas(), r.area, 'Selecione') + '</select>', { req: true, erro: erros.area }) +
+            campo('Serviço', '<input class="nj-input" data-r="servico" maxlength="150" value="' + esc(r.servico || '') + '" placeholder="Ex.: Aposentadoria por idade">', { opc: true }) +
+            campo('Origem', '<select class="nj-select" data-r="origem">' + optsHtml(M.ORIGENS, r.origem, 'Selecione') + '</select>', { opc: true }) +
+            campo('Responsável', '<select class="nj-select" data-r="responsavel">' + optsHtml(M.equipe(), r.responsavel) + '</select>') +
+            campo('Resumo do caso', '<textarea class="nj-textarea" data-r="resumo" rows="5" maxlength="2000" placeholder="O que o lead contou, datas importantes, se o escritório atende…">' + esc(r.resumo || '') + '</textarea>', { span: 'nj-span-full', opc: true }) +
+            '</div>';
+        }
+        if (lead.etapa === 'contato') {
+          return fu + aviso + '<div class="nj-strip nj-strip--info" style="margin-bottom:12px" data-regra="CRM-07"><span class="material-icons">info</span><div>Documentos <b>opcionais</b>. PDF ou imagem, até <b>10 MB</b> por arquivo. RG e comprovante: um de cada; outros documentos: quantos precisar.</div></div>' +
+            '<div class="nj-crm-docs">' + slot('IdentityDocument', true) + slot('AddressProof', true) + slot('Other', true) + '</div>' +
+            '<div class="nj-form-grid" style="margin-top:16px">' + campo('Resumo do caso', '<textarea class="nj-textarea" data-r="resumo" rows="3" maxlength="2000">' + esc(r.resumo || '') + '</textarea>', { span: 'nj-span-full', opc: true }) + '</div>';
+        }
+        if (lead.etapa === 'fechamento') return fu + fechamentoHtml();
+        /* assinatura */
+        var tem = M.temContratoAssinado(lead);
+        return fu + '<div class="nj-crm-docs" style="grid-template-columns:1fr">' + slot('SignedContract', true) + '</div>' +
+          (tem ? '<div class="nj-strip nj-strip--success" style="margin-top:12px" data-regra="CRM-09"><span class="material-icons">verified</span><div>Contrato assinado recebido. Quando estiver tudo certo, clique em <b>Converter Lead em Cliente</b>. A conversão não é automática.</div></div>'
+               : '<div class="nj-strip nj-strip--info" style="margin-top:12px" data-regra="CRM-09"><span class="material-icons">info</span><div>O contrato assinado é <b>opcional</b>. Dá para converter sem ele: o caso nasce como <b>Aguardando contrato</b> e o contrato é registrado depois, no próprio caso.</div></div>') +
+          resumoFechamentoHtml();
+      }
+      function fechamentoHtml() {
+        var f = r.fechamento, compl = M.fechamentoCompleto(normFech(f)), pend = M.pendenciasFechamento(normFech(f));
+        return '<div class="nj-form-grid nj-form-grid--3" data-regra="CRM-08">' +
+          campo('Valor do contrato', '<div class="nj-input-wrap has-start"><span style="padding-left:12px;color:var(--nj-text-secondary);font-size:14px;position:absolute;left:0;top:50%;transform:translateY(-50%)">R$</span><input class="nj-input" data-f="valor" inputmode="decimal" style="padding-left:36px" value="' + esc(fmtValor(f.valor)) + '" placeholder="0,00"></div>', { opc: true, erro: erros.valor }) +
+          campo('Êxito', '<div class="nj-input-wrap"><input class="nj-input" data-f="exito" inputmode="decimal" value="' + esc(f.exito == null ? '' : String(f.exito).replace('.', ',')) + '" placeholder="0"><span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--nj-text-secondary)">%</span></div>', { opc: true, erro: erros.exito, ajuda: 'Percentual sobre o resultado (0 a 100).' }) +
+          '<div></div>' +
+          '<div class="nj-form-section nj-span-full">Parcelas</div>' +
+          campo('Quantidade', '<input class="nj-input" type="text" inputmode="numeric" maxlength="2" data-g="gerarQtd" value="' + esc(r.gerarQtd) + '">') +
+          campo('1º vencimento', '<input class="nj-input" type="date" data-g="gerarVenc" value="' + esc(r.gerarVenc) + '">') +
+          '<div class="nj-span-full">' + (f.parcelas.length ? '<table class="nj-table nj-crm-parcelas"><thead><tr><th style="width:56px">Nº</th><th>Valor</th><th>Vencimento</th><th class="nj-col-actions"></th></tr></thead><tbody>' +
+            f.parcelas.map(function (p, i) {
+              return '<tr><td>' + (i + 1) + '</td><td><input class="nj-input' + (erros['pv' + i] ? ' is-invalid' : '') + '" data-p="' + i + '" data-pk="valor" inputmode="decimal" placeholder="0,00" value="' + esc(fmtValor(p.valor)) + '">' + (erros['pv' + i] ? '<div class="nj-field-error">' + esc(erros['pv' + i]) + '</div>' : '') + '</td>' +
+                '<td><input class="nj-input' + (erros['pd' + i] ? ' is-invalid' : '') + '" type="date" data-p="' + i + '" data-pk="vencimento" value="' + esc(p.vencimento || '') + '">' + (erros['pd' + i] ? '<div class="nj-field-error">' + esc(erros['pd' + i]) + '</div>' : '') + '</td>' +
+                '<td class="nj-col-actions"><button class="nj-icon-btn" type="button" data-tirar="' + i + '" aria-label="Remover parcela" data-tip="Remover parcela"><span class="material-icons">delete_outline</span></button></td></tr>';
+            }).join('') + '</tbody><tfoot><tr><td></td><td colspan="3"><b>' + din(M.somaParcelas(normFech(f))) + '</b> em ' + f.parcelas.length + ' parcela(s)</td></tr></tfoot></table>'
+            : '<div class="nj-crm-doc-vazio" style="padding:8px 0">Nenhuma parcela. Informe o valor do contrato para calcular, ou adicione uma por uma.</div>') +
+            '<button class="nj-btn nj-btn--sm nj-btn--text" type="button" data-mais-parcela style="margin-top:6px"><span class="material-icons">add</span>Adicionar parcela</button></div>' +
+          '</div>' +
+          (compl ? '<div class="nj-strip nj-strip--success" style="margin-top:16px"><span class="material-icons">task_alt</span><div><b>Fechamento completo.</b> Na conversão serão geradas <b>' + f.parcelas.length + ' conta(s) a receber</b> no Financeiro.</div></div>'
+                 : '');
+      }
+      function resumoFechamentoHtml() {
+        var f = lead.fechamento || {};
+        if (!(f.valor > 0) && !f.exito && !(f.parcelas || []).length) return '';
+        return '<div class="nj-form-section" style="margin-top:20px">Fechamento</div><div class="nj-ro-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' +
+          '<div><div class="nj-readonly-label">Valor</div><div class="nj-readonly-value">' + (f.valor > 0 ? din(f.valor) : '—') + '</div></div>' +
+          '<div><div class="nj-readonly-label">Êxito</div><div class="nj-readonly-value">' + (f.exito ? String(f.exito).replace('.', ',') + '%' : '—') + '</div></div>' +
+          '<div><div class="nj-readonly-label">Parcelas</div><div class="nj-readonly-value">' + ((f.parcelas || []).length ? f.parcelas.length + 'x · 1º venc. ' + NJ.fmt.data(f.parcelas[0].vencimento) : '—') +
+            (M.fechamentoCompleto(f) ? ' <span class="nj-chip nj-chip--success">Completo</span>' : ' <span class="nj-chip nj-chip--warning">Incompleto</span>') + '</div></div></div>';
+      }
+      function convertidoHtml() {
+        var cv = lead.conversao, porDoc = {};
+        (cv.copias || []).forEach(function (c) { porDoc[c.documentoId] = c; });
+        return '<div class="nj-strip nj-strip--success" data-regra="CRM-09"><span class="material-icons">how_to_reg</span><div><b>Convertido em cliente</b> em ' + NJ.fmt.dataHora(cv.em) + ' por ' + esc(cv.por) + '.<br>' +
+          'Cliente: ' + (cv.clienteId ? '<a href="#" data-abrir-cliente="' + cv.clienteId + '">' + esc(cv.clienteNome) + '</a>' : esc(cv.clienteNome)) +
+          (cv.casoId ? ' · Caso <a href="#" data-abrir-caso="' + cv.casoId + '">' + esc(cv.casoNumero) + '</a>' : '') +
+          ' · ' + (cv.contasGeradas ? cv.contasGeradas + ' conta(s) a receber geradas' : 'sem contas a receber (fechamento incompleto)') + '.<br>Lead convertido nunca vai para a lixeira.</div></div>' +
+          '<div class="nj-form-section" style="margin-top:20px">Documentos copiados para o cliente</div>' +
+          '<p class="nj-field-help" style="margin:0 0 8px">Pasta <b>' + esc(cv.pasta) + '</b> na raiz dos Arquivos do cliente. Cada arquivo guarda de qual lead e documento veio (origem).</p>' +
+          ((lead.documentos || []).length ? '<table class="nj-table"><thead><tr><th>Documento do lead</th><th>Tipo</th><th>No cliente</th></tr></thead><tbody>' + lead.documentos.map(function (x) {
+            var c = porDoc[x.id];
+            return '<tr><td><a href="#" data-ver-doc="' + x.id + '">' + esc(x.nome) + '</a></td><td>' + esc(M.TIPOS_DOC[x.tipo].rotulo) + '</td><td>' + (c ? '<span class="material-icons" style="font-size:15px;vertical-align:-3px;color:var(--nj-success)">subdirectory_arrow_right</span> ' + esc(cv.pasta) + ' / ' + esc(c.nome) : '<span class="nj-muted">' + esc(cv.pasta) + '</span>') + '</td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="nj-muted">Nenhum documento.</div>') + resumoFechamentoHtml();
+      }
+      function dadosHtml() {
+        var ed = M.ativo(lead), trav = !!lead.clienteId, cli = lead.clienteId ? C.obter(lead.clienteId) : null;
+        var ro = !ed ? ' readonly disabled' : '';
+        return (trav ? '<div class="nj-strip nj-strip--info" style="margin-bottom:16px" data-regra="CRM-04"><span class="material-icons">person</span><div>Novo atendimento de cliente já cadastrado' +
+            (cli ? ': <a href="#" data-abrir-cliente="' + cli.id + '">' + esc(C.nomeProprio(cli.nome)) + '</a>' : '') + '. O nome vem do cadastro. Alterar contatos aqui <b>não muda o cadastro</b> do cliente.</div></div>' : '') +
+          '<div class="nj-form-grid">' +
+          campo(trav ? 'Cliente' : 'Nome (novo cliente)', '<div class="nj-input-wrap' + (trav && cli && cli.documento ? '' : '') + '"><input class="nj-input" data-r="nome" maxlength="150" value="' + esc(trav ? C.nomeProprio(r.nome) : r.nome) + '"' + (trav ? ' readonly' : ro) + '>' +
+            (trav && cli && cli.documento ? '<span class="nj-combo-doc">' + esc(C.documentoFmt(cli)) + '</span>' : '') + '</div>', { span: 'nj-span-full', req: true, erro: erros.nome,
+            ajuda: trav ? '' : 'Na conversão, o cliente é cadastrado em Clientes com este nome e o tipo de pessoa.' }) +
+          (trav ? '' : campo('Tipo de pessoa', '<select class="nj-select" data-r="tipoPessoa"' + ro + '>' + optsHtml([['PF', 'Pessoa física (CPF)'], ['PJ', 'Pessoa jurídica (CNPJ)']], r.tipoPessoa || 'PF') + '</select>', { req: true, span: 'nj-span-full' })) +
+          campo('Celular', '<input class="nj-input" data-r="celular" value="' + esc(r.celular ? NJ.fmt.telefone(r.celular) : '') + '"' + ro + '>', { opc: true }) +
+          campo('Telefone', '<input class="nj-input" data-r="telefone" value="' + esc(r.telefone ? NJ.fmt.telefone(r.telefone) : '') + '"' + ro + '>', { opc: true }) +
+          campo('E-mail', '<input class="nj-input" data-r="email" type="email" value="' + esc(r.email || '') + '"' + ro + '>', { span: 'nj-span-full', opc: true }) +
+          campo('Área jurídica', '<select class="nj-select" data-r="area"' + ro + '>' + optsHtml(NJ.areasJuridicas(), r.area, 'Selecione') + '</select>', { req: true, erro: erros.area }) +
+          campo('Serviço', '<input class="nj-input" data-r="servico" value="' + esc(r.servico || '') + '"' + ro + '>', { opc: true }) +
+          campo('Origem', '<select class="nj-select" data-r="origem"' + ro + '>' + optsHtml(M.ORIGENS, r.origem, 'Selecione') + '</select>', { opc: true }) +
+          campo('Responsável', '<select class="nj-select" data-r="responsavel"' + ro + '>' + optsHtml(M.equipe(), r.responsavel) + '</select>') +
+          '</div>';
+      }
+      function arquivosHtml() {
+        var ed = M.ativo(lead);
+        return '<p class="nj-field-help" style="margin:0 0 12px">RG, comprovante e outros documentos são anexados na etapa <b>Contato</b>; o contrato assinado, na etapa <b>Assinatura</b>. ' +
+          (lead.conversao ? 'O lead foi convertido: os documentos continuam aqui para consulta e também estão nos Arquivos do cliente.' : 'Na conversão, todos vão para os Arquivos do cliente.') + '</p>' +
+          '<div class="nj-crm-docs">' + slot('IdentityDocument', ed) + slot('AddressProof', ed) + slot('Other', ed) + slot('SignedContract', ed) + '</div>';
+      }
+      function historicoHtml() {
+        var ic = { criacao: 'add_circle_outline', etapa: 'swap_horiz', documento: 'attach_file', followup: 'notifications', perda: 'thumb_down_off_alt', descarte: 'delete_outline', restauracao: 'restore', conversao: 'how_to_reg', edicao: 'edit' };
+        return '<ul class="nj-timeline">' + (lead.historico || []).slice().reverse().map(function (h) {
+          return '<li><div class="nj-timeline-meta"><span class="material-icons" style="font-size:14px;vertical-align:-2px">' + (ic[h.tipo] || 'history') + '</span> <b>' + esc(h.por) + '</b> · ' + NJ.fmt.dataHora(h.em) + '</div><div class="nj-timeline-text">' + esc(h.texto) + '</div></li>';
+        }).join('') + '</ul>';
+      }
+      function rodape() {
+        var ativoL = M.ativo(lead), prox = proxima(), ant = anterior(), tem = M.temContratoAssinado(lead);
+        var html = '';
+        if (ativoL) html += '<button class="nj-icon-btn" type="button" data-mais aria-label="Mais ações" data-tip="Mais ações"><span class="material-icons">more_vert</span></button>';
+        if (ativoL && ant) html += '<button class="nj-btn nj-btn--text" type="button" data-voltar><span class="material-icons">arrow_back</span>' + esc(ant.rotulo) + '</button>';
+        html += '<span class="nj-spacer"></span>';
+        if (M.naLixeira(lead)) html += '<button class="nj-btn nj-btn--secondary" type="button" data-x>Fechar</button><button class="nj-btn nj-btn--primary" type="button" data-restaurar-lead><span class="material-icons">restore_from_trash</span>Restaurar</button>';
+        else if (!ativoL) html += '<button class="nj-btn nj-btn--primary" type="button" data-x>Fechar</button>';
+        else {
+          html += '<button class="nj-btn nj-btn--secondary" type="button" data-salvar><span class="material-icons">save</span>Salvar</button>';
+          if (prox) html += '<button class="nj-btn nj-btn--primary" type="button" data-avancar>Avançar para ' + esc(prox.rotulo) + '<span class="material-icons">arrow_forward</span></button>';
+          else html += '<button class="nj-btn nj-btn--primary" type="button" data-converter data-regra="CRM-09"><span class="material-icons">how_to_reg</span>Converter Lead em Cliente</button>';
+        }
+        d.rodape.innerHTML = html;
+      }
+      function desenharLead(foco) {
+        cabecalho();
+        d.corpo.innerHTML = abasHtml() + '<div>' + (aba === 'etapa' ? etapaHtml() : aba === 'dados' ? dadosHtml() : aba === 'arquivos' ? arquivosHtml() : historicoHtml()) + '</div>';
+        rodape();
+        if (foco) { var el = d.corpo.querySelector(foco); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) { /* campo sem cursor */ } } }
+      }
+      function recarregar() { lead = M.obter(id); desenharLead(); }
+
+      /* ----- leitura dos campos e gravação ----- */
+      function ler() {
+        [].forEach.call(d.corpo.querySelectorAll('[data-r]'), function (el) { if (!el.readOnly || el.getAttribute('data-r') === 'documento') r[el.getAttribute('data-r')] = el.value; });
+        [].forEach.call(d.corpo.querySelectorAll('[data-f]'), function (el) {
+          var k = el.getAttribute('data-f'); r.fechamento[k] = k === 'exito' ? (el.value.trim() === '' ? null : lerValor(el.value)) : lerValor(el.value);
+        });
+        [].forEach.call(d.corpo.querySelectorAll('[data-g]'), function (el) { r[el.getAttribute('data-g')] = el.value; });
+        [].forEach.call(d.corpo.querySelectorAll('[data-p]'), function (el) {
+          var p = r.fechamento.parcelas[Number(el.getAttribute('data-p'))]; if (!p) return;
+          var k = el.getAttribute('data-pk'); p[k] = k === 'valor' ? lerValor(el.value) : el.value;
+        });
+      }
+      function gravar(silencioso) {
+        ler(); erros = {};
+        if (!r.area) erros.area = 'Escolha a área jurídica.';
+        if (String(r.nome || '').trim().length < 3) erros.nome = 'Informe o nome do lead.';
+        var ef = M.validarFechamento(normFech(r.fechamento)); Object.keys(ef).forEach(function (k) { erros[k] = ef[k]; });
+        if (Object.keys(erros).length) {
+          var deFech = Object.keys(erros).some(function (k) { return /^(p[vd]\d+|valor|exito)$/.test(k); });
+          if (erros.nome) aba = 'dados'; else if (deFech && lead.etapa === 'fechamento') aba = 'etapa';
+          desenharLead();
+          NJ.toast(deFech ? (lead.etapa === 'fechamento' ? 'Confira as parcelas: cada uma precisa de valor e vencimento.' : 'Há parcelas sem valor ou vencimento no fechamento. Volte para Fechamento para corrigir.') : 'Confira os campos destacados.', 'error');
+          return false;
+        }
+        var l = M.obter(id), mudou = alterado();
+        ['area', 'servico', 'origem', 'resumo', 'responsavel'].forEach(function (k) { l[k] = String(r[k] || '').trim(); });
+        if (!l.clienteId) { l.nome = r.nome.trim(); l.tipoPessoa = r.tipoPessoa === 'PJ' ? 'PJ' : 'PF'; }
+        l.celular = NJ.fmt.digitos(r.celular); l.telefone = NJ.fmt.digitos(r.telefone); l.email = String(r.email || '').trim();
+        var f = normFech(r.fechamento); l.fechamento = { valor: f.valor, exito: f.exito, parcelas: f.parcelas, em: (lead.fechamento && lead.fechamento.em) || M.hoje() };
+        if (mudou) { M.registrar(l, 'edicao', 'Dados do lead atualizados.'); M.tocar(l); }
+        M.salvar(l); lead = l;
+        if (!silencioso) NJ.toast(mudou ? 'Lead salvo.' : 'Nada mudou.', mudou ? 'success' : 'info');
+        return true;
+      }
+
+      /* 21/12/2026: soma das parcelas diferente do valor do contrato → avisa na confirmação, mas não bloqueia */
+      function salvarComAviso(silencioso, depois) {
+        ler();
+        var f = normFech(r.fechamento), soma = M.somaParcelas(f), total = f.valor || 0;
+        var dif = f.parcelas.length && Math.round(soma * 100) !== Math.round(total * 100);
+        var ef = M.validarFechamento(f);
+        if (!dif || Object.keys(ef).length) { if (gravar(silencioso) && depois) depois(); return; }   /* erros de validação aparecem primeiro */
+        NJ.confirmar({ titulo: 'Parcelas diferentes do valor do contrato',
+          texto: 'A soma das parcelas é ' + din(soma) + ' e o valor do contrato é ' + (total ? din(total) : 'vazio') + ' (diferença de ' + din(Math.abs(soma - total)) + '). ' +
+            'Você pode confirmar assim mesmo; nesse caso, na conversão o contrato é criado sem contas a receber.',
+          cancelar: 'Revisar parcelas', botao: 'Confirmar assim mesmo' })
+          .then(function (ok) { if (ok) { if (gravar(silencioso) && depois) depois(); } else { if (lead.etapa === 'fechamento') aba = 'etapa'; desenharLead(); } });
+      }
+
+      /* ----- eventos ----- */
+      d.corpo.addEventListener('click', function (e) {
+        var t;
+        if ((t = e.target.closest('[data-aba]'))) { ler(); aba = t.getAttribute('data-aba'); desenharLead(); return; }
+        if ((t = e.target.closest('[data-anexar]'))) {
+          var tipo = t.getAttribute('data-anexar'); ler();
+          pedirArquivo(null, function (f) {
+            var res = M.anexar(M.obter(id), tipo, f);
+            if (!res.ok) { NJ.toast(res.erro, 'error'); return; }
+            NJ.toast(M.TIPOS_DOC[tipo].rotulo + ' anexado.'); lead = M.obter(id); desenharLead();
+          });
+          return;
+        }
+        if ((t = e.target.closest('[data-remover-doc]'))) {
+          var docId = t.getAttribute('data-remover-doc');
+          NJ.confirmar({ titulo: 'Remover o documento?', texto: 'O arquivo sai do lead.', botao: 'Remover', perigo: true }).then(function (ok) { if (ok) { ler(); M.removerDocumento(M.obter(id), docId); lead = M.obter(id); desenharLead(); } });
+          return;
+        }
+        if ((t = e.target.closest('[data-ver-doc]'))) { e.preventDefault(); verDocumento(lead, t.getAttribute('data-ver-doc')); return; }
+        if (e.target.closest('[data-mais-parcela]')) {
+          ler(); var ps = r.fechamento.parcelas, ult = ps[ps.length - 1];
+          ps.push({ valor: null, vencimento: ult && ult.vencimento ? K.somaMeses(ult.vencimento, 1) : r.gerarVenc }); desenharLead(); return;
+        }
+        if ((t = e.target.closest('[data-tirar]'))) { ler(); r.fechamento.parcelas.splice(Number(t.getAttribute('data-tirar')), 1); desenharLead(); return; }
+        if (e.target.closest('[data-devolver-lead]')) { M.devolver(M.obter(id)); NJ.toast('Lead devolvido ao Kanban.'); recarregar(); return; }
+        if ((t = e.target.closest('[data-abrir-cliente]'))) { e.preventDefault(); NJ.abrirAba('paginas/cliente.html?id=' + t.getAttribute('data-abrir-cliente') + '&aba=arquivos'); return; }
+        if ((t = e.target.closest('[data-abrir-caso]'))) { e.preventDefault(); NJ.abrirAba('paginas/contrato.html?id=' + t.getAttribute('data-abrir-caso')); }
+      });
+      /* CRM-08 (21/12/2026): sem botão "Gerar parcelas" — recalcula ao mudar a quantidade, o 1º vencimento ou o valor */
+      function recalcular(foco) {
+        ler();
+        var tot = r.fechamento.valor, qtd = Math.min(60, Math.max(1, parseInt(r.gerarQtd, 10) || 0));
+        if (!(parseInt(r.gerarQtd, 10) >= 1)) return;
+        r.fechamento.parcelas = tot > 0 && r.gerarVenc ? K.gerarParcelas(tot, qtd, r.gerarVenc).map(function (p) { return { valor: p.valor, vencimento: p.vencimento }; }) : r.fechamento.parcelas;
+        desenharLead(foco);
+      }
+      d.corpo.addEventListener('input', function (e) {
+        if (e.target.matches('[data-pk]')) {   /* corrigiu a parcela: some o erro dela e o total se atualiza */
+          var k = (e.target.getAttribute('data-pk') === 'valor' ? 'pv' : 'pd') + e.target.getAttribute('data-p');
+          delete erros[k]; e.target.classList.remove('is-invalid');
+          var msg = e.target.parentNode.querySelector('.nj-field-error'); if (msg) msg.remove();
+          var soma = 0; [].forEach.call(d.corpo.querySelectorAll('[data-pk="valor"]'), function (x) { soma += Math.round((lerValor(x.value) || 0) * 100); });
+          var tot = d.corpo.querySelector('.nj-crm-parcelas tfoot b'); if (tot) tot.textContent = din(soma / 100);
+          return;
+        }
+        if (!e.target.matches('[data-g="gerarQtd"]')) return;
+        var v = e.target.value.replace(/\D/g, '');
+        if (v === '') { e.target.value = ''; return; }              /* apagou para digitar outro número: espera */
+        v = String(Math.min(60, Math.max(1, Number(v))));            /* 0 vira 1; acima de 60 vira 60 */
+        e.target.value = v;
+        recalcular('[data-g="gerarQtd"]');
+      });
+      d.corpo.addEventListener('change', function (e) {
+        if (e.target.matches('[data-g="gerarQtd"]') && !e.target.value.trim()) { e.target.value = '1'; recalcular(); }   /* saiu do campo vazio → 1 parcela */
+        else if (e.target.matches('[data-g="gerarVenc"]')) recalcular();
+        else if (e.target.matches('[data-f="valor"]')) recalcular();
+      });
+      d.corpo.addEventListener('focusout', function (e) {
+        if (e.target.matches('[data-f="valor"], [data-pk="valor"]')) { var v = lerValor(e.target.value); e.target.value = fmtValor(v); }
+      });
+      d.rodape.addEventListener('click', function (e) {
+        var t;
+        if (e.target.closest('[data-x]')) { d.fechar(); return; }
+        if (e.target.closest('[data-salvar]')) { salvarComAviso(false, function () { desenharLead(); }); return; }
+        if (e.target.closest('[data-avancar]')) {
+          salvarComAviso(true, function () { var p = proxima(); M.mover(M.obter(id), p.id); NJ.toast('Lead avançou para ' + p.rotulo + '.'); aba = 'etapa'; recarregar(); });
+          return;
+        }
+        if (e.target.closest('[data-voltar]')) {
+          var a = anterior();
+          NJ.confirmar({ titulo: 'Voltar para ' + a.rotulo + '?', texto: 'Documentos, fechamento e histórico são mantidos.', botao: 'Voltar' }).then(function (ok) {
+            if (!ok) return; if (!gravar(true)) return; M.mover(M.obter(id), a.id); recarregar();
+          });
+          return;
+        }
+        if (e.target.closest('[data-converter]')) { salvarComAviso(true, function () { converter(M.obter(id), function () { aba = 'etapa'; recarregar(); }); }); return; }
+        if (e.target.closest('[data-restaurar-lead]')) { restaurar(lead, recarregar); return; }
+        if ((t = e.target.closest('[data-mais]'))) {
+          NJ.abrirMenu(t, [
+            { icone: 'thumb_down_off_alt', texto: 'Marcar como perdido', acao: function () { perder(lead, recarregar); } },
+            { icone: 'delete_outline', texto: 'Descartar (lixeira)', perigo: true, acao: function () { descartarLead(lead, recarregar); } }
+          ]);
+        }
+      });
+      desenharLead();
+    }
+
+    /* CRM-10 (22/12/2026): um modal só para mandar à lixeira — escolhe "Perdido" (com motivo) ou "Descartado" */
+    function paraLixeira(l, tipo, depois) {
+      var esc2 = esc, d = dialogo({ classe: 'nj-modal--small' }), escolha = tipo || 'perdido';
+      d.cab.innerHTML = '<div class="nj-modal-title">Mandar para a lixeira</div><div class="nj-modal-subtitle">' + esc2(C.nomeProprio(l.nome)) + ' · ' + esc2(M.ROTULOS[l.etapa]) + '</div>';
+      function corpo() {
+        d.corpo.innerHTML = '<div class="nj-form-grid">' +
+          campo('O que aconteceu?', '<div class="nj-segmented" role="radiogroup" id="lx-tipo">' + [['perdido', 'Perdido', 'thumb_down_off_alt'], ['descartado', 'Descarte', 'delete_outline']].map(function (t) {
+            return '<button type="button" class="nj-segment' + (escolha === t[0] ? ' is-active' : '') + '" role="radio" aria-checked="' + (escolha === t[0]) + '" data-lx="' + t[0] + '"><span class="material-icons">' + t[2] + '</span>' + t[1] + '</button>';
+          }).join('') + '</div>', { span: 'nj-span-full', req: true,
+            ajuda: escolha === 'perdido' ? 'O lead não fechou com o escritório.' : 'Cadastro duplicado, teste ou contato sem relação com o escritório.' }) +
+          (escolha === 'perdido'
+            ? campo('Motivo', '<select class="nj-select" id="pd-motivo">' + optsHtml(M.MOTIVOS_PERDA, '', 'Selecione') + '</select>', { span: 'nj-span-full', req: true }) +
+              campo('Observação', '<textarea class="nj-textarea" id="pd-obs" rows="2" maxlength="300"></textarea>', { span: 'nj-span-full', opc: true })
+            : campo('Motivo do descarte', '<input class="nj-input" id="pd-desc" maxlength="150" placeholder="Ex.: cadastro duplicado">', { span: 'nj-span-full', opc: true })) +
+          '</div><p class="nj-field-help">Fica ' + M.DIAS_LIXEIRA + ' dias na lixeira e pode ser restaurado nesse prazo. Depois é excluído de vez.</p>';
+      }
+      d.rodape.innerHTML = '<button class="nj-btn nj-btn--secondary" type="button" data-x>Cancelar</button><span class="nj-spacer"></span><button class="nj-btn nj-btn--danger-filled" type="button" data-ok><span class="material-icons">delete_outline</span>Mandar para a lixeira</button>';
+      d.corpo.addEventListener('click', function (e) { var b = e.target.closest('[data-lx]'); if (b) { escolha = b.getAttribute('data-lx'); corpo(); } });
+      d.rodape.querySelector('[data-x]').onclick = d.fechar;
+      d.rodape.querySelector('[data-ok]').onclick = function () {
+        if (escolha === 'perdido') {
+          if (!$('pd-motivo').value) { $('pd-motivo').focus(); NJ.toast('Escolha o motivo.', 'error'); return; }
+          M.marcarPerdido(M.obter(l.id), $('pd-motivo').value, $('pd-obs').value.trim()); NJ.toast('Lead marcado como perdido e enviado para a lixeira.');
+        } else { M.descartar(M.obter(l.id), $('pd-desc').value.trim() || 'Descartado pelo usuário'); NJ.toast('Lead descartado e enviado para a lixeira.'); }
+        d.fechar(); if (depois) depois();
+      };
+      corpo();
+    }
+    function perder(l, depois) {
+      var d = dialogo({ classe: 'nj-modal--small' });
+      d.cab.innerHTML = '<div class="nj-modal-title">Marcar como perdido</div><div class="nj-modal-subtitle">' + esc(C.nomeProprio(l.nome)) + ' · ' + esc(M.ROTULOS[l.etapa]) + '</div>';
+      d.corpo.innerHTML = '<div class="nj-form-grid">' + campo('Motivo', '<select class="nj-select" id="pd-motivo">' + optsHtml(M.MOTIVOS_PERDA, '', 'Selecione') + '</select>', { span: 'nj-span-full', req: true }) +
+        campo('Observação', '<textarea class="nj-textarea" id="pd-obs" rows="2" maxlength="300"></textarea>', { span: 'nj-span-full', opc: true }) + '</div>' +
+        '<p class="nj-field-help">O lead vai para a lixeira e aparece no histórico do Pipeline. Pode ser restaurado em até ' + M.DIAS_LIXEIRA + ' dias.</p>';
+      d.rodape.innerHTML = '<button class="nj-btn nj-btn--secondary" type="button" data-x>Cancelar</button><span class="nj-spacer"></span><button class="nj-btn nj-btn--danger-filled" type="button" data-ok>Marcar como perdido</button>';
+      d.rodape.querySelector('[data-x]').onclick = d.fechar;
+      d.rodape.querySelector('[data-ok]').onclick = function () {
+        if (!$('pd-motivo').value) { $('pd-motivo').focus(); NJ.toast('Escolha o motivo.', 'error'); return; }
+        M.marcarPerdido(M.obter(l.id), $('pd-motivo').value, $('pd-obs').value.trim()); d.fechar(); NJ.toast('Lead marcado como perdido.'); if (depois) depois();
+      };
+    }
+    function descartarLead(l, depois) {
+      NJ.confirmar({ titulo: 'Descartar o lead?', texto: 'Use para cadastro duplicado, teste ou contato sem relação com o escritório. Fica ' + M.DIAS_LIXEIRA + ' dias na lixeira e depois é excluído de vez.', botao: 'Descartar', perigo: true })
+        .then(function (ok) { if (!ok) return; M.descartar(M.obter(l.id), 'Descartado pelo usuário'); NJ.toast('Lead enviado para a lixeira.'); if (depois) depois(); });
+    }
+
+    /* ---------------- PRÉVIA DE DOCUMENTO (LeadDocumentViewer) ---------------- */
+    function verDocumento(l, docId) {
+      var x = (l.documentos || []).filter(function (y) { return y.id === docId; })[0]; if (!x) return;
+      var pdf = /pdf/.test(x.contentType) || /\.pdf$/i.test(x.nome);
+      var d = dialogo({ classe: 'nj-file-viewer' + (pdf ? ' is-pdf' : ''), largura: 820 });
+      d.cab.innerHTML = '<div class="nj-modal-title">' + esc(x.nome) + '</div><div class="nj-modal-subtitle">' + esc(M.TIPOS_DOC[x.tipo].rotulo) + ' · ' + tamanho(x.tamanho) + ' · enviado por ' + esc(x.por) + ' em ' + NJ.fmt.dataHora(x.em) + '</div>';
+      d.corpo.innerHTML = '<div class="nj-crm-preview' + (pdf ? '' : ' is-img') + '"><div class="nj-crm-preview-pag">' +
+        '<div class="nj-crm-preview-marca">Documento de exemplo</div>' +
+        '<div class="nj-crm-preview-tit">' + esc(M.TIPOS_DOC[x.tipo].rotulo) + '</div>' +
+        '<div class="nj-crm-preview-linhas"><span></span><span></span><span style="width:70%"></span><span></span><span style="width:55%"></span><span></span><span style="width:80%"></span></div>' +
+        '<div class="nj-crm-preview-nome">' + esc(C.nomeProprio(l.nome)) + '</div></div></div>';
+      d.rodape.innerHTML = '<span class="nj-field-help" style="margin:0">No sistema real, a tela pede a prévia ao endpoint de preview e mostra o que a API devolver.</span><span class="nj-spacer"></span><button class="nj-btn nj-btn--secondary" type="button" data-x>Fechar</button>';
+      d.rodape.querySelector('[data-x]').onclick = d.fechar;
+    }
+
+    /* ---------------- CONVERSÃO (LeadConvertDialog) ---------------- */
+    function converter(l, depois) {
+      var p = M.previaConversao(l), escolha = null;
+      if (p.vinculado) escolha = { modo: 'vinculado', clienteId: p.vinculado.id };
+      else if (p.porDocumento) escolha = { modo: 'documento', clienteId: p.porDocumento.id };
+      else if (!p.possiveis.length) escolha = { modo: 'novo' };
+      var d = dialogo({ largura: 800 });
+      d.cab.innerHTML = '<div class="nj-gaveta-rotulo">Lead #' + l.id + ' · Assinatura</div><div class="nj-modal-title">Converter lead em cliente</div><div class="nj-modal-subtitle">' + esc(C.nomeProprio(l.nome)) + ' · ' + esc([l.area, l.servico].filter(Boolean).join(' · ')) + '</div>';
+      function secClienteHtml() {
+        if (p.vinculado) return '<div class="nj-strip nj-strip--info"><span class="material-icons">link</span><div>Este lead é um novo atendimento de <b>' + esc(C.nomeProprio(p.vinculado.nome)) + '</b> (' + esc(C.docRotulo(p.vinculado)) + '). ' +
+          'O lead é vinculado a esse cliente <b>sem alterar o cadastro</b>' + (!p.vinculado.documento && l.documento ? ', exceto o CPF/CNPJ, que estava vazio e será completado' : '') + '.</div></div>';
+        if (p.porDocumento) return '<div class="nj-strip nj-strip--info"><span class="material-icons">link</span><div>O ' + (l.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF') + ' do lead já é do cliente <b>' + esc(C.nomeProprio(p.porDocumento.nome)) + '</b>. O lead será vinculado a ele, sem alterar o cadastro.</div></div>';
+        var html = '';
+        if (p.possiveis.length) {
+          html += '<div class="nj-strip nj-strip--warning" style="margin-bottom:10px" data-regra="CRM-12"><span class="material-icons">person_search</span><div><b>Encontramos clientes parecidos.</b> Escolha um para vincular ou confirme que é outra pessoa. A escolha fica no histórico do lead.</div></div>' +
+            '<div class="nj-stack" style="display:flex;flex-direction:column;gap:8px" role="radiogroup">' + p.possiveis.map(function (m) {
+              var c = m.cliente, sel = escolha && escolha.modo === 'existente' && escolha.clienteId === c.id;
+              return '<label class="nj-crm-escolha' + (sel ? ' is-sel' : '') + '"><input type="radio" name="cv-escolha" value="c' + c.id + '"' + (sel ? ' checked' : '') + '>' +
+                '<div><div class="nj-dup-name">Vincular a ' + esc(C.nomeProprio(c.nome)) + '</div><div class="nj-dup-why">' + esc(m.motivos.join(', ')) + ' · ' + esc([M.mascaraDoc(c), M.mascaraFone(c), M.mascaraEmail(c)].filter(Boolean).join(' · ')) +
+                (!c.documento && l.documento ? ' · o CPF/CNPJ do lead completa o cadastro' : '') + '</div></div></label>';
+            }).join('') +
+            '<label class="nj-crm-escolha' + (escolha && escolha.modo === 'novo' ? ' is-sel' : '') + '"><input type="radio" name="cv-escolha" value="novo"' + (escolha && escolha.modo === 'novo' ? ' checked' : '') + '>' +
+              '<div><div class="nj-dup-name">É outra pessoa: criar novo cliente</div><div class="nj-dup-why">Cadastra ' + esc(C.nomeProprio(l.nome)) + ' em Clientes, só com o nome.</div></div></label></div>';
+        } else html += '<div class="nj-strip nj-strip--info"><span class="material-icons">person_add</span><div>Nenhum cliente parecido. Será cadastrado o cliente <b>' + esc(C.nomeProprio(l.nome)) + '</b> (' + (l.tipoPessoa === 'PJ' ? 'pessoa jurídica' : 'pessoa física') + ') em Clientes, <b>só com o nome e o tipo de pessoa</b>. O restante do cadastro pode ser completado depois.</div></div>';
+        return html;
+      }
+      function desenharCv() {
+        var f = l.fechamento || {};
+        d.corpo.innerHTML =
+          '<div class="nj-crm-cv-sec"><div class="nj-crm-cv-tit"><span class="nj-crm-cv-n">1</span>Cliente</div>' + secClienteHtml() + '</div>' +
+          '<div class="nj-crm-cv-sec"><div class="nj-crm-cv-tit"><span class="nj-crm-cv-n">2</span>Contrato e financeiro</div>' +
+            '<div class="nj-linhas" style="margin-bottom:10px"><div class="nj-crm-arq"><span class="material-icons">history_edu</span><div class="nj-crm-arq-nome">' +
+              (M.temContratoAssinado(l) ? 'Caso aberto como <b>Contratado</b>, com o contrato assinado <b>' + esc(M.docs(l, 'SignedContract')[0].nome) + '</b>.'
+                : 'Caso aberto como <b>Aguardando contrato</b>: o lead não tem contrato assinado. Registre o contrato depois, no caso.') + '</div></div></div>' +
+            (p.completo
+              ? '<div class="nj-strip nj-strip--success"><span class="material-icons">payments</span><div>Fechamento completo: serão geradas <b>' + f.parcelas.length + ' conta(s) a receber</b> (' + din(f.valor) + '), de ' + NJ.fmt.data(f.parcelas[0].vencimento) + ' a ' + NJ.fmt.data(f.parcelas[f.parcelas.length - 1].vencimento) + '.' +
+                  (f.exito ? ' O êxito de ' + String(f.exito).replace('.', ',') + '% fica anotado no caso, para lançar quando houver resultado.' : '') + '</div></div>'
+              : '<div class="nj-strip nj-strip--warning"><span class="material-icons">warning_amber</span><div><b>Fechamento incompleto</b> (falta ' + esc(p.pendencias.join(', ')) + '). O contrato será criado <b>sem contas a receber</b>; o histórico do lead registra isso e o escritório lança no Financeiro.</div></div>') +
+          '</div>' +
+          '<div class="nj-crm-cv-sec"><div class="nj-crm-cv-tit"><span class="nj-crm-cv-n">3</span>Documentos</div>' +
+            '<p class="nj-field-help" style="margin:0 0 8px">Todos os documentos do lead vão para a pasta abaixo, na raiz dos Arquivos do cliente. O lead continua com os seus, para consulta.</p>' +
+            '<div class="nj-crm-pasta"><span class="material-icons">folder</span><b>' + esc(p.pasta) + '</b></div>' +
+            '<div class="nj-crm-pasta-itens">' + (p.arquivos.length ? p.arquivos.map(function (x) {
+              return '<div class="nj-crm-arq"><span class="material-icons">subdirectory_arrow_right</span><div class="nj-crm-arq-nome">' + esc(x.nome) + '</div><span class="nj-chip">' + esc(M.TIPOS_DOC[x.tipo].rotulo) + '</span></div>';
+            }).join('') : '<div class="nj-muted">Nenhum documento no lead.</div>') + '</div>' +
+          '</div>';
+        d.rodape.innerHTML = '<button class="nj-btn nj-btn--secondary" type="button" data-x>Cancelar</button><span class="nj-spacer"></span>' +
+          '<button class="nj-btn nj-btn--primary" type="button" data-ok' + (escolha ? '' : ' disabled data-tip="Escolha um cliente ou confirme que é outra pessoa"') + '><span class="material-icons">how_to_reg</span>' +
+          (escolha && escolha.modo === 'novo' ? 'Cadastrar cliente e converter' : 'Vincular e converter') + '</button>';
+      }
+      d.corpo.addEventListener('change', function (e) {
+        if (e.target.name === 'cv-escolha') { escolha = e.target.value === 'novo' ? { modo: 'novo' } : { modo: 'existente', clienteId: Number(e.target.value.slice(1)) }; desenharCv(); }
+      });
+      d.rodape.addEventListener('click', function (e) {
+        if (e.target.closest('[data-x]')) { d.fechar(); return; }
+        if (!e.target.closest('[data-ok]') || !escolha) return;
+        var res = M.converter(M.obter(l.id), escolha);
+        if (!res.ok) { NJ.toast(res.erro, 'error'); return; }
+        d.fechar();
+        NJ.toast('Lead convertido: ' + C.nomeProprio(res.cliente.nome) + (res.contas ? ' · ' + res.contas + ' conta(s) a receber' : ' · sem contas a receber'), res.contas ? 'success' : 'warning');
+        if (depois) depois();
+      });
+      desenharCv();
+    }
+
+    /* ---------------- filtros e início ---------------- */
+    opcoes($('f-resp'), 'Todos', M.equipe(), filtros.resp);
+    opcoes($('f-area'), 'Todas', NJ.areasJuridicas(), filtros.area);
+    $('f-busca').value = filtros.q || ''; $('f-hist').checked = !!filtros.hist; $('f-busca-x').classList.toggle('nj-hidden', !filtros.q);
+    function lerFiltros() {
+      filtros = { q: $('f-busca').value, resp: $('f-resp').value, area: $('f-area').value, hist: $('f-hist').checked };
+      NJ.store.set('crm.filtros', filtros); $('f-busca-x').classList.toggle('nj-hidden', !filtros.q); desenhar();
+    }
+    $('f-busca').addEventListener('input', lerFiltros);
+    $('f-busca-x').addEventListener('click', function () { $('f-busca').value = ''; lerFiltros(); $('f-busca').focus(); });
+    ['f-resp', 'f-area', 'f-hist'].forEach(function (x) { $(x).addEventListener('change', lerFiltros); });
+    $('ver').addEventListener('click', function (e) { var b = e.target.closest('[data-ver]'); if (b) trocarVer(b.getAttribute('data-ver')); });
+    $('btn-novo').addEventListener('click', novoLead);
+    $('btn-resultados').addEventListener('click', function () { if (NJ.embutida || NJ.area) NJ.abrirAba('paginas/crm-resultados.html'); else location.href = 'crm-resultados.html'; });
+    window.addEventListener('storage', function (e) { if (e.key === 'nextjuri.crm' && !document.querySelector('.nj-modal-backdrop.is-open')) desenhar(); });
+
+    trocarVer(ver);
+    if (params.get('lead')) abrirLead(Number(params.get('lead')));
+  })();
+  </script>
+</body>
+</html>

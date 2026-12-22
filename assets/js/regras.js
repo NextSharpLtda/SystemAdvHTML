@@ -21,7 +21,7 @@ window.NJ_REGRAS = {
   'CLI-01': 'Resumo do total: clientes, ativos e inativos.',
   'CLI-02': 'Pesquisa por nome, CPF/CNPJ, telefone ou e-mail, sem acento e sem máscara, enquanto digita.',
   'CLI-03': 'Filtro Todos/Ativos/Inativos; "Limpar" só aparece com filtro ativo.',
-  'CLI-04': 'Nome exibido em Título Próprio (partículas minúsculas, siglas em maiúsculas).',
+  'CLI-04': 'Nome exibido exatamente como foi digitado, sem mudar maiúsculas e minúsculas.',
   'CLI-05': 'Inativo em cinza com selo "Inativo"; lista em ordem alfabética.',
   'CLI-06': 'Documento e contato com máscara, ou "Não informado".',
   'CLI-29': 'Aba Processos do cliente: todos os processos dos casos dele, em andamento primeiro.',
@@ -130,5 +130,17 @@ window.NJ_REGRAS = {
   'FIN-43': 'Valores de clientes: calendário do dinheiro do cliente; entrada e repasse; clicar no dia abre a gaveta.',
   'FIN-40': 'Contas do mesmo caso (2 ou mais) agrupadas numa linha com totais somados e a pior situação; abre e fecha; opção Agrupar por caso.',
   'FIN-39': 'Ocorrências do mês corrente viram conta na hora (no cadastro no meio do mês e no dia 1 de cada mês); meses seguintes só como previsão.',
-  'FIN-38': 'Valor destinado ao cliente fica no financeiro só para controle: não entra na projeção de receita (CON-26).'
+  'FIN-38': 'Valor destinado ao cliente fica no financeiro só para controle: não entra na projeção de receita (CON-26).',
+  'CRM-01': 'CRM com três visões: Pipeline, Follow-ups (contador) e Lixeira (contador).',
+  'CRM-02': 'Kanban com 4 colunas; arrastar muda a etapa, salvo se faltar algo obrigatório (parcelas). Arrastar para a lixeira pergunta: perdido ou descarte.',
+  'CRM-03': 'Campo único "Cliente ou novo cliente": escolhe um cliente da lista ou segue com o nome digitado (aí pede o tipo de pessoa, CPF já marcado). Obrigatórios: nome, tipo de pessoa (cliente novo) e área.',
+  'CRM-04': 'Cliente já cadastrado pode ter vários leads; o nome vem do cadastro; contatos alterados só no lead.',
+  'CRM-05': 'Só Qualificação e Contato viram follow-up, após 24 h sem andamento. Reagendar, sem resposta ou devolver ao Kanban.',
+  'CRM-06': 'Contador = leads distintos com pendência no escopo Meus/Todos. Lead com pendência não aparece no Kanban.',
+  'CRM-07': 'RG, comprovante e outros na etapa Contato; contrato assinado na Assinatura. Todos opcionais. Até 10 MB por arquivo.',
+  'CRM-08': 'Toda parcela precisa de valor e vencimento (bloqueia). Soma diferente do valor do contrato só avisa na confirmação.',
+  'CRM-09': 'Conversão manual, na Assinatura; contrato assinado opcional (sem ele, o caso nasce Aguardando contrato). Cliente novo é cadastrado só com o nome e o tipo de pessoa. Contas a receber só com fechamento completo. Arquivos na pasta "Lead · Serviço · data".',
+  'CRM-10': 'Perdido ou descartado (arrastando para a lixeira ou pelo menu ⋮) fica 40 dias na lixeira e pode ser restaurado; depois é excluído de vez. Convertido nunca.',
+  'CRM-11': 'Resultados do CRM por competência, usuário e etapa; números do DTO agregado da API.',
+  'CRM-12': 'Sugere clientes parecidos (CPF/CNPJ, telefone, e-mail ou nome parecido), até 5, com dados mascarados.'
 };
